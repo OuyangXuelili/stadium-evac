@@ -209,6 +209,8 @@ Tiền tố `/api/v1`. Lỗi trả về có mã, thông báo tiếng Việt và 
 
 JuPedSim chậm khi mặt bằng có nhiều mép. Đo trên máy phát triển với 2.000 người: khán đài mất 176 ms mỗi bước, phòng trống chỉ 12 ms.
 
+Một lượt trọn vẹn với 2.000 người (5 cửa, chặn cửa 1) mất khoảng 28 phút khi chạy 2 lượt song song trên máy đang bận. Như vậy 2 phương án, mỗi phương án 10 lượt, cần khoảng 9 giờ công máy; phải có nhiều worker hoặc giảm số lượt khi xem nhanh.
+
 1. Thêm worker để chạy nhiều lượt song song. Cách này không làm một lượt nhanh hơn.
 2. Với cả sân, mô phỏng từng khán đài riêng. Chỉ đúng khi các khán đài **không dùng chung hành lang**.
 3. Nếu dùng chung hành lang, ghép dòng người ra khỏi khán đài vào một mô phỏng hành lang. Cần nghiên cứu và kiểm chứng trước khi dùng.
