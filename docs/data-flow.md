@@ -30,6 +30,6 @@ Mỗi khán đài có cửa riêng nên được mô phỏng riêng, rồi gộp
 
 - Đọc bản vẽ `.dxf`, bản đồ chỗ ùn và xuất `.csv` đã chạy trên máy phát triển, chưa có trên nhánh `main`.
 - Mới chạy từng khán đài. Phần gộp cả sân và so các cửa bị chặn chưa làm.
-- Người đi chậm chưa có trong mô phỏng, còn phải tìm nguồn cho tốc độ đi.
-- Vùng khói chỉ là khói lan dần từ chỗ cháy, không tính lửa cháy lan. Tốc độ khói lan và mức đi chậm trong khói còn phải tìm nguồn.
+- Người đi chậm chưa có trong mô phỏng. Tốc độ đi sẽ lấy theo [số liệu của NIST](https://www.nist.gov/publications/stair-evacuation-older-adults-and-people-mobility-impairments): trung bình 0,11 đến 0,29 m/s trên cầu thang, đo ở người già và người khó đi lại.
+- Vùng khói chỉ là khói lan dần từ chỗ cháy, không tính lửa cháy lan. Mức đi chậm trong khói lấy theo [nghiên cứu của Đại học Lund](https://lup.lub.lu.se/record/4249321). Tốc độ khói lan do người dùng nhập.
 - AI agent đổi câu hỏi thành tình huống ở bước 2. Số liệu vẫn lấy từ mô phỏng.
