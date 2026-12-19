@@ -1,6 +1,6 @@
 # Data flow
 
-Đường đi của dữ liệu từ lúc người dùng nhập khán đài đến lúc nhận phiếu phân luồng. Phần chưa xong được ghi ở cuối.
+Đường đi của dữ liệu từ lúc người dùng nhập sân đến lúc nhận phiếu phân luồng. Ô nét đứt là phần chưa làm.
 
 ![Data flow](hinh/data-flow.png)
 
@@ -10,11 +10,15 @@ Sơ đồ các thành phần của hệ thống nằm ở [so-do-khoi.md](so-do-
 
 | Bước | Dữ liệu vào | Dữ liệu ra | Code |
 |---|---|---|---|
-| 1 | Kích thước, hoặc file `.dxf` và tên layer | Vùng đi được, tọa độ ghế, cửa | [`stand.py`](../backend/evac/stand.py); phần đọc `.dxf` đang làm |
+| 1 | Kích thước từng khán đài, hoặc file `.dxf` và tên layer | Vùng đi được, tọa độ ghế, cửa | [`stand.py`](../backend/evac/stand.py); phần đọc `.dxf` đang làm |
 | 2 | Mặt bằng, cửa bị chặn, số khán giả | Phiếu: khu ghế nào đi cửa nào | [`zones.py`](../backend/evac/zones.py) |
-| 3 | Mặt bằng, phiếu, seed | Quỹ đạo từng người (`.sqlite`, file tạm) | [`simulate.py`](../backend/evac/simulate.py) |
-| 4 | Quỹ đạo | Thời gian thoát, mật độ cao nhất, thời gian chờ | [`viewer.py`](../backend/evac/viewer.py) |
-| 5 | Số liệu các lượt, vị trí từng người | Bảng so sánh, bản đồ chỗ ùn, phiếu, `.csv` | [`Compare.tsx`](../frontend/src/Compare.tsx) |
+| 3 | Chỗ cháy, tốc độ khói lan | Vùng khói theo thời gian, cửa phải đóng | Chưa làm |
+| 4 | Mặt bằng, phiếu, vùng khói, seed | Quỹ đạo từng người (`.sqlite`, file tạm) | [`simulate.py`](../backend/evac/simulate.py), chưa có khói |
+| 5 | Quỹ đạo | Thời gian thoát, mật độ cao nhất, thời gian chờ | [`viewer.py`](../backend/evac/viewer.py) |
+| 6 | Số liệu của 4 khán đài | Kết quả cả sân, bảng so các cửa bị chặn | Chưa làm |
+| 7 | Số liệu các lượt, vị trí từng người | Bảng so sánh, bản đồ chỗ ùn, phiếu, `.csv` | [`Compare.tsx`](../frontend/src/Compare.tsx) |
+
+Mỗi khán đài có cửa riêng nên được mô phỏng riêng, rồi gộp ở bước 6. Cách này không đúng khi các khán đài dùng chung hành lang. Nếu không có cháy thì bỏ qua bước 3.
 
 | Nơi lưu | Nội dung | Chỗ lưu |
 |---|---|---|
@@ -25,4 +29,7 @@ Sơ đồ các thành phần của hệ thống nằm ở [so-do-khoi.md](so-do-
 ## Chưa xong
 
 - Đọc bản vẽ `.dxf`, bản đồ chỗ ùn và xuất `.csv` đã chạy trên máy phát triển, chưa có trên nhánh `main`.
-- AI agent sẽ nối vào bước 2 để chuyển câu hỏi thành cửa bị chặn và số khán giả. Số liệu vẫn lấy từ bước 3 và 4.
+- Mới chạy từng khán đài. Phần gộp cả sân và so các cửa bị chặn chưa làm.
+- Người đi chậm chưa có trong mô phỏng, còn phải tìm nguồn cho tốc độ đi.
+- Vùng khói chỉ là khói lan dần từ chỗ cháy, không tính lửa cháy lan. Tốc độ khói lan và mức đi chậm trong khói còn phải tìm nguồn.
+- AI agent đổi câu hỏi thành tình huống ở bước 2. Số liệu vẫn lấy từ mô phỏng.
