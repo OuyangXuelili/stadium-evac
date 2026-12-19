@@ -1,15 +1,42 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { getFrames, getLayout, runName, zoneName } from './api'
-import type { Frames, Layout, Run } from './api'
+import { getFrames, getLayout, MODES, optionName, vi, zoneName } from './api'
+import type { Frames, Layout, Option, Stats } from './api'
 import { StandMap } from './StandMap'
 
 type Loaded = { frames: Frames; layout: Layout }
-const vi = (x: number, digits = 0) =>
-  x.toLocaleString('vi', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
-/** slots: ba vị trí cố định, để màu của một lượt không đổi khi bỏ lượt khác. */
-export function Compare({ slots }: { slots: (Run | null)[] }) {
-  const runs = slots.flatMap((run, slot) => (run?.summary ? [{ run, slot, summary: run.summary }] : []))
+const situation = ({ request: { spec, blocked }, people }: Option) => JSON.stringify([spec, blocked, people])
+const escaped = (o: Option) =>
+  new Map(o.runs.flatMap((r) => (r.summary && !r.summary.remaining ? [[r.seed, r.summary.total_time] as const] : [])))
+
+/** So từng cặp lượt cùng seed (cùng khán giả, cùng phản ứng). Chỉ nói nhanh hơn khi mọi cặp đều nhanh hơn. */
+function verdict(base: Option, other: Option) {
+  const before = escaped(base)
+  const pairs = [...escaped(other)].flatMap(([seed, t]) => (before.has(seed) ? [[before.get(seed)!, t]] : []))
+  if (!pairs.length) return null
+  const gains = pairs.map(([b, t]) => b - t)
+  const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length
+  const gain = mean(gains)
+  const percent = Math.abs((gain / mean(pairs.map((p) => p[0]))) * 100)
+  const name = MODES[other.request.mode].name
+  if (pairs.length < 3) return `${name}: cần ít nhất 3 lượt để kết luận.`
+  if (gains.every((g) => g > 0) || gains.every((g) => g < 0))
+    return `${name} ${gain > 0 ? 'nhanh hơn' : 'chậm hơn'} ${vi(Math.abs(gain))} giây (${vi(percent)}%) so với đi cửa gần nhất, đúng ở cả ${pairs.length} lượt.`
+  return `${name} chưa khác rõ so với đi cửa gần nhất: có lượt nhanh hơn, có lượt chậm hơn.`
+}
+
+/** slots: ba vị trí cố định, để màu của một phương án không đổi khi bỏ phương án khác. */
+export function Compare({ slots }: { slots: (Option | null)[] }) {
+  // chiếu lượt xong có seed nhỏ nhất; bảng là trung bình mọi lượt
+  const runs = slots.flatMap((option, slot) => {
+    const run = option?.runs.find((r) => r.summary)
+    return option?.stats && run?.summary ? [{ option, slot, stats: option.stats, run, summary: run.summary }] : []
+  })
+  const base = runs.find((r) => r.option.request.mode === 'nearest')?.option
+  const verdicts = base ? runs.flatMap(({ option }) => {
+    const text = option !== base && situation(option) === situation(base) && verdict(base, option)
+    return text ? [text] : []
+  }) : []
   const [loaded, setLoaded] = useState<Record<string, Loaded>>({})
   const [error, setError] = useState('')
   const [time, setTime] = useState(0)
@@ -19,10 +46,10 @@ export function Compare({ slots }: { slots: (Run | null)[] }) {
   const end = Math.max(1, ...runs.map((r) => r.summary.total_time))
 
   useEffect(() => {
-    for (const { run } of runs) {
+    for (const { run, option } of runs) {
       if (requested.current.has(run.id)) continue
       requested.current.add(run.id)
-      Promise.all([getFrames(run.id), getLayout(run.request.spec, run.request.blocked)])
+      Promise.all([getFrames(run.id), getLayout(option.request.spec, option.request.blocked)])
         .then(([frames, layout]) => setLoaded((l) => ({ ...l, [run.id]: { frames, layout } })))
         .catch((e: Error) => {
           requested.current.delete(run.id)
@@ -45,17 +72,20 @@ export function Compare({ slots }: { slots: (Run | null)[] }) {
   const running = playing && time < end
 
   const rows: [string, (r: (typeof runs)[number]) => string][] = [
-    ['Thời gian thoát hết', ({ summary: s }) => s.remaining ? `Còn kẹt ${s.remaining} người` : `${vi(s.total_time)} giây`],
-    ['Một nửa đã ra', ({ summary: s }) => `${vi(s.half_time)} giây`],
-    ['Đứng chờ trung bình', ({ summary: s }) => `${vi(s.mean_wait, 1)} giây`],
-    ['Đông nhất trước cửa', ({ summary: s }) => `${vi(s.peak_density, 1)} người/m² (cửa ${s.peak_door})`],
-    ['Số người qua từng cửa', ({ summary: s }) => Object.entries(s.used).map(([d, n]) => `${d}: ${n}`).join(' · ')],
-    ['Số khán giả', ({ run }) => vi(run.people)],
+    ['Thoát hết, trung bình', ({ stats: s }) => number(s.total_time?.mean, 0, 'giây')],
+    ['Nhanh nhất đến chậm nhất', ({ stats: s }) => s.total_time ? `${vi(s.total_time.min)} đến ${vi(s.total_time.max)} giây` : '–'],
+    ['Số lượt tính trung bình', ({ stats: s }) => `${s.count}${s.stuck ? ` (bỏ ${s.stuck} lượt còn người kẹt)` : ''}`],
+    ['Một nửa đã ra', ({ stats: s }) => number(s.half_time, 0, 'giây')],
+    ['Đứng chờ trung bình mỗi người', ({ stats: s }) => number(s.mean_wait, 1, 'giây')],
+    ['Đông nhất trước cửa', ({ stats: s }) => number(s.peak_density, 1, 'người/m²')],
+    ['Số người qua từng cửa, lượt đang chiếu', ({ summary: s }) => Object.entries(s.used).map(([d, n]) => `${d}: ${n}`).join(' · ')],
+    ['Số khán giả', ({ option }) => vi(option.people)],
   ]
 
   return (
     <section className="compare">
       {error && <p className="error" role="alert">{error}</p>}
+      {verdicts.map((v) => <p key={v} className="verdict">{v}</p>)}
       <div className="player">
         <button type="button" onClick={() => {
           if (time >= end) setTime(0)
@@ -75,19 +105,19 @@ export function Compare({ slots }: { slots: (Run | null)[] }) {
       </div>
 
       <div className="maps">
-        {runs.map(({ run, slot, summary }) => {
+        {runs.map(({ option, run, slot, summary }) => {
           const data = loaded[run.id]
           const people = data?.frames.frames[Math.floor(time * data.frames.fps)] ?? []
           const waiting = people.filter((p) => p[2] === 1).length
           return (
             <article key={run.id}>
-              <h3><i className={`swatch s${slot}`} />{runName(run)}</h3>
+              <h3><i className={`swatch s${slot}`} />{optionName(option)}</h3>
               <p className="note">
-                {!data ? 'Đang tải…' : people.length ? `Còn ${vi(people.length)} người, ${vi(waiting)} người đứng chờ`
+                {!data ? 'Đang tải…' : people.length ? `Lượt ${run.seed}: còn ${vi(people.length)} người, ${vi(waiting)} người đứng chờ`
                   : summary.remaining ? `Dừng ở giây ${vi(summary.total_time)}, còn kẹt ${summary.remaining} người`
-                  : `Đã thoát hết sau ${vi(summary.total_time)} giây`}
+                  : `Lượt ${run.seed}: đã thoát hết sau ${vi(summary.total_time)} giây`}
               </p>
-              {data && <StandMap layout={data.layout} blocked={run.request.blocked} people={people} label={runName(run)} />}
+              {data && <StandMap layout={data.layout} blocked={option.request.blocked} people={people} label={optionName(option)} />}
             </article>
           )
         })}
@@ -98,46 +128,49 @@ export function Compare({ slots }: { slots: (Run | null)[] }) {
         <span><i className="dot shut" />Cửa bị chặn</span>
       </p>
 
-      <Curve time={Math.min(time, end)} end={end} series={runs.flatMap(({ run, slot }) => {
+      <Curve time={Math.min(time, end)} end={end} series={runs.flatMap(({ option, run, slot }) => {
         const f = loaded[run.id]?.frames
-        return f ? [{ name: runName(run), slot, fps: f.fps, counts: f.frames }] : []
+        return f ? [{ name: optionName(option), slot, fps: f.fps, counts: f.frames }] : []
       })} />
 
       <div className="scroll">
         <table>
-          <thead><tr><th>So sánh</th>{runs.map(({ run, slot }) => (
-            <th key={run.id}><i className={`swatch s${slot}`} />{runName(run)}</th>))}</tr></thead>
+          <thead><tr><th>So sánh</th>{runs.map(({ option, slot }) => (
+            <th key={option.id}><i className={`swatch s${slot}`} />{optionName(option)}</th>))}</tr></thead>
           <tbody>{rows.map(([name, value]) => (
             <tr key={name}><td>{name}</td>{runs.map((r) => <td key={r.run.id}>{value(r)}</td>)}</tr>))}</tbody>
         </table>
       </div>
       <p className="note">
-        Mỗi phương án ở đây là một lượt chạy. Chênh lệch vài giây có thể do ngẫu nhiên. Khán đài là giả định, kết quả
-        không dùng thay cho thẩm định an toàn.
+        Hình và biểu đồ là một lượt, bảng là trung bình các lượt. Khán đài là giả định, kết quả không dùng thay cho thẩm
+        định an toàn.
       </p>
 
-      {runs.filter((r) => r.run.request.mode === 'plan').map(({ run, summary }) => <Sheet key={run.id} run={run} total={summary.total_time} stuck={summary.remaining} />)}
+      {runs.filter((r) => r.option.request.mode === 'plan').map(({ option, stats }) => <Sheet key={option.id} option={option} stats={stats} />)}
     </section>
   )
 }
 
-function Sheet({ run, total, stuck }: { run: Run; total: number; stuck: number }) {
+const number = (x: number | null | undefined, digits: number, unit: string) => (x == null ? '–' : `${vi(x, digits)} ${unit}`)
+
+function Sheet({ option, stats: { total_time: total, stuck, count } }: { option: Option; stats: Stats }) {
   const print = () => {
-    const node = document.getElementById(`sheet-${run.id}`)!
+    const node = document.getElementById(`sheet-${option.id}`)!
     node.classList.add('printing')
     window.print()
     node.classList.remove('printing')
   }
   return (
-    <div className="sheet" id={`sheet-${run.id}`}>
+    <div className="sheet" id={`sheet-${option.id}`}>
       <h2>Phiếu phân luồng</h2>
       <p>
-        {run.request.blocked.length ? `Cửa bị chặn: ${run.request.blocked.join(', ')}. ` : 'Mở hết cửa. '}
-        {vi(run.people)} khán giả. {stuck ? `Mô phỏng còn kẹt ${stuck} người, chưa nên dùng.` : `Mô phỏng thoát hết sau ${vi(total)} giây.`}
+        {option.request.blocked.length ? `Cửa bị chặn: ${option.request.blocked.join(', ')}. ` : 'Mở hết cửa. '}
+        {vi(option.people)} khán giả. {stuck || !total ? 'Có lượt mô phỏng còn người kẹt, chưa nên dùng.'
+          : `Mô phỏng ${count} lượt: thoát hết trung bình ${vi(total.mean)} giây, lâu nhất ${vi(total.max)} giây.`}
       </p>
       <table>
         <thead><tr><th>Khu</th><th>Hướng dẫn đi</th></tr></thead>
-        <tbody>{Object.entries(run.request.plan ?? {}).map(([z, d]) => (
+        <tbody>{Object.entries(option.request.plan ?? {}).map(([z, d]) => (
           <tr key={z}><td>{zoneName(z)}</td><td>Cửa {d}</td></tr>))}</tbody>
       </table>
       <p className="note">Cần người phụ trách an toàn duyệt trước khi dùng.</p>

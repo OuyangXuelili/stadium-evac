@@ -17,6 +17,7 @@ dependencies = [
   "psycopg[binary]",
   "redis",
   "rq",
+  "alembic>=1.20.1",
 ]
 
 [dependency-groups]

@@ -20,13 +20,12 @@ export type Layout = {
   zones: Record<string, number>
   suggested: Plan
 }
-export type RunRequest = {
+export type OptionRequest = {
   spec: Spec
   blocked: string[]
   people: number | null
   mode: Mode
   plan: Plan | null
-  seed: number
 }
 export type Summary = {
   total_time: number
@@ -41,14 +40,29 @@ export type Summary = {
 }
 export type Run = {
   id: string
-  created: string
-  status: 'queued' | 'running' | 'done' | 'failed'
-  request: RunRequest
-  people: number
+  seed: number
+  status: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
   remaining: number
   sim_time: number
   summary: Summary | null
   error: string | null
+}
+/** Gộp các lượt đã thoát hết; lượt còn người kẹt đếm riêng ở stuck. */
+export type Stats = {
+  count: number
+  stuck: number
+  total_time: { mean: number; min: number; max: number } | null
+  half_time: number | null
+  mean_wait: number | null
+  peak_density: number | null
+}
+export type Option = {
+  id: string
+  created: string
+  request: OptionRequest
+  people: number
+  runs: Run[]
+  stats: Stats | null
 }
 /** Mỗi người: x, y, trạng thái (0 đang đi, 1 đứng chờ, 2 còn ngồi) */
 export type Frames = { fps: number; frames: [number, number, number][][] }
@@ -82,8 +96,9 @@ async function call<T>(path: string, body?: unknown, signal?: AbortSignal): Prom
 
 export const getLayout = (spec: Spec, blocked: string[], signal?: AbortSignal) =>
   call<Layout>('/layout', { spec, blocked }, signal)
-export const createRun = (request: RunRequest) => call<Run>('/runs', request)
-export const listRuns = () => call<Run[]>('/runs')
+export const createOption = (request: OptionRequest & { repeats: number }) => call<Option>('/options', request)
+export const listOptions = () => call<Option[]>('/options')
+export const cancelOption = (id: string) => call<Option>(`/options/${id}/cancel`, {})
 export const getFrames = (id: string) => call<Frames>(`/runs/${id}/frames`)
 
 export const MODES: Record<Mode, { name: string; hint: string }> = {
@@ -97,7 +112,12 @@ export function zoneName(zone: string) {
   return `Cầu thang ${aisle}, ${half === 'duoi' ? 'các hàng dưới' : 'các hàng trên'}`
 }
 
-export function runName(run: Run) {
-  const { blocked, mode } = run.request
+export function optionName(option: Option) {
+  const { blocked, mode } = option.request
   return `${blocked.length ? `Chặn cửa ${blocked.join(', ')}` : 'Mở hết cửa'}: ${MODES[mode].name.toLowerCase()}`
 }
+
+export const isActive = (o: Option) => o.runs.some((r) => r.status === 'queued' || r.status === 'running')
+
+export const vi = (x: number, digits = 0) =>
+  x.toLocaleString('vi', { minimumFractionDigits: digits, maximumFractionDigits: digits })

@@ -4,18 +4,20 @@ import uuid
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import UTC
+from statistics import fmean
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, update
+from sqlalchemy.orm import Session
 
 from evac.stand import Stand, StandSpec, build_stand
 from evac.viewer import ring
 from evac.zones import suggest_plan, zone_sizes
 
 from . import jobs
-from .db import DATA, Base, Run, engine, session
+from .db import DATA, Option, Run, migrate, session
 
 MAX_PEOPLE = 5000
 WORKERS = int(os.environ.get("EVAC_WORKERS", "2"))
@@ -61,16 +63,17 @@ class Situation(BaseModel):
         return [str(i + 1) for i in range(self.spec.doors) if str(i + 1) not in self.blocked]
 
 
-class RunRequest(Situation):
+class OptionRequest(Situation):
     people: int | None = Field(None, ge=1)  # bo trong = kin ghe
     mode: Literal["nearest", "plan", "reroute"] = "nearest"
     plan: dict[str, str] | None = None  # bo trong khi mode = plan: dung de xuat cua he thong
-    seed: int = Field(1, ge=0, le=2**31)
+    # so luot chay; moi phuong an deu dung seed 1..n de so sanh tung cap
+    repeats: int = Field(3, ge=1, le=20)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(engine)
+    migrate()
     with session() as s:  # may chu tat giua chung thi cac luot nay khong con ai chay
         s.execute(update(Run).where(Run.status.in_(["queued", "running"]))
                   .values(status="failed", error="Máy chủ khởi động lại khi đang chạy"))
@@ -83,18 +86,35 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Mô phỏng sơ tán khán đài", lifespan=lifespan)
 
 
-def view(run: Run) -> dict:
-    data = {c.name: getattr(run, c.name) for c in Run.__table__.columns}
-    if run.created.tzinfo is None:  # SQLite khong giu mui gio
-        data["created"] = run.created.replace(tzinfo=UTC)
-    return data
+def view(option: Option) -> dict:
+    created = option.created
+    if created.tzinfo is None:  # SQLite khong giu mui gio
+        created = created.replace(tzinfo=UTC)
+    runs = [{c.name: getattr(r, c.name) for c in Run.__table__.columns if c.name != "option_id"}
+            for r in option.runs]
+    return {"id": option.id, "created": created, "request": option.request, "people": option.people,
+            "runs": runs, "stats": stats(runs)}
 
 
-def find(run_id: str) -> Run:
-    with session() as s:
-        if run := s.get(Run, run_id):
-            return run
-    raise HTTPException(404, "Không có lượt chạy này")
+def stats(runs: list[dict]) -> dict | None:
+    """Gop cac luot da thoat het. Luot con nguoi ket duoc dem rieng, khong tinh vao trung binh."""
+    done = [r["summary"] for r in runs if r["status"] == "done"]
+    good = [d for d in done if not d["remaining"]]
+    if not done:
+        return None
+    times = [d["total_time"] for d in good]
+    return {
+        "count": len(good),
+        "stuck": len(done) - len(good),
+        "total_time": {"mean": fmean(times), "min": min(times), "max": max(times)} if good else None,
+        **{k: fmean(d[k] for d in good) if good else None for k in ("half_time", "mean_wait", "peak_density")},
+    }
+
+
+def find(s: Session, option_id: str) -> Option:
+    if option := s.get(Option, option_id):
+        return option
+    raise HTTPException(404, "Không có phương án này")
 
 
 @app.post("/api/layout")
@@ -113,13 +133,13 @@ def layout(body: Situation) -> dict:
     }
 
 
-@app.post("/api/runs", status_code=202)
-def create_run(body: RunRequest) -> dict:
+@app.post("/api/options", status_code=202)
+def create_option(body: OptionRequest) -> dict:
     stand = body.spec.build()
     seats = len(stand.seats)
     if body.people and body.people > seats:
         raise HTTPException(422, f"Khán đài chỉ có {seats} chỗ")
-    request = body.model_dump()
+    request = body.model_dump(exclude={"repeats"})
     if body.mode != "plan":
         request["plan"] = None
     else:
@@ -130,29 +150,48 @@ def create_run(body: RunRequest) -> dict:
             raise HTTPException(422, f"Phiếu dùng cửa không mở: {', '.join(sorted(wrong))}")
         request["plan"] = plan
     people = body.people or seats
-    run = Run(id=uuid.uuid4().hex, request=request, people=people, remaining=people)
+    option = Option(id=uuid.uuid4().hex, request=request, people=people, runs=[
+        Run(id=uuid.uuid4().hex, seed=i + 1, remaining=people) for i in range(body.repeats)])
     with session() as s:
-        s.add(run)
+        s.add(option)
         s.commit()
-        out = view(run)
-    app.state.pool.submit(jobs.execute, out["id"], request)
+        out = view(option)
+    for run in out["runs"]:
+        app.state.pool.submit(jobs.execute, run["id"], request, run["seed"])
     return out
 
 
-@app.get("/api/runs")
-def list_runs(limit: int = 50) -> list[dict]:
+@app.get("/api/options")
+def list_options(limit: int = Query(50, ge=1, le=200)) -> list[dict]:
     with session() as s:
-        return [view(r) for r in s.scalars(select(Run).order_by(Run.created.desc()).limit(min(limit, 200)))]
+        return [view(o) for o in s.scalars(select(Option).order_by(Option.created.desc()).limit(limit))]
 
 
-@app.get("/api/runs/{run_id}")
-def get_run(run_id: str) -> dict:
-    return view(find(run_id))
+@app.get("/api/options/{option_id}")
+def get_option(option_id: str) -> dict:
+    with session() as s:
+        return view(find(s, option_id))
+
+
+@app.post("/api/options/{option_id}/cancel")
+def cancel_option(option_id: str) -> dict:
+    """Huy cac luot chua xong; luot dang chay tu dung o lan ghi tien do ke tiep."""
+    with session() as s:
+        find(s, option_id)
+        s.execute(update(Run).where(Run.option_id == option_id, Run.status.in_(["queued", "running"]))
+                  .values(status="canceled"))
+        s.commit()
+        s.expire_all()
+        return view(find(s, option_id))
 
 
 @app.get("/api/runs/{run_id}/frames")
 def get_frames(run_id: str) -> Response:
-    if find(run_id).status != "done":
+    with session() as s:
+        run = s.get(Run, run_id)
+    if not run:
+        raise HTTPException(404, "Không có lượt chạy này")
+    if run.status != "done":
         raise HTTPException(409, "Lượt này chưa chạy xong")
-    data = (DATA / f"{run_id}.frames.json.gz").read_bytes()
+    data = (DATA / f"{run.id}.frames.json.gz").read_bytes()
     return Response(data, media_type="application/json", headers={"Content-Encoding": "gzip"})

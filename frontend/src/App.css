@@ -22,7 +22,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 legend { font-size: 18px; font-weight: bold; padding: 0; margin-bottom: 8px; }
 .field { display: grid; grid-template-columns: 1fr 72px 36px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .field input { width: 100%; }
-.field.people { grid-template-columns: auto 150px auto; justify-content: start; }
+.field.people { grid-template-columns: 180px 130px auto; justify-content: start; }
 .choices { margin: 16px 0; }
 .modes { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; }
 .modes label, .runs label { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
@@ -50,8 +50,9 @@ th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(
 .runs { margin-top: 40px; }
 .runs ul { list-style: none; padding: 0; margin: 0; max-height: 320px; overflow-y: auto; }
 .runs li { display: flex; justify-content: space-between; gap: 24px; padding: 8px 4px; border-bottom: 1px solid var(--grid); }
-.status { text-align: right; font-variant-numeric: tabular-nums; }
-.status.failed { color: var(--shut); }
+.verdict { font-size: 18px; font-weight: bold; margin-bottom: 4px; }
+.status { display: flex; gap: 12px; align-items: flex-start; text-align: right; font-variant-numeric: tabular-nums; }
+small.error { color: var(--shut); max-width: 36ch; }
 progress { display: block; width: 220px; margin-left: auto; accent-color: var(--move); }
 
 .compare { margin-top: 36px; }
@@ -90,7 +91,8 @@ circle.s0 { fill: var(--s0); } circle.s1 { fill: var(--s1); } circle.s2 { fill: 
   .setup { grid-template-columns: minmax(0, 1fr); }
   .situation { order: -1; }
   .runs li { flex-direction: column; gap: 4px; }
-  .status { text-align: left; } progress { margin-left: 0; }
+  .field.people { grid-template-columns: 1fr 120px auto; }
+  .status { text-align: left; justify-content: space-between; } progress { margin-left: 0; }
 }
 @media print {
   body:has(.printing) * { visibility: hidden; }

@@ -38,7 +38,7 @@ Trong `backend`:
 - `backend/evac/zones.py`: chia khu, đề xuất phiếu phân luồng.
 - `backend/evac/simulate.py`: chạy JuPedSim.
 - `backend/evac/viewer.py`: phân tích bằng PedPy, trang xem thử cũ.
-- `backend/api`: API, hàng đợi và lưu kết quả.
+- `backend/api`: API, hàng đợi và lưu kết quả. Cơ sở dữ liệu tự nâng cấp khi API khởi động (`api/migrations`).
 - `frontend/src`: giao diện.
 
 Kiến trúc đích và lộ trình: [docs/kien-truc.md](docs/kien-truc.md).

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { createRun, getLayout, MODES, ServerDown, zoneName } from './api'
-import type { Layout, Mode, Plan, Run, Spec } from './api'
+import { createOption, getLayout, MODES, ServerDown, zoneName } from './api'
+import type { Layout, Mode, Option, Plan, Spec } from './api'
 import { StandMap } from './StandMap'
 
 const FIELDS: { key: keyof Spec; label: string; unit: string; min: number; max: number; step: number }[] = [
@@ -16,10 +16,11 @@ const START: Spec = {
   rows: 10, aisles: 4, seats_per_side: 6, aisle_width: 1.2, concourse_depth: 5, doors: 4, door_width: 1.2,
 }
 
-export function Setup({ onCreated }: { onCreated: (runs: Run[]) => void }) {
+export function Setup({ onCreated }: { onCreated: (options: Option[]) => void }) {
   const [spec, setSpec] = useState(START)
   const [blocked, setBlocked] = useState(['1'])
   const [people, setPeople] = useState('')
+  const [repeats, setRepeats] = useState(3)
   const [modes, setModes] = useState<Mode[]>(['nearest', 'plan'])
   const [layout, setLayout] = useState<Layout | null>(null)
   const [edits, setEdits] = useState<Plan>({})
@@ -71,11 +72,11 @@ export function Setup({ onCreated }: { onCreated: (runs: Run[]) => void }) {
     e.preventDefault()
     setSending(true)
     setError('')
-    const created: Run[] = []
+    const created: Option[] = []
     try {
       for (const mode of modes)
         created.push(
-          await createRun({ spec, blocked, people: count, mode, plan: mode === 'plan' ? plan : null, seed: 1 }),
+          await createOption({ spec, blocked, people: count, mode, plan: mode === 'plan' ? plan : null, repeats }),
         )
     } catch (e) {
       setError((e as Error).message)
@@ -118,6 +119,13 @@ export function Setup({ onCreated }: { onCreated: (runs: Run[]) => void }) {
             />
             <span className="unit">người</span>
           </label>
+          <label className="field people">
+            <span>Số lượt mỗi phương án</span>
+            <input type="number" required min={1} max={20} value={repeats || ''}
+              onChange={(e) => setRepeats(e.target.valueAsNumber || 0)} />
+            <span className="unit">lượt</span>
+          </label>
+          <p className="note">Mỗi lượt đổi tốc độ đi và phản ứng của khán giả. Nên chạy 10 lượt trước khi kết luận.</p>
           <div role="group" aria-label="Phương án cần chạy" className="modes">
             {(Object.keys(MODES) as Mode[]).map((m) => (
               <label key={m}>
@@ -132,10 +140,10 @@ export function Setup({ onCreated }: { onCreated: (runs: Run[]) => void }) {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={!layout || !!layoutError || sending || !modes.length || badCount}>
-          {sending ? 'Đang gửi…' : `Chạy ${modes.length} phương án`}
+          {sending ? 'Đang gửi…' : `Chạy ${modes.length} phương án, ${modes.length * repeats} lượt`}
         </button>
         {(count ?? seats) > 1000 && (
-          <p className="note">Trên 1.000 người, mỗi phương án có thể mất hơn 10 phút. Bạn có thể đóng trang rồi quay lại xem.</p>
+          <p className="note">Trên 1.000 người, mỗi lượt có thể mất hơn 10 phút. Bạn có thể đóng trang rồi quay lại xem.</p>
         )}
       </div>
 

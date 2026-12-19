@@ -244,10 +244,10 @@ Một lượt trọn vẹn với 2.000 người (5 cửa, chặn cửa 1) mất 
 | Phần | Đã có | Còn thiếu |
 |---|---|---|
 | Lõi mô phỏng | Chạy, hiệu chỉnh theo 1 thí nghiệm, đề xuất phiếu | Thí nghiệm kiểm chứng độc lập, người đi chậm |
-| API | Tạo và xem lượt chạy | Tài khoản, sân, phiên bản, duyệt |
-| Hàng đợi | Nằm trong tiến trình API | Redis, RQ, chạy lại khi lỗi, hủy |
-| Lưu trữ | SQLite và thư mục trên máy | PostgreSQL, Alembic, kho file |
-| Web | Một trang: nhập, chạy, so sánh | Quy trình 6 bước, bản đồ nhiệt |
+| API | Phương án nhiều lượt cùng bộ seed, gộp kết quả, hủy, migration bằng Alembic | Tài khoản, sân, phiên bản, duyệt |
+| Hàng đợi | Nằm trong tiến trình API | Redis, RQ, chạy lại khi lỗi |
+| Lưu trữ | SQLite và thư mục trên máy | PostgreSQL, kho file |
+| Web | Một trang: nhập, chạy nhiều lượt, so sánh có khoảng dao động | Quy trình 6 bước, bản đồ nhiệt |
 | Bản vẽ, agent, PDF, deploy | Chưa có | Toàn bộ |
 
 | Tuần | Kết quả |
