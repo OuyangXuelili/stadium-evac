@@ -8,6 +8,8 @@ Tài liệu này mô tả kiến trúc đích. Mục 10 ghi rõ phần nào đã
 
 Giúp ban quản lý sân trả lời: **nếu một cửa bị chặn thì nên hướng dẫn khán giả ở từng khu đi đâu, và mất bao lâu để thoát hết?**
 
+**Khách hàng đầu tiên (dự kiến): ban quản lý sân.**
+
 | Người dùng | Việc cần làm |
 |---|---|
 | Kỹ sư an toàn | Nhập bản vẽ, lập kịch bản, chạy mô phỏng, soạn phiếu phân luồng |
@@ -181,6 +183,16 @@ Tiền tố `/api/v1`. Lỗi trả về có mã, thông báo tiếng Việt và 
 | `POST /options/{id}/report` | Xuất PDF |
 | `POST /agent/messages` | Hỏi agent |
 
+### Cách đưa vào nơi sử dụng
+
+| Mức | Cách dùng | Khi nào |
+|---|---|---|
+| 1 | Web riêng, ban quản lý mở bằng đường dẫn và đăng nhập | Bản đầu tiên |
+| 2 | Nhúng trang kết quả và phiếu đã duyệt vào cổng nội bộ của sân (iframe), chỉ xem | Khi sân đã có cổng nội bộ |
+| 3 | Phần mềm của sân gọi API để tạo kịch bản và lấy kết quả | Khi khách yêu cầu và có đội kỹ thuật |
+
+Mức 2 dùng đường dẫn ký có hạn và danh sách tên miền được phép nhúng (`frame-ancestors`). Cả ba mức dùng chung một API, nên không phải viết lại.
+
 ## 8. Yêu cầu chất lượng
 
 ### Bảo mật
@@ -263,7 +275,7 @@ docs/         tài liệu
 
 ## 11. Câu hỏi còn mở
 
-1. Khách hàng đầu tiên là ban quản lý sân, đơn vị tổ chức hay tư vấn an toàn?
+1. Ban quản lý sân có sẵn phần mềm hay cổng nội bộ nào cần nhúng vào không?
 2. Triển khai trên cloud hay trong máy chủ của khách?
-3. Có lấy được một file DXF khán đài thật để thử không?
+3. Dùng file DXF khán đài nào để thử? Nhóm tự tìm, cần kiểm tra giấy phép sử dụng.
 4. Ai là chuyên gia an toàn xem lại kết quả?
