@@ -1,0 +1,15 @@
+# Dich vu phu tro khi lap trinh tren may. Mat khau chi dung cho may ca nhan, doi truoc khi deploy.
+services:
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: evac
+      POSTGRES_PASSWORD: evac_dev
+      POSTGRES_DB: evac
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+volumes:
+  pgdata:

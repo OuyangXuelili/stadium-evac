@@ -1,0 +1,35 @@
+[project]
+name = "stadium-evac-backend"
+version = "0.1.0"
+description = "Mo phong so tan khan dai bang JuPedSim"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "jupedsim==1.4.3",
+  "pedpy",
+  "shapely",
+  "ezdxf",
+  "pandas",
+  "openpyxl",
+  "fastapi",
+  "uvicorn[standard]",
+  "python-multipart",
+  "sqlalchemy",
+  "psycopg[binary]",
+  "redis",
+  "rq",
+]
+
+[dependency-groups]
+dev = ["pytest", "httpx"]
+
+[tool.uv]
+package = false
+# Bo giao dien desktop cua JuPedSim (nang, web khong dung toi)
+override-dependencies = [
+  "pyside6; sys_platform == 'never'",
+  "vtk; sys_platform == 'never'",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

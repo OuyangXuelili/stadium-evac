@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sơ tán khán đài: chặn một cửa và tự đổi cửa</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--floor:#efefef;--stair:#dcdcdc;--ink:#191919;--ink2:#666;--grid:#e4e4e4;--move:#257de0;--sit:#b8b8b8;--stuck:#191919;--a:#257de0;--b:#f47230;--c:#00b894;--open:#008a17;--shut:#dc3c3d}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--floor:#2a2a2a;--stair:#3a3a3a;--ink:#efefef;--ink2:#9c9c9c;--grid:#333;--move:#338ced;--sit:#666;--stuck:#ffffff;--a:#338ced;--b:#e76624;--c:#00a888;--open:#0aac23;--shut:#eb6263}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:24px 20px 48px}h1{font-size:26px;line-height:1.25;margin:0 0 6px}h2{font-size:17px;margin:0}
+p{margin:0 0 12px;max-width:70ch}.sub{color:var(--ink2)}
+.bar{position:sticky;top:0;background:var(--bg);display:flex;gap:12px;align-items:center;padding:12px 0;z-index:1;flex-wrap:wrap}
+button,select{font:inherit;padding:6px 14px;border:1px solid var(--ink2);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+input{flex:1;min-width:140px}#clock{font-variant-numeric:tabular-nums;min-width:5em}
+.pair{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}@media(max-width:860px){.pair{grid-template-columns:1fr}}
+canvas{width:100%;display:block}.left{font-variant-numeric:tabular-nums;color:var(--ink2)}
+.key{display:flex;gap:18px;flex-wrap:wrap;color:var(--ink2);font-size:14px;margin:10px 0 28px}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.key i.sq{border-radius:2px}.key i.ln{border-radius:0;height:3px;width:18px;vertical-align:middle}
+.plot{position:relative;margin:8px 0 28px}#tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--grid);border-radius:6px;padding:6px 10px;font-size:13px;display:none;white-space:nowrap}
+table{border-collapse:collapse;width:100%;max-width:720px;margin-bottom:24px}th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}
+</style></head><body><main>
+<h1 id="title"></h1>
+<p class="sub">Mô phỏng một khán đài 480 người, 4 cửa. Ba phương án cùng số người và cùng chỗ ngồi.</p>
+<div class="bar"><button id="play">Chạy</button><select id="rate" aria-label="Tốc độ phát"><option value="1">1x</option><option value="2" selected>2x</option><option value="5">5x</option></select><input id="time" type="range" min="0" value="0" step="0.2" aria-label="Thời điểm"><span id="clock"></span></div>
+<div class="pair">
+<section><h2>A. Mở cả 4 cửa</h2><div class="left" id="nA"></div><canvas id="cA" role="img" aria-label="Chuyển động phương án A"></canvas></section>
+<section><h2>B. Chặn cửa 1, đi cửa gần nhất</h2><div class="left" id="nB"></div><canvas id="cB" role="img" aria-label="Chuyển động phương án B"></canvas></section>
+<section><h2>C. Chặn cửa 1, tự đổi cửa</h2><div class="left" id="nC"></div><canvas id="cC" role="img" aria-label="Chuyển động phương án C"></canvas></section></div>
+<div class="key"><span><i style="background:var(--sit)"></i>Chưa phản ứng, còn ở ghế</span><span><i style="background:var(--move)"></i>Đang đi</span><span><i style="background:var(--stuck)"></i>Gần như đứng chờ</span><span><i class="sq" style="background:var(--stair)"></i>Cầu thang, đi chậm một nửa</span><span><i class="sq" style="background:var(--open)"></i>Cửa mở</span><span><i class="sq" style="background:var(--shut)"></i>Cửa bị chặn (×)</span></div>
+<h2>Số người còn trong khán đài theo thời gian</h2>
+<div class="key" style="margin:6px 0"><span><i class="ln" style="background:var(--a)"></i>A. Mở cả 4 cửa</span><span><i class="ln" style="background:var(--b)"></i>B. Đi cửa gần nhất</span><span><i class="ln" style="background:var(--c)"></i>C. Tự đổi cửa</span></div>
+<div class="plot"><canvas id="plot" role="img" aria-label="Số người còn lại theo thời gian, số liệu chính nằm trong bảng bên dưới"></canvas><div id="tip"></div></div>
+<h2>So sánh</h2><table id="tbl"></table>
+<p class="sub">Đây là khán đài giả định, mỗi phương án chạy 3 lượt (bảng ghi trung bình, hình chiếu lượt đầu). Thông số đi bộ đã hiệu chỉnh theo một thí nghiệm thật với 300 người: thực tế 185 giây, mô phỏng 186 đến 189 giây. Bản thân khán đài này thì chưa có số liệu thật để so. Thời gian phản ứng lấy ngẫu nhiên từ 5 đến 70 giây, một nửa số người đứng dậy trước giây 26. Phương án C giả định ai cũng nhìn thấy hàng chờ ở mọi cửa, nên là trường hợp lý tưởng. Dùng để hiểu bài toán, không dùng để kết luận về an toàn.</p>
+</main><script>
+const D=__DATA__,R=D.runs,$=i=>document.getElementById(i),css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const f1=x=>x.toLocaleString('vi',{maximumFractionDigits:1,minimumFractionDigits:1}),f0=x=>Math.round(x);
+const end=Math.max(...Object.values(R).map(r=>r.total));let t=0,on=false,last=0,hover=null;
+const K=Object.keys(R),avg=a=>a.reduce((x,y)=>x+y)/a.length,T=k=>f0(avg(R[k].totals));
+$('title').textContent=`Chặn một cửa: đi cửa gần nhất mất ${T('B')} giây, tự đổi cửa mất ${T('C')} giây`;
+$('time').max=end;
+const rows=[['Thoát hết, trung bình',r=>f0(avg(r.totals))+' giây'],['Nhanh nhất và chậm nhất',r=>f0(Math.min(...r.totals))+' đến '+f0(Math.max(...r.totals))+' giây'],['Một nửa đã ra',r=>f0(r.half)+' giây'],['Đứng chờ trung bình mỗi người',r=>f1(r.wait)+' giây'],['Mật độ cao nhất trước cửa',r=>f1(r.peak)+' người/m²'],['Số người qua từng cửa, lượt đầu',r=>['1','2','3','4'].map(d=>r.used[d]??'chặn').join(' / ')],['Số người đã đổi cửa',r=>f0(r.switched)]];
+$('tbl').innerHTML=`<tr><th>${R.A.people} người</th>${K.map(k=>`<th>${k}</th>`).join('')}</tr>`+rows.map(([n,g])=>`<tr><td>${n}</td>${K.map(k=>`<td>${g(R[k])}</td>`).join('')}</tr>`).join('');
+const at=(r,s)=>r.frames[Math.floor(s*r.fps+1e-6)]||[];
+function fit(c,h){const w=c.clientWidth,d=devicePixelRatio||1;c.style.height=h+'px';if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w]}
+function stand(k){const r=R[k],c=$('c'+k),[x0,y0,x1,y1]=D.bounds,s=c.clientWidth/(x1-x0+.4),[g]=fit(c,(y1-y0+.4)*s),X=x=>(x-x0+.2)*s,Y=y=>(y1-y+.2)*s;
+const path=p=>{p.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.closePath()};
+g.fillStyle=css('--floor');g.beginPath();path(D.outline);D.holes.forEach(path);g.fill('evenodd');
+g.fillStyle=css('--stair');D.aisles.forEach(a=>{g.beginPath();path(a);g.fill()});
+for(const e in D.exits){const open=r.open.includes(e);g.fillStyle=css(open?'--open':'--shut');g.beginPath();path(D.exits[e]);g.fill();if(!open){const P=D.exits[e].map(([x,y])=>[X(x),Y(y)]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);const l=Math.min(...a),m=Math.max(...a),u=Math.min(...b),v=Math.max(...b);g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(l+2,u+2);g.lineTo(m-2,v-2);g.moveTo(m-2,u+2);g.lineTo(l+2,v-2);g.stroke()}}
+const P=at(r,t);for(const q of[0,1,2]){g.fillStyle=css(['--move','--stuck','--sit'][q]);g.beginPath();for(const[x,y,z]of P)if(z===q){g.moveTo(X(x)+.18*s,Y(y));g.arc(X(x),Y(y),.18*s,0,7)}g.fill()}
+$('n'+k).textContent=P.length?`Còn ${P.length} người, ${P.filter(p=>p[2]===1).length} người đứng chờ`:`Đã thoát hết sau ${f0(r.total)} giây`}
+const M={l:40,r:20,t:12,b:34};
+function plot(){const[g,w]=fit($('plot'),260),X=s=>M.l+s/end*(w-M.l-M.r),n=R.A.people,Y=v=>260-M.b-v/n*(260-M.t-M.b);g.font='13px system-ui';g.lineWidth=1;
+g.textAlign='right';g.textBaseline='middle';for(let i=0;i<=4;i++){const v=n*i/4;g.strokeStyle=css('--grid');g.beginPath();g.moveTo(M.l,Y(v));g.lineTo(w-M.r,Y(v));g.stroke();g.fillStyle=css('--ink2');g.fillText(f0(v),M.l-8,Y(v))}
+g.textAlign='center';for(let s=0;s<=end;s+=20)g.fillText(s+' giây',X(s),260-14);
+for(const k of K){const r=R[k];g.strokeStyle=css('--'+k.toLowerCase());g.lineWidth=2;g.lineJoin='round';g.beginPath();r.frames.forEach((p,i)=>g.lineTo(X(i/r.fps),Y(p.length)));g.lineTo(X(r.total),Y(0));g.stroke()}
+const s=hover??t;g.strokeStyle=css('--ink2');g.lineWidth=1;g.beginPath();g.moveTo(X(s),M.t);g.lineTo(X(s),260-M.b);g.stroke();
+for(const k of K){g.fillStyle=css('--'+k.toLowerCase());g.strokeStyle=css('--bg');g.lineWidth=2;g.beginPath();g.arc(X(s),Y(at(R[k],s).length),5,0,7);g.fill();g.stroke()}
+const T=$('tip');if(hover===null)T.style.display='none';else{T.style.display='block';T.innerHTML=`${f0(s)} giây`+K.map(k=>`<br>${k} còn ${at(R[k],s).length} người`).join('');T.style.top='14px';T.style.left=Math.min(X(s)+12,w-T.offsetWidth)+'px'}}
+$('plot').onpointermove=e=>{const b=$('plot').getBoundingClientRect();hover=Math.max(0,Math.min(end,(e.clientX-b.left-M.l)/(b.width-M.l-M.r)*end));plot()};$('plot').onpointerleave=()=>{hover=null;plot()};
+function draw(){K.forEach(stand);plot();$('time').value=t;$('clock').textContent=f1(t)+' giây';$('play').textContent=on?'Dừng':t>=end?'Xem lại':'Chạy'}
+function tick(n){if(!on)return;t=Math.min(end,t+(n-last)/1000*$('rate').value);last=n;if(t>=end)on=false;draw();requestAnimationFrame(tick)}
+$('play').onclick=()=>{if(t>=end)t=0;on=!on;last=performance.now();draw();if(on)requestAnimationFrame(tick)};
+$('time').oninput=e=>{t=+e.target.value;on=false;draw()};addEventListener('resize',draw);matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);draw();
+</script></body></html>
