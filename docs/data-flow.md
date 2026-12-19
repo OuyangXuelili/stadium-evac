@@ -2,41 +2,9 @@
 
 Đường đi của dữ liệu từ lúc người dùng nhập khán đài đến lúc nhận phiếu phân luồng. Phần chưa xong được ghi ở cuối.
 
-## DFD mức 0
+![Data flow](hinh/data-flow.png)
 
-```mermaid
-flowchart LR
-  U[Ban quản lý sân] -->|"mặt bằng, cửa bị chặn, số khán giả"| S(("Hệ thống mô phỏng sơ tán"))
-  S -->|"thời gian thoát, chỗ ùn, phiếu phân luồng"| U
-```
-
-## DFD mức 1
-
-Ô vuông là người dùng, ô bo góc là bước xử lý, hình trụ là nơi lưu dữ liệu.
-
-```mermaid
-flowchart TB
-  U[Ban quản lý sân]
-  P1("1. Dựng mặt bằng<br/>ezdxf, Shapely")
-  P2("2. Lập phương án<br/>chia khu, tạo phiếu")
-  P3("3. Mô phỏng<br/>JuPedSim")
-  P4("4. Phân tích<br/>PedPy")
-  P5("5. Trình bày kết quả<br/>React")
-  D1[("D1 Khán đài")]
-  D2[("D2 Phương án")]
-  D3[("D3 Kết quả")]
-  U -->|"kích thước hoặc file .dxf"| P1
-  P1 -->|"vùng đi được, ghế, cửa"| D1
-  D1 -->|"mặt bằng đã xác nhận"| P2
-  U -->|"cửa bị chặn, số khán giả"| P2
-  P2 -->|"phương án, phiếu"| D2
-  D2 -->|"lượt chạy"| P3
-  P3 -->|"quỹ đạo .sqlite"| P4
-  P4 -->|"số liệu 1 lượt"| D3
-  D3 -->|"số liệu nhiều lượt"| P5
-  D2 -->|"phiếu phân luồng"| P5
-  P5 -->|"kết quả, phiếu, file .csv"| U
-```
+Sơ đồ các thành phần của hệ thống nằm ở [so-do-khoi.md](so-do-khoi.md).
 
 ## Đối chiếu với code
 
@@ -50,9 +18,9 @@ flowchart TB
 
 | Nơi lưu | Nội dung | Chỗ lưu |
 |---|---|---|
-| D1 | Mặt bằng theo từng phiên bản | Cơ sở dữ liệu |
-| D2 | Đầu vào của phương án, kèm mặt bằng và phiếu | Cơ sở dữ liệu |
-| D3 | Số liệu từng lượt; vị trí từng người | Cơ sở dữ liệu; file `.frames.json.gz` |
+| Khán đài | Mặt bằng theo từng phiên bản | Cơ sở dữ liệu |
+| Phương án | Đầu vào của phương án, kèm mặt bằng và phiếu | Cơ sở dữ liệu |
+| Kết quả | Số liệu từng lượt; vị trí từng người | Cơ sở dữ liệu; file `.frames.json.gz` |
 
 ## Chưa xong
 
