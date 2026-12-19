@@ -25,4 +25,4 @@ Sơ đồ các thành phần của hệ thống nằm ở [so-do-khoi.md](so-do-
 ## Chưa xong
 
 - Đọc bản vẽ `.dxf`, bản đồ chỗ ùn và xuất `.csv` đã chạy trên máy phát triển, chưa có trên nhánh `main`.
-- AI agent (tuần 5) sẽ nối vào bước 2 để chuyển câu hỏi thành cửa bị chặn và số khán giả. Số liệu vẫn lấy từ bước 3 và 4.
+- AI agent sẽ nối vào bước 2 để chuyển câu hỏi thành cửa bị chặn và số khán giả. Số liệu vẫn lấy từ bước 3 và 4.
