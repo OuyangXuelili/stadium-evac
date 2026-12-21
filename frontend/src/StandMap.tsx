@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react'
 import type { Frames, Layout, Point } from './api'
+import { CELL } from './heat'
+import type { Heat } from './heat'
 
 type Props = {
   layout: Layout
   blocked: string[]
   people?: Frames['frames'][number]
+  heat?: Heat
   onToggleDoor?: (door: string) => void
   label: string
 }
@@ -12,7 +15,7 @@ type Props = {
 const PAD = 0.4
 
 /** Mặt bằng khán đài. Nền và cửa là SVG, người vẽ bằng canvas vì có thể tới vài nghìn chấm. */
-export function StandMap({ layout, blocked, people, onToggleDoor, label }: Props) {
+export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [x0, y0, x1, y1] = layout.bounds
   const width = x1 - x0 + 2 * PAD
@@ -28,6 +31,15 @@ export function StandMap({ layout, blocked, people, onToggleDoor, label }: Props
       const g = c.getContext('2d')!
       const scale = c.width / width
       const style = getComputedStyle(c)
+      if (heat) {
+        g.fillStyle = style.getPropertyValue('--heat')
+        heat.values.forEach((v, i) => {
+          g.globalAlpha = Math.min(1, v / heat.top)
+          const row = Math.floor(i / heat.cols)
+          g.fillRect(((i % heat.cols) * CELL + PAD) * scale, (y1 - y0 - (row + 1) * CELL + PAD) * scale, CELL * scale, CELL * scale)
+        })
+        return
+      }
       const dots = people ?? layout.seats.map(([x, y]): [number, number, number] => [x, y, 2])
       ;['--move', '--wait', '--sit'].forEach((color, state) => {
         g.fillStyle = style.getPropertyValue(color)
@@ -51,7 +63,7 @@ export function StandMap({ layout, blocked, people, onToggleDoor, label }: Props
       observer.disconnect()
       dark.removeEventListener('change', draw)
     }
-  }, [layout, people, width, x0, y1])
+  }, [layout, people, heat, width, x0, y0, y1])
 
   return (
     <div className="map" style={{ aspectRatio: `${width} / ${height}` }}>

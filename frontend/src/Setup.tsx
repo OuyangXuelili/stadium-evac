@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { createOption, getLayout, MODES, ServerDown, zoneName } from './api'
-import type { Layout, Mode, Option, Plan, Spec } from './api'
+import { call, getLayout, isDrawing, MODES, ServerDown, zoneName } from './api'
+import type { AnySpec, Layout, Mode, Option, Plan, Spec, Scenario, Version, Item } from './api'
 import { StandMap } from './StandMap'
 
 const FIELDS: { key: keyof Spec; label: string; unit: string; min: number; max: number; step: number }[] = [
@@ -16,11 +16,21 @@ const START: Spec = {
   rows: 10, aisles: 4, seats_per_side: 6, aisle_width: 1.2, concourse_depth: 5, doors: 4, door_width: 1.2,
 }
 
-export function Setup({ onCreated }: { onCreated: (options: Option[]) => void }) {
-  const [spec, setSpec] = useState(START)
-  const [blocked, setBlocked] = useState(['1'])
-  const [people, setPeople] = useState('')
-  const [repeats, setRepeats] = useState(3)
+type Props = {
+  standId?: string
+  initial?: AnySpec
+  version?: Version
+  scenario?: Scenario
+  onSaved?: (id: string) => void
+  onCreated?: (options: Option[]) => void
+}
+
+export function Setup({ standId, initial, version, scenario, onSaved, onCreated }: Props) {
+  const [name, setName] = useState('')
+  const [spec, setSpec] = useState<AnySpec>(version?.spec ?? (initial && !isDrawing(initial) ? initial : START))
+  const [blocked, setBlocked] = useState<string[]>(scenario?.blocked ?? [])
+  const [people, setPeople] = useState(scenario ? String(scenario.people) : '')
+  const [repeats, setRepeats] = useState(10)
   const [modes, setModes] = useState<Mode[]>(['nearest', 'plan'])
   const [layout, setLayout] = useState<Layout | null>(null)
   const [edits, setEdits] = useState<Plan>({})
@@ -50,12 +60,12 @@ export function Setup({ onCreated }: { onCreated: (options: Option[]) => void })
   }, [spec, blocked])
 
   const change = (key: keyof Spec, value: number) => {
-    setSpec({ ...spec, [key]: value })
+    setSpec({ ...(spec as Spec), [key]: value })
     if (key === 'doors') setBlocked(blocked.filter((d) => +d <= value))
   }
   const toggleDoor = (door: string) => {
     const next = blocked.includes(door) ? blocked.filter((d) => d !== door) : [...blocked, door]
-    if (next.length === spec.doors) return setError('Phải còn ít nhất một cửa mở')
+    if (layout && next.length === Object.keys(layout.exits).length) return setError('Phải còn ít nhất một cửa mở')
     setError('')
     setBlocked(next)
   }
@@ -74,20 +84,31 @@ export function Setup({ onCreated }: { onCreated: (options: Option[]) => void })
     setError('')
     const created: Option[] = []
     try {
-      for (const mode of modes)
-        created.push(
-          await createOption({ spec, blocked, people: count, mode, plan: mode === 'plan' ? plan : null, repeats }),
-        )
+      if (standId) {
+        const saved = version
+          ? await call<Version>(`/stand-versions/${version.id}`, spec, undefined, 'PATCH')
+          : await call<Version>(`/stands/${standId}/versions`, spec)
+        onSaved?.(saved.id)
+      } else if (!scenario && version) {
+        const saved = await call<Item>(`/stand-versions/${version.id}/scenarios`, { name, blocked, people: count })
+        onSaved?.(saved.id)
+      } else if (scenario) {
+        for (const mode of modes) {
+          created.push(await call<Option>(`/scenarios/${scenario.id}/runs`, {
+            mode, plan: mode === 'plan' ? plan : null, repeats,
+          }))
+        }
+      }
     } catch (e) {
       setError((e as Error).message)
     }
-    if (created.length) onCreated(created)
+    if (created.length) onCreated?.(created)
     setSending(false)
   }
 
   return (
-    <form className="setup" onSubmit={submit}>
-      <fieldset>
+    <form className={standId ? 'setup' : 'setup wide'} onSubmit={submit}>
+      {standId && !isDrawing(spec) && <fieldset>
         <legend>Khán đài</legend>
         {FIELDS.map((f) => (
           <label key={f.key} className="field">
@@ -99,26 +120,33 @@ export function Setup({ onCreated }: { onCreated: (options: Option[]) => void })
             <span className="unit">{f.unit}</span>
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
 
       <div className="situation">
-        <h2>Tình huống</h2>
-        <p className="note">Bấm vào một cửa trên mặt bằng để chặn hoặc mở lại.</p>
+        <h2>{standId ? 'Mặt bằng' : 'Tình huống'}</h2>
+        {!standId && !scenario && <>
+        <label>Tên kịch bản <input type="text" required maxLength={120} value={name} onChange={e => setName(e.target.value)} /></label>
+        <p className="note">Bấm vào một cửa trên mặt bằng để chặn hoặc mở lại.</p></>}
         {layoutError && <p className="error" role="alert">{layoutError}</p>}
         {layout ? (
-          <StandMap layout={layout} blocked={blocked} onToggleDoor={toggleDoor} label="Mặt bằng khán đài" />
+          <StandMap layout={layout} blocked={blocked} onToggleDoor={!standId && !scenario ? toggleDoor : undefined} label="Mặt bằng khán đài" />
         ) : (
           !layoutError && <p className="note">Đang dựng mặt bằng…</p>
         )}
-        <div className="choices">
+        {!standId && !scenario && layout && <div className="actions" role="group" aria-label="Chọn cửa bị chặn">
+          {Object.keys(layout.exits).map(door => <button key={door} type="button" aria-pressed={blocked.includes(door)}
+            onClick={() => toggleDoor(door)}>Cửa {door} · {blocked.includes(door) ? 'Chặn' : 'Mở'}</button>)}
+        </div>}
+        {!standId && <div className="choices">
           <label className="field people">
             <span>Số khán giả</span>
             <input
-              type="number" min={1} max={seats || undefined} placeholder={`${seats} (kín ghế)`} value={people}
+              type="number" min={1} max={seats || undefined} placeholder={`${seats} (kín ghế)`} value={people} readOnly={!!scenario}
               onChange={(e) => setPeople(e.target.value)}
             />
             <span className="unit">người</span>
           </label>
+          {scenario && <>
           <label className="field people">
             <span>Số lượt mỗi phương án</span>
             <input type="number" required min={1} max={20} value={repeats || ''}
@@ -137,17 +165,18 @@ export function Setup({ onCreated }: { onCreated: (options: Option[]) => void })
               </label>
             ))}
           </div>
-        </div>
+          </>}
+        </div>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" disabled={!layout || !!layoutError || sending || !modes.length || badCount}>
-          {sending ? 'Đang gửi…' : `Chạy ${modes.length} phương án, ${modes.length * repeats} lượt`}
+          {sending ? 'Đang gửi…' : standId ? 'Lưu bản nháp' : !scenario ? 'Tạo kịch bản' : `Chạy ${modes.length} phương án, ${modes.length * repeats} lượt`}
         </button>
-        {(count ?? seats) > 1000 && (
+        {scenario && (count ?? seats) > 1000 && (
           <p className="note">Trên 1.000 người, mỗi lượt có thể mất hơn 10 phút. Bạn có thể đóng trang rồi quay lại xem.</p>
         )}
       </div>
 
-      {layout && modes.includes('plan') && (
+      {scenario && layout && modes.includes('plan') && (
         <div className="plan">
           <h2>Phiếu phân luồng</h2>
           <p className="note">Hệ thống đề xuất, bạn sửa được trước khi chạy.</p>

@@ -10,7 +10,7 @@ Sơ đồ các thành phần của hệ thống nằm ở [so-do-khoi.md](so-do-
 
 | Bước | Dữ liệu vào | Dữ liệu ra | Code |
 |---|---|---|---|
-| 1 | Kích thước từng khán đài, hoặc file `.dxf` và tên layer | Vùng đi được, tọa độ ghế, cửa | [`stand.py`](../backend/evac/stand.py); phần đọc `.dxf` đang làm |
+| 1 | Kích thước từng khán đài, hoặc file `.dxf` và tên layer | Vùng đi được, tọa độ ghế, cửa | [`stand.py`](../backend/evac/stand.py), [`drawing.py`](../backend/evac/drawing.py) |
 | 2 | Mặt bằng, cửa bị chặn, số khán giả | Phiếu: khu ghế nào đi cửa nào | [`zones.py`](../backend/evac/zones.py) |
 | 3 | Chỗ cháy, tốc độ khói lan | Vùng khói theo thời gian, cửa phải đóng | Chưa làm |
 | 4 | Mặt bằng, phiếu, vùng khói, seed | Quỹ đạo từng người (`.sqlite`, file tạm) | [`simulate.py`](../backend/evac/simulate.py), chưa có khói |
@@ -28,7 +28,7 @@ Mỗi khán đài có cửa riêng nên được mô phỏng riêng, rồi gộp
 
 ## Chưa xong
 
-- Đọc bản vẽ `.dxf`, bản đồ chỗ ùn và xuất `.csv` đã chạy trên máy phát triển, chưa có trên nhánh `main`.
+- Đọc `.dxf` mới nhận khán đài thẳng, một tầng, và mới thử với bản vẽ mẫu tự vẽ ([`khan-dai-mau.dxf`](../frontend/public/khan-dai-mau.dxf)). Chưa có bản vẽ sân thật.
 - Mới chạy từng khán đài. Phần gộp cả sân và so các cửa bị chặn chưa làm.
 - Người đi chậm chưa có trong mô phỏng. Tốc độ đi sẽ lấy theo [số liệu của NIST](https://www.nist.gov/publications/stair-evacuation-older-adults-and-people-mobility-impairments): trung bình 0,11 đến 0,29 m/s trên cầu thang, đo ở người già và người khó đi lại.
 - Vùng khói chỉ là khói lan dần từ chỗ cháy, không tính lửa cháy lan. Mức đi chậm trong khói lấy theo [nghiên cứu của Đại học Lund](https://lup.lub.lu.se/record/4249321). Tốc độ khói lan do người dùng nhập.

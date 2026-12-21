@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { getFrames, getLayout, MODES, optionName, vi, zoneName } from './api'
 import type { Frames, Layout, Option, Stats } from './api'
+import { heatOf } from './heat'
 import { StandMap } from './StandMap'
 
 type Loaded = { frames: Frames; layout: Layout }
@@ -19,10 +20,27 @@ function verdict(base: Option, other: Option) {
   const gain = mean(gains)
   const percent = Math.abs((gain / mean(pairs.map((p) => p[0]))) * 100)
   const name = MODES[other.request.mode].name
-  if (pairs.length < 3) return `${name}: cần ít nhất 3 lượt để kết luận.`
+  if (pairs.length < 10) return `${name}: cần ít nhất 10 cặp lượt để kết luận.`
   if (gains.every((g) => g > 0) || gains.every((g) => g < 0))
     return `${name} ${gain > 0 ? 'nhanh hơn' : 'chậm hơn'} ${vi(Math.abs(gain))} giây (${vi(percent)}%) so với đi cửa gần nhất, đúng ở cả ${pairs.length} lượt.`
   return `${name} chưa khác rõ so với đi cửa gần nhất: có lượt nhanh hơn, có lượt chậm hơn.`
+}
+
+/** Mỗi lượt chạy một dòng, mở được bằng Excel. */
+function download(options: Option[]) {
+  const head = ['Phương án', 'Số khán giả', 'Lượt', 'Thoát hết (giây)', '95% đã ra (giây)', 'Một nửa đã ra (giây)',
+    'Đứng chờ trung bình (giây)', 'Đông nhất trước cửa (người/m²)', 'Còn kẹt']
+  const rows = options.flatMap((o) => o.runs.flatMap((r) => r.summary ? [[optionName(o), o.people, r.seed, r.summary.total_time,
+    r.summary.t95 ?? '', r.summary.half_time, r.summary.mean_wait, r.summary.peak_density, r.summary.remaining ?? r.remaining]] : []))
+  const cell = (v: unknown) => `"${(typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v)).replaceAll('"', '""')}"`
+  const text = [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n')
+  // ký hiệu đầu file để Excel đọc đúng tiếng Việt
+  const url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'ket-qua-mo-phong.csv'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** slots: ba vị trí cố định, để màu của một phương án không đổi khi bỏ phương án khác. */
@@ -41,7 +59,8 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
   const [error, setError] = useState('')
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [rate, setRate] = useState(2)
+  const [rate, setRate] = useState(5)
+  const [view, setView] = useState<'move' | 'heat'>('move')
   const requested = useRef(new Set<string>())
   const end = Math.max(1, ...runs.map((r) => r.summary.total_time))
 
@@ -52,7 +71,6 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
       Promise.all([getFrames(run.id), getLayout(option.request.spec, option.request.blocked)])
         .then(([frames, layout]) => setLoaded((l) => ({ ...l, [run.id]: { frames, layout } })))
         .catch((e: Error) => {
-          requested.current.delete(run.id)
           setError(e.message)
         })
     }
@@ -71,14 +89,20 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
   }, [playing, rate, end])
   const running = playing && time < end
 
+  const heats = useMemo(() => view === 'heat'
+    ? Object.fromEntries(Object.entries(loaded).map(([id, d]) => [id, heatOf(d.frames, d.layout)])) : {}, [view, loaded])
+  // cùng một thang màu để so được các phương án với nhau
+  const top = Math.max(1, ...runs.map((r) => heats[r.run.id]?.top ?? 0))
+
   const rows: [string, (r: (typeof runs)[number]) => string][] = [
     ['Thoát hết, trung bình', ({ stats: s }) => number(s.total_time?.mean, 0, 'giây')],
     ['Nhanh nhất đến chậm nhất', ({ stats: s }) => s.total_time ? `${vi(s.total_time.min)} đến ${vi(s.total_time.max)} giây` : '–'],
     ['Số lượt tính trung bình', ({ stats: s }) => `${s.count}${s.stuck ? ` (bỏ ${s.stuck} lượt còn người kẹt)` : ''}`],
+    ['95% khán giả đã ra', ({ stats: s }) => number(s.t95, 0, 'giây')],
     ['Một nửa đã ra', ({ stats: s }) => number(s.half_time, 0, 'giây')],
     ['Đứng chờ trung bình mỗi người', ({ stats: s }) => number(s.mean_wait, 1, 'giây')],
     ['Đông nhất trước cửa', ({ stats: s }) => number(s.peak_density, 1, 'người/m²')],
-    ['Số người qua từng cửa, lượt đang chiếu', ({ summary: s }) => Object.entries(s.used).map(([d, n]) => `${d}: ${n}`).join(' · ')],
+    ['Số người qua từng cửa, lượt đang chiếu', ({ summary: s }) => Object.entries(s.used ?? {}).map(([d, n]) => `${d}: ${n}`).join(' · ')],
     ['Số khán giả', ({ option }) => vi(option.people)],
   ]
 
@@ -86,7 +110,17 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
     <section className="compare">
       {error && <p className="error" role="alert">{error}</p>}
       {verdicts.map((v) => <p key={v} className="verdict">{v}</p>)}
-      <div className="player">
+      <div className="toolbar">
+        <div className="tabs" role="group" aria-label="Cách xem">
+          <button type="button" aria-pressed={view === 'move'} onClick={() => setView('move')}>Chuyển động</button>
+          <button type="button" aria-pressed={view === 'heat'} onClick={() => {
+            setPlaying(false)
+            setView('heat')
+          }}>Chỗ ùn</button>
+        </div>
+        <button type="button" onClick={() => download(runs.map((r) => r.option))}>Tải số liệu (CSV)</button>
+      </div>
+      {view === 'move' && <div className="player">
         <button type="button" onClick={() => {
           if (time >= end) setTime(0)
           setPlaying(!running)
@@ -102,7 +136,7 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
             setTime(+e.target.value)
           }} />
         <output>{vi(Math.min(time, end))} giây</output>
-      </div>
+      </div>}
 
       <div className="maps">
         {runs.map(({ option, run, slot, summary }) => {
@@ -113,27 +147,31 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
             <article key={run.id}>
               <h3><i className={`swatch s${slot}`} />{optionName(option)}</h3>
               <p className="note">
-                {!data ? 'Đang tải…' : people.length ? `Lượt ${run.seed}: còn ${vi(people.length)} người, ${vi(waiting)} người đứng chờ`
+                {!data ? 'Đang tải…' : view === 'heat' ? `Lượt ${run.seed}, cộng cả quá trình` : people.length ? `Lượt ${run.seed}: còn ${vi(people.length)} người, ${vi(waiting)} người đứng chờ`
                   : summary.remaining ? `Dừng ở giây ${vi(summary.total_time)}, còn kẹt ${summary.remaining} người`
                   : `Lượt ${run.seed}: đã thoát hết sau ${vi(summary.total_time)} giây`}
               </p>
-              {data && <StandMap layout={data.layout} blocked={option.request.blocked} people={people} label={optionName(option)} />}
+              {data && <StandMap layout={data.layout} blocked={option.request.blocked} people={people}
+                heat={heats[run.id] && { ...heats[run.id], top }} label={optionName(option)} />}
             </article>
           )
         })}
       </div>
-      <p className="legend">
+      {view === 'heat' ? <p className="legend">
+        <span>Ít đứng chờ <i className="ramp" /> Nhiều</span>
+        <span>Đậm nhất: {vi(top)} giây đứng chờ trên mỗi m²</span>
+      </p> : <p className="legend">
         <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span>
         <span><i className="dot wait" />Đứng chờ</span><span><i className="dot open" />Cửa mở</span>
         <span><i className="dot shut" />Cửa bị chặn</span>
-      </p>
+      </p>}
 
       <Curve time={Math.min(time, end)} end={end} series={runs.flatMap(({ option, run, slot }) => {
         const f = loaded[run.id]?.frames
         return f ? [{ name: optionName(option), slot, fps: f.fps, counts: f.frames }] : []
       })} />
 
-      <div className="scroll">
+      <div className="scroll" tabIndex={0} role="region" aria-label="Bảng so sánh">
         <table>
           <thead><tr><th>So sánh</th>{runs.map(({ option, slot }) => (
             <th key={option.id}><i className={`swatch s${slot}`} />{optionName(option)}</th>))}</tr></thead>
@@ -142,11 +180,11 @@ export function Compare({ slots }: { slots: (Option | null)[] }) {
         </table>
       </div>
       <p className="note">
-        Hình và biểu đồ là một lượt, bảng là trung bình các lượt. Khán đài là giả định, kết quả không dùng thay cho thẩm
+        Hình và biểu đồ là một lượt, bảng là trung bình các lượt. Khán đài là giả định. Thông số đã hiệu chỉnh theo một thí nghiệm. Kết quả không dùng thay cho thẩm
         định an toàn.
       </p>
 
-      {runs.filter((r) => r.option.request.mode === 'plan').map(({ option, stats }) => <Sheet key={option.id} option={option} stats={stats} />)}
+      {runs.filter((r) => r.option.approval || (!r.option.scenario_id && r.option.request.plan)).map(({ option, stats }) => <Sheet key={option.id} option={option} stats={stats} />)}
     </section>
   )
 }
@@ -163,8 +201,9 @@ function Sheet({ option, stats: { total_time: total, stuck, count } }: { option:
   return (
     <div className="sheet" id={`sheet-${option.id}`}>
       <h2>Phiếu phân luồng</h2>
+      <p>{option.context}</p>
       <p>
-        {option.request.blocked.length ? `Cửa bị chặn: ${option.request.blocked.join(', ')}. ` : 'Mở hết cửa. '}
+        {option.request.blocked?.length ? `Cửa bị chặn: ${option.request.blocked.join(', ')}. ` : 'Mở hết cửa. '}
         {vi(option.people)} khán giả. {stuck || !total ? 'Có lượt mô phỏng còn người kẹt, chưa nên dùng.'
           : `Mô phỏng ${count} lượt: thoát hết trung bình ${vi(total.mean)} giây, lâu nhất ${vi(total.max)} giây.`}
       </p>
@@ -173,8 +212,8 @@ function Sheet({ option, stats: { total_time: total, stuck, count } }: { option:
         <tbody>{Object.entries(option.request.plan ?? {}).map(([z, d]) => (
           <tr key={z}><td>{zoneName(z)}</td><td>Cửa {d}</td></tr>))}</tbody>
       </table>
-      <p className="note">Cần người phụ trách an toàn duyệt trước khi dùng.</p>
-      <button type="button" className="noprint" onClick={print}>In phiếu</button>
+      <p className="note">{option.stale ? 'Phiếu lỗi thời. Không sử dụng.' : option.approval?.status === 'approved' ? 'Đã duyệt' : 'Chưa được duyệt'}</p>
+      {!option.stale && option.approval?.status === 'approved' && <button type="button" className="noprint" onClick={print}>In phiếu</button>}
     </div>
   )
 }

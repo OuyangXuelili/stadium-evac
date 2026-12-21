@@ -25,6 +25,10 @@ def zone_sizes(stand: Stand) -> dict[str, int]:
     return dict(sorted(Counter(zone_of(stand, x, y) for x, y in stand.seats).items()))
 
 
+def door_widths(stand: Stand) -> dict[str, float]:
+    return {d: e.bounds[2] - e.bounds[0] for d, e in stand.exits.items()}
+
+
 def nearest_plan(stand: Stand, open_exits: list[str]) -> dict[str, str]:
     return {z: min(open_exits, key=lambda d: _walk(stand, z, d)) for z in zone_sizes(stand)}
 
@@ -42,15 +46,14 @@ def suggest_plan(stand: Stand, open_exits: list[str]) -> dict[str, str]:
     """
     size = zone_sizes(stand)
     walk = {(z, d): _walk(stand, z, d) / WALK_SPEED for z in size for d in open_exits}
-    x0, _, x1, _ = stand.exits[open_exits[0]].bounds
-    rate = FLOW_PER_METRE * (x1 - x0)
+    rate = {d: FLOW_PER_METRE * width for d, width in door_widths(stand).items()}
 
     def cost(plan):
         times = []
         for d in open_exits:
             zones = [z for z in plan if plan[z] == d]
             if zones:
-                times.append(sum(size[z] for z in zones) / rate + max(walk[z, d] for z in zones))
+                times.append(sum(size[z] for z in zones) / rate[d] + max(walk[z, d] for z in zones))
         return [round(t, 6) for t in sorted(times, reverse=True)], sum(size[z] * walk[z, plan[z]] for z in plan)
 
     plan = nearest_plan(stand, open_exits)

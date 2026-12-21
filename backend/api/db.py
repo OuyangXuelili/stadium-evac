@@ -1,5 +1,6 @@
 """Luu phuong an va cac luot chay. Mac dinh SQLite; dat DATABASE_URL de dung PostgreSQL."""
 import os
+from uuid import uuid4
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -23,6 +24,8 @@ class Option(Base):
     """Mot phuong an trong mot tinh huong, duoc chay nhieu luot voi seed khac nhau."""
     __tablename__ = "options"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    organization_id: Mapped[str] = mapped_column(ForeignKey("organization.id"))
+    scenario_id: Mapped[str | None] = mapped_column(ForeignKey("scenario.id"))
     created: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True)
     request: Mapped[dict] = mapped_column(JSON)
     people: Mapped[int] = mapped_column(Integer)
@@ -33,6 +36,7 @@ class Run(Base):
     __tablename__ = "runs"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     option_id: Mapped[str] = mapped_column(ForeignKey("options.id"), index=True)
+    engine_version: Mapped[str | None] = mapped_column(String(128))
     seed: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(10), default="queued")  # queued running done failed canceled
     remaining: Mapped[int] = mapped_column(Integer)
@@ -49,3 +53,97 @@ def migrate() -> None:
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
     command.upgrade(config, "head")
+
+
+class Organization(Base):
+    __tablename__ = "organization"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    name: Mapped[str] = mapped_column(String(120))
+
+
+class User(Base):
+    __tablename__ = "user"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+
+
+class Member(Base):
+    __tablename__ = "member"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("user.id"), unique=True)
+    role: Mapped[str] = mapped_column(String(20))
+
+
+class LoginSession(Base):
+    __tablename__ = "login_session"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    member_id: Mapped[str] = mapped_column(String(32), ForeignKey("member.id"))
+    expires: Mapped[float] = mapped_column(Float)
+
+
+class LoginFailure(Base):
+    __tablename__ = "login_failure"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    key: Mapped[str] = mapped_column(String(64), index=True)
+    at: Mapped[float] = mapped_column(Float)
+
+
+class Venue(Base):
+    __tablename__ = "venue"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+
+
+class Stand(Base):
+    __tablename__ = "stand"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    venue_id: Mapped[str] = mapped_column(String(32), ForeignKey("venue.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    current_id: Mapped[str | None] = mapped_column(String(32))
+
+
+class StandVersion(Base):
+    __tablename__ = "stand_version"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    stand_id: Mapped[str] = mapped_column(String(32), ForeignKey("stand.id"))
+    spec: Mapped[dict] = mapped_column(JSON)
+    created: Mapped[float] = mapped_column(Float)
+    confirmed_by: Mapped[str | None] = mapped_column(String(32), ForeignKey("user.id"))
+    confirmed_at: Mapped[float | None] = mapped_column(Float)
+
+
+class Scenario(Base):
+    __tablename__ = "scenario"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    version_id: Mapped[str] = mapped_column(String(32), ForeignKey("stand_version.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    blocked: Mapped[list] = mapped_column(JSON)
+    people: Mapped[int] = mapped_column(Integer)
+
+
+class Approval(Base):
+    __tablename__ = "approval"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    option_id: Mapped[str] = mapped_column(String(32), ForeignKey("options.id"), unique=True)
+    author_id: Mapped[str] = mapped_column(String(32), ForeignKey("user.id"))
+    status: Mapped[str] = mapped_column(String(20))
+    reviewer_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("user.id"))
+    reason: Mapped[str | None] = mapped_column(String(500))
+    changed: Mapped[float] = mapped_column(Float)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(32), ForeignKey("user.id"))
+    action: Mapped[str] = mapped_column(String(32))
+    target: Mapped[str] = mapped_column(String(64))
+    at: Mapped[float] = mapped_column(Float)

@@ -244,19 +244,23 @@ Một lượt trọn vẹn với 2.000 người (5 cửa, chặn cửa 1) mất 
 | Phần | Đã có | Còn thiếu |
 |---|---|---|
 | Lõi mô phỏng | Chạy, hiệu chỉnh theo 1 thí nghiệm, đề xuất phiếu | Thí nghiệm kiểm chứng độc lập, người đi chậm |
-| API | Phương án nhiều lượt cùng bộ seed, gộp kết quả, hủy, migration bằng Alembic | Tài khoản, sân, phiên bản, duyệt |
-| Hàng đợi | Nằm trong tiến trình API | Redis, RQ, chạy lại khi lỗi |
-| Lưu trữ | SQLite và thư mục trên máy | PostgreSQL, kho file |
-| Web | Một trang: nhập, chạy nhiều lượt, so sánh có khoảng dao động | Quy trình 6 bước, bản đồ nhiệt |
-| Bản vẽ, agent, PDF, deploy | Chưa có | Toàn bộ |
+| API và tài khoản | API v1, đăng nhập Argon2, phiên lưu trong cơ sở dữ liệu, chống CSRF, giới hạn đăng nhập sai, bốn vai trò, tách dữ liệu theo đơn vị | Chọn nhiều đơn vị cho cùng một tài khoản, SSO |
+| Nghiệp vụ | Sân, khán đài, bản nháp và bản đã xác nhận, kịch bản, chạy nhiều lượt cùng bộ seed, gộp kết quả, hủy, nhật ký và duyệt phiếu | Báo cáo PDF |
+| Hàng đợi | Nằm trong tiến trình API | Redis, RQ, tự chạy lại khi lỗi |
+| Lưu trữ | SQLite, Alembic đến 0002, quỹ đạo trên máy, kho chỉ đọc cho phương án cũ | Kiểm thử với PostgreSQL, kho file |
+| Web | Đăng nhập, tài khoản, sân, phiên bản mặt bằng, kịch bản, so sánh, bản đồ chỗ ùn, xuất CSV, duyệt và in phiếu còn hiệu lực | Chỉnh sửa mặt bằng ngay trên hình |
+| Bản vẽ | Đọc DXF khán đài thẳng một tầng, chọn layer và đơn vị, xem trước, báo lỗi | Khán đài cong, nhiều tầng, ảnh và PDF làm nền, lưu file gốc |
+| Agent, PDF, triển khai | Chưa có | Toàn bộ |
 
-| Tuần | Kết quả |
-|---|---|
-| 1 | Tài khoản, sân, phiên bản khán đài; PostgreSQL, Redis, kho file; giao diện 6 bước; chạy nhiều lượt |
-| 2 | Nhập và sửa DXF; bản đồ nhiệt; duyệt; xuất PDF |
-| 3 | AI agent; deploy; kiểm thử toàn luồng; tài liệu |
+Kỹ sư nhập kích thước hoặc file DXF để dựng mặt bằng. File DXF được đọc rồi bỏ, chỉ lưu phần hình học cần cho mô phỏng. Kịch bản gắn với phiên bản đang được xác nhận. Mỗi phương án lưu đầu vào đã dùng, mỗi lượt mới lưu seed và dấu nhận diện phiên bản lõi. Phiếu phân luồng cần ít nhất ba lượt, toàn bộ phải hoàn tất và thoát hết. Chỉ người khác có vai trò duyệt mới được duyệt hoặc trả lại. Xác nhận bản mới làm phiếu của bản trước lỗi thời.
 
-Phạm vi 3 tuần là **trọn quy trình cho một khán đài**, mục tiêu khoảng 2.000 người. Cả sân, nhiều khán đài chung hành lang, đăng nhập một lần (SSO) và giám sát nâng cao để giai đoạn sau.
+### Việc tiếp theo
+
+1. Kiểm thử PostgreSQL, tách hàng đợi và kho file.
+2. Thử DXF do người khác vẽ, đặt ảnh bản vẽ làm nền để vẽ lại, xuất PDF.
+3. Tích hợp AI agent, triển khai và kiểm thử toàn luồng.
+
+Phạm vi dự kiến là **trọn quy trình cho một khán đài**, mục tiêu khoảng 2.000 người. Cả sân, nhiều khán đài chung hành lang, đăng nhập một lần (SSO) và giám sát nâng cao để giai đoạn sau.
 
 ### Cấu trúc thư mục đích
 

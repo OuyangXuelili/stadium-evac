@@ -9,7 +9,7 @@ import numpy as np
 
 from .rerouting import choose_doors, walk_distance
 from .stand import Stand
-from .zones import zone_of
+from .zones import door_widths, zone_of
 
 WALK_SPEED = 1.2  # m/s tren mat phang
 STAIR_FACTOR = 0.5  # gia dinh: tren cau thang di bang nua toc do
@@ -98,7 +98,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         seated[agent] = float(reaction)
     out.with_suffix(".json").write_text(json.dumps(seated))  # trang xem can de to mau
 
-    x0, _, x1, _ = next(iter(stand.exits.values())).bounds
+    widths = door_widths(stand)
     total, on_stairs, switched = len(base), set(), set()
     in_row = set(base)
     next_check = REROUTE_EVERY
@@ -127,7 +127,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
             agents = {a.id: (a.position, target[a.id]) for a in sim.agents()
                       if a.position[1] > -stand.depth}
             changes = choose_doors(
-                agents, doors, x1 - x0, WALK_SPEED,
+                agents, doors, widths, WALK_SPEED,
                 can_switch=lambda p: p[1] <= 0, rng=rng,
             )
             for a, door in changes.items():

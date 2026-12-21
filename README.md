@@ -4,40 +4,73 @@ Nhập kích thước khán đài, chọn cửa bị chặn và số người. H
 
 Đặt dự án ở đường dẫn ngắn (ví dụ `C:\Users\<tên>\stadium-evac`). Đường dẫn quá dài làm JuPedSim không nạp được trên Windows.
 
-## Chạy
-Cần `uv` và Node.js. Mở hai cửa sổ lệnh.
+## Chạy trên Windows
 
-Trong `backend`:
+Dùng Python 3.12 và Node.js. Nếu đã có `.venv` và `node_modules`, có thể chạy trực tiếp các lệnh dưới đây. Khi cài mới, chạy `uv sync` trong `backend` và `npm install` trong `frontend` trước.
 
-    uv sync
-    uv run uvicorn api.main:app --port 8000
+Trong PowerShell, mở thư mục `backend`. Nếu đã có dữ liệu, sao lưu cơ sở dữ liệu và thư mục quỹ đạo trước khi nâng cấp. Kích hoạt môi trường rồi tạo quản trị viên đầu tiên một lần.
 
-Trong `frontend`:
+    .\.venv\Scripts\Activate.ps1
+    python -m api.admin create-admin
 
-    npm install
-    npm run dev
+Nhập email và nhập mật khẩu hai lần. Mật khẩu dài 10–256 ký tự và không hiện trên màn hình. Lệnh này và API dùng chung cấu hình dữ liệu và tự chạy migration. Phương án có từ trước nằm ở mục **Kho cũ** của đơn vị đầu tiên, chỉ để tra cứu.
 
-Mở http://localhost:5173. Kết quả lưu ở `backend/data`.
+Khởi động API trong cùng cửa sổ.
+
+    python -m uvicorn api.main:app --port 8001
+
+Trong PowerShell thứ hai, mở thư mục `frontend` và chạy
+
+    $env:EVAC_API = "http://127.0.0.1:8001"
+    npm run dev -- --port 5174
+
+Mở http://localhost:5174. Khi triển khai ngoài máy cá nhân, dùng HTTPS và chuyển tiếp `/api/v1` cùng nguồn với web. Phiên kéo dài 12 giờ. Sau 5 lần sai cùng email hoặc 30 lần sai cùng địa chỉ mạng trong 15 phút, cần đợi các lần sai hết hạn.
+
+## Lập và duyệt phiếu
+
+1. Quản trị viên mở **Tài khoản** để tạo thành viên, chọn vai trò hoặc đổi quyền. Đổi quyền sẽ kết thúc các phiên của thành viên đó. Mỗi email thuộc một đơn vị. Không có đăng ký công khai.
+2. Kỹ sư thêm sân và khán đài, nhập kích thước, lưu nháp rồi xác nhận mặt bằng. Khi cần sửa bản đã xác nhận, tạo phiên bản mới.
+3. Chọn **Lập kịch bản**, đặt tên, chọn cửa bị chặn và số khán giả. Chạy các phương án, chọn tối đa ba phương án để so sánh.
+4. Với phương án **Theo phiếu phân luồng**, người soạn có thể gửi duyệt sau ít nhất ba lượt. Tất cả các lượt phải hoàn tất và không còn người kẹt.
+5. Người duyệt xem kết quả và phiếu, duyệt hoặc nhập lý do trả lại. Người soạn không thể tự duyệt. Nếu thay đổi phân luồng, kỹ sư chạy phương án mới. Người xem đọc kết quả và phiếu đã duyệt.
+
+Phiếu đã duyệt bị khóa. Xác nhận mặt bằng mới làm các phiếu của bản trước lỗi thời và ngừng cho in từ giao diện.
 
 | Biến môi trường | Mặc định | Ý nghĩa |
 |---|---|---|
+| `EVAC_API` | `http://127.0.0.1:8000` | Địa chỉ API cho Vite |
 | `EVAC_WORKERS` | 2 | Số lượt mô phỏng chạy cùng lúc |
 | `EVAC_DATA` | `backend/data` | Nơi lưu kết quả |
 | `DATABASE_URL` | SQLite trong `EVAC_DATA` | Địa chỉ PostgreSQL khi deploy |
 
+## Nhập bản vẽ DXF
+Trong trang khán đài, chọn **Nhập bản vẽ DXF**. Bản mẫu nằm ở `frontend/public/khan-dai-mau.dxf`, tạo lại bằng `python make_dxf.py` trong `backend`.
+
+| Phần | Cách vẽ |
+|---|---|
+| Hành lang | Một đường khép kín, sâu ít nhất 2 m |
+| Lối đi | Hình chữ nhật vuông góc, chân chạm hành lang |
+| Ghế | Điểm, hình tròn, khung hoặc block, mỗi ghế một đối tượng |
+| Cửa | Đoạn thẳng hoặc khung trên tường ngoài của hành lang, đúng bề rộng thật |
+| Vật cản | Đường khép kín, có thể bỏ trống |
+
+Mỗi phần nằm trên một layer riêng, tên tùy ý. Cửa được đánh số từ trái sang phải. Chưa hỗ trợ khán đài cong, nhiều tầng, DWG, PDF và ảnh.
+
 ## Kiểm tra
 Trong `backend`:
 
-    uv run pytest
-    uv run python validate.py
+    python -m pytest
+    python validate.py
 
 `validate.py` so với thí nghiệm thật 300 người (185 giây). Chạy lại mỗi khi đổi thông số trong `evac/simulate.py`.
 
 ## Cấu trúc
 - `backend/evac/stand.py`: dựng mặt bằng từ kích thước.
+- `backend/evac/drawing.py`: đọc DXF và dựng mặt bằng từ bản vẽ.
 - `backend/evac/zones.py`: chia khu, đề xuất phiếu phân luồng.
 - `backend/evac/simulate.py`: chạy JuPedSim.
 - `backend/evac/viewer.py`: phân tích bằng PedPy, trang xem thử cũ.
+- `backend/services` gồm phân quyền, xác thực, quản lý phiên bản, chạy và duyệt phiếu.
 - `backend/api`: API, hàng đợi và lưu kết quả. Cơ sở dữ liệu tự nâng cấp khi API khởi động (`api/migrations`).
 - `frontend/src`: giao diện.
 

@@ -1,5 +1,6 @@
 """Phan tich quy dao bang PedPy va tao mot trang HTML tu chua de xem."""
 import json
+import math
 from pathlib import Path
 
 import pedpy
@@ -49,6 +50,7 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         "frames": frames,
         "people": len(left_at),
         "half": left_at[len(left_at) // 2 - 1],
+        "t95": left_at[math.ceil(len(left_at) * 0.95) - 1],
         "wait": float((data.stuck == 1).sum() / fps / len(left_at)),
         "peak": peak,
         "peak_door": peak_door,
