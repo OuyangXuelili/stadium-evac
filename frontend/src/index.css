@@ -1,18 +1,18 @@
 :root {
-  color-scheme: light dark;
-  --bg: #fff; --floor: #efefef; --stair: #dcdcdc; --ink: #191919; --ink2: #666; --grid: #e0e0e0; --page: #f6f7f8; --heat: #b83200;
-  --move: #257de0; --wait: #191919; --sit: #b0b0b0; --open: #008a17; --shut: #dc3c3d;
-  --s0: #257de0; --s1: #f47230; --s2: #00b894;
-  font: 16px/1.5 system-ui, sans-serif;
-  color: var(--ink);
-  background: var(--page);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #191919; --floor: #2a2a2a; --stair: #3a3a3a; --ink: #efefef; --ink2: #a3a3a3; --grid: #3a3a3a; --page: #111; --heat: #ff8a4c;
-    --move: #338ced; --wait: #fff; --sit: #666; --open: #0aac23; --shut: #eb6263;
-    --s0: #338ced; --s1: #e76624; --s2: #00a888;
-  }
+  color-scheme: dark;
+  /* Theo style Mapbox trên styles.refero.design: nền tối nhiều lớp, khán đài là nguồn sáng,
+     xanh dương chỉ dành cho nút bấm. Bốn màu e1-e4 chỉ dành cho lối ra. */
+  --bg: #0e1012; --card: #15171b; --edge: #23262d; --line: #333943; --rim: #566171;
+  --ink: #fff; --ink2: #a0aaba; --body: #d5dae2;
+  --act: #0a6cf0; --focus: #6db1ff;
+  --good: #3ecf8e; --bad: #ff6b5e; --heat: #ff7a3c;
+  --e1: #4cc9f0; --e2: #ffb020; --e3: #c084fc; --e4: #f472b6;
+  --move: #f3f6fb; --wait: #ff5a4c; --sit: #6b788d;
+  --s0: #a0aaba; --s1: #ffd166;
+  --floor: #23262d; --stair: #444d5a; --grid: #23262d;
+  font: 16px/1.55 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  color: var(--body);
+  background: var(--bg);
 }
 * { box-sizing: border-box; }
 body { margin: 0; }

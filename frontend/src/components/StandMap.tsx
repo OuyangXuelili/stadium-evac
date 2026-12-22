@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react'
-import type { Frames, Layout, Point } from '../lib/api'
+import type { Frames, Layout, Plan, Point } from '../lib/api'
 import { CELL } from '../lib/heat'
 import type { Heat } from '../lib/heat'
+import { exitColor, zoneAt } from '../lib/scale'
 
 type Props = {
   layout: Layout
   blocked: string[]
   people?: Frames['frames'][number]
   heat?: Heat
+  /** Tô ghế theo lối ra được chỉ */
+  plan?: Plan
   onToggleDoor?: (door: string) => void
   label: string
 }
@@ -15,7 +18,7 @@ type Props = {
 const PAD = 0.4
 
 /** Mặt bằng khán đài. Nền và cửa là SVG, người vẽ bằng canvas vì có thể tới vài nghìn chấm. */
-export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }: Props) {
+export function StandMap({ layout, blocked, people, heat, plan, onToggleDoor, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [x0, y0, x1, y1] = layout.bounds
   const width = x1 - x0 + 2 * PAD
@@ -38,6 +41,13 @@ export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }:
           const row = Math.floor(i / heat.cols)
           g.fillRect(((i % heat.cols) * CELL + PAD) * scale, (y1 - y0 - (row + 1) * CELL + PAD) * scale, CELL * scale, CELL * scale)
         })
+        return
+      }
+      if (plan && !people) {
+        for (const [x, y] of layout.seats) {
+          g.fillStyle = style.getPropertyValue(exitColor(plan[zoneAt(layout, x, y)] ?? '1'))
+          g.fillRect((x - x0 + PAD - 0.17) * scale, (y1 - y + PAD - 0.17) * scale, 0.34 * scale, 0.34 * scale)
+        }
         return
       }
       const dots = people ?? layout.seats.map(([x, y]): [number, number, number] => [x, y, 2])
@@ -63,7 +73,7 @@ export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }:
       observer.disconnect()
       dark.removeEventListener('change', draw)
     }
-  }, [layout, people, heat, width, x0, y0, y1])
+  }, [layout, people, heat, plan, width, x0, y0, y1])
 
   return (
     <div className="map" style={{ aspectRatio: `${width} / ${height}` }}>
@@ -77,6 +87,7 @@ export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }:
           const xs = ring.map((p) => p[0] - x0 + PAD)
           const ys = ring.map((p) => y1 - p[1] + PAD)
           const [l, r, t, b] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+          const wide = Math.max(r - l, shut ? 5.6 : 3.4)
           const toggle = onToggleDoor && (() => onToggleDoor(door))
           return (
             <g
@@ -86,7 +97,7 @@ export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }:
                 role: 'button',
                 tabIndex: 0,
                 'aria-pressed': shut,
-                'aria-label': `Cửa ${door}, ${shut ? 'đang bị chặn' : 'đang mở'}`,
+                'aria-label': `Lối ra ${door}, ${shut ? 'đang bị chặn' : 'đang mở'}`,
                 onClick: toggle,
                 onKeyDown: (e: React.KeyboardEvent) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -97,11 +108,11 @@ export function StandMap({ layout, blocked, people, heat, onToggleDoor, label }:
               })}
             >
               {/* vùng bấm rộng hơn cửa */}
-              <rect className="hit" x={l - 0.5} y={t - 1.2} width={r - l + 1} height={b - t + 1.6} />
-              <rect className="leaf" x={l} y={t} width={r - l} height={b - t} />
-              {shut && <path className="cross" d={`M${l} ${t}L${r} ${b}M${r} ${t}L${l} ${b}`} />}
-              <text x={r + 0.25} y={b}>
-                {door}
+              <rect className="hit" x={(l + r) / 2 - wide / 2 - 1} y={t - 6} width={wide + 2} height={b - t + 6.4} />
+              <rect className="leaf" x={(l + r) / 2 - wide / 2} y={t - 0.9} width={wide} height={1.5} rx={0.2}
+                style={shut ? undefined : { fill: `var(${exitColor(door)})` }} />
+              <text x={(l + r) / 2} y={t + 0.2} textAnchor="middle">
+                {shut ? `Lối ${door} chặn` : `Lối ${door}`}
               </text>
             </g>
           )

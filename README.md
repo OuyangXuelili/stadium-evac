@@ -1,6 +1,6 @@
 # Mô phỏng sơ tán khán đài
 
-Nhập kích thước khán đài, chọn cửa bị chặn và số người. Hệ thống mô phỏng từng người bằng JuPedSim, so sánh các phương án và xuất phiếu phân luồng (khu nào đi cửa nào).
+Làm cho một khán đài có bản vẽ. Chốt số khán giả, chọn lối ra bị chặn, hệ thống mô phỏng từng người bằng JuPedSim, chiếu lại bằng 3D, so với mốc thời gian và xuất phiếu phân luồng, phiếu hỗ trợ.
 
 Đặt dự án ở đường dẫn ngắn (ví dụ `C:\Users\<tên>\stadium-evac`). Đường dẫn quá dài làm JuPedSim không nạp được trên Windows.
 
@@ -13,7 +13,9 @@ Trong PowerShell, mở thư mục `backend`. Nếu đã có dữ liệu, sao lư
     .\.venv\Scripts\Activate.ps1
     python -m api.admin create-admin
 
-Nhập email và nhập mật khẩu hai lần. Mật khẩu dài 10–256 ký tự và không hiện trên màn hình. Lệnh này và API dùng chung cấu hình dữ liệu và tự chạy migration. Phương án có từ trước nằm ở mục **Kho cũ** của đơn vị đầu tiên, chỉ để tra cứu.
+Nhập email và nhập mật khẩu hai lần. Mật khẩu dài 10–256 ký tự và không hiện trên màn hình. Lệnh này và API dùng chung cấu hình dữ liệu và tự chạy migration.
+
+Nạp khán đài từ file cấu hình (sân, tên, đường dẫn DXF, mốc thời gian): `python -m scripts.load_stand <file.json>`. Mẫu cấu hình ghi ở đầu `scripts/load_stand.py`.
 
 Khởi động API trong cùng cửa sổ.
 
@@ -29,9 +31,9 @@ Mở http://localhost:5174. Khi triển khai ngoài máy cá nhân, dùng HTTPS 
 ## Lập và duyệt phiếu
 
 1. Quản trị viên mở **Tài khoản** để tạo thành viên, chọn vai trò hoặc đổi quyền. Đổi quyền sẽ kết thúc các phiên của thành viên đó. Mỗi email thuộc một đơn vị. Không có đăng ký công khai.
-2. Kỹ sư thêm sân và khán đài, nhập kích thước, lưu nháp rồi xác nhận mặt bằng. Khi cần sửa bản đã xác nhận, tạo phiên bản mới.
-3. Chọn **Lập kịch bản**, đặt tên, chọn cửa bị chặn và số khán giả. Chạy các phương án, chọn tối đa ba phương án để so sánh.
-4. Với phương án **Theo phiếu phân luồng**, người soạn có thể gửi duyệt sau ít nhất ba lượt. Tất cả các lượt phải hoàn tất và không còn người kẹt.
+2. **Khán giả**: kỹ sư chốt số người từ file vé, quét cổng và camera, hoặc dùng trường hợp kín ghế, dữ liệu giả lập. Web nhận số đếm, chưa tự đếm từ video.
+3. **Kịch bản**: chọn lần chốt và lối ra bị chặn, xem phiếu đề xuất, sửa nếu cần rồi chạy hai cách: khán giả tự đi và theo phiếu. Khán đài hơn 1.000 người, đủ 20 lượt, chạy mất hàng giờ.
+4. Phiếu gửi duyệt được khi có ít nhất 10 lượt, lượt nào cũng xong và không còn người kẹt.
 5. Người duyệt xem kết quả và phiếu, duyệt hoặc nhập lý do trả lại. Người soạn không thể tự duyệt. Nếu thay đổi phân luồng, kỹ sư chạy phương án mới. Người xem đọc kết quả và phiếu đã duyệt.
 
 Phiếu đã duyệt bị khóa. Xác nhận mặt bằng mới làm các phiếu của bản trước lỗi thời và ngừng cho in từ giao diện.
@@ -39,12 +41,12 @@ Phiếu đã duyệt bị khóa. Xác nhận mặt bằng mới làm các phiế
 | Biến môi trường | Mặc định | Ý nghĩa |
 |---|---|---|
 | `EVAC_API` | `http://127.0.0.1:8000` | Địa chỉ API cho Vite |
-| `EVAC_WORKERS` | 2 | Số lượt mô phỏng chạy cùng lúc |
+| `EVAC_WORKERS` | Theo số nhân máy, máy 4 nhân là 3 | Số lượt mô phỏng chạy cùng lúc |
 | `EVAC_DATA` | `backend/data` | Nơi lưu kết quả |
 | `DATABASE_URL` | SQLite trong `EVAC_DATA` | Địa chỉ PostgreSQL khi deploy |
 
 ## Nhập bản vẽ DXF
-Trong trang khán đài, chọn **Nhập bản vẽ DXF**. Bản mẫu nằm ở `frontend/public/khan-dai-mau.dxf`, tạo lại bằng `python -m scripts.make_dxf` trong `backend`.
+Ở trang **Khán đài**, mở **Đổi mặt bằng**. Bản mẫu nằm ở `frontend/public/khan-dai-mau.dxf`, tạo lại bằng `python -m scripts.make_dxf` trong `backend`.
 
 | Phần | Cách vẽ |
 |---|---|
@@ -76,7 +78,7 @@ Cả hai file `validate` so với thí nghiệm thật 300 người, đang dùng
 | `backend/scripts` | Lệnh chạy tay: kiểm chứng, hiệu chỉnh, tạo bản vẽ mẫu |
 | `backend/tests` | Kiểm thử tự động |
 | `frontend/src/pages` | Từng màn hình |
-| `frontend/src/components` | Phần dùng lại: sơ đồ khán đài, so sánh phương án, thanh bước |
+| `frontend/src/components` | Phần dùng lại: khán đài 3D, mặt bằng, so sánh hai cách đi, thanh thời gian |
 | `frontend/src/lib` | Gọi API và tính bản đồ nhiệt |
 | `docs` | Tài liệu, hình nằm trong `docs/hinh` |
 
@@ -91,17 +93,15 @@ Cả hai file `validate` so với thí nghiệm thật 300 người, đang dùng
 
 ## Hiện trạng
 
-Code trên `main` là prototype. Data flow và kiến trúc mô tả bản sẽ xây, đang chờ duyệt.
-
 | Phần | Đã có | Còn thiếu |
 |---|---|---|
-| Khán giả | Đặt người vào ghế, một nhóm tốc độ, số người gõ tay | Đọc vé và camera, chốt số người, chia 6 nhóm |
-| Mô phỏng | Đi cầu thang, nhiều lượt trên một máy | Tốc độ từng nhóm, đi theo cặp, lối không bậc |
-| Đánh giá | So phương án, duyệt phiếu phân luồng | Kết quả từng nhóm, phiếu hỗ trợ |
+| Khán giả | Đọc vé, quét cổng, camera từ CSV; chốt số người; 5 nhóm tốc độ, đi theo cặp | Đếm người từ video, xe lăn và lối không bậc |
+| Mô phỏng | Mỗi lối bậc một đường hầm, nhiều lượt song song, chiếu lại 3D | Độ dốc khán đài trong tốc độ đi |
+| Đánh giá | So với mốc thời gian, kết quả từng nhóm, phiếu phân luồng, phiếu hỗ trợ, duyệt phiếu | Kết quả đủ 10 lượt khi kín ghế |
 | Hạ tầng | SQLite, file kết quả trên máy | Hàng đợi, PostgreSQL, kho file |
 
 ## Giới hạn
-- Khán đài là giả định; thông số mới hiệu chỉnh theo một thí nghiệm.
+- Thông số mới hiệu chỉnh theo một thí nghiệm, chưa kiểm chứng độc lập. Chưa tính độ dốc của khán đài vào tốc độ đi.
 - Bước thời gian phải giữ 0,05 giây. Ở 0,1 giây có người bị đẩy ra ngoài mặt bằng và mô phỏng dừng.
 - Thời gian tính tăng theo số người và số hàng ghế, vì JuPedSim chậm khi mặt bằng có nhiều mép.
 - Hàng đợi hiện nằm trong tiến trình API: tắt API thì các lượt đang chạy bị báo lỗi và phải chạy lại. `docker-compose.yml` có sẵn Redis và PostgreSQL cho bản deploy, hiện chưa dùng tới.

@@ -59,6 +59,7 @@ class Organization(Base):
     __tablename__ = "organization"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     name: Mapped[str] = mapped_column(String(120))
+    stand_id: Mapped[str | None] = mapped_column(String(32))  # khan dai cua san pham
 
 
 class User(Base):
@@ -104,6 +105,7 @@ class Stand(Base):
     venue_id: Mapped[str] = mapped_column(String(32), ForeignKey("venue.id"))
     name: Mapped[str] = mapped_column(String(120))
     current_id: Mapped[str | None] = mapped_column(String(32))
+    facts: Mapped[dict | None] = mapped_column(JSON)  # moc thoi gian, nguon, dieu chua chac chan
 
 
 class StandVersion(Base):
@@ -124,7 +126,28 @@ class Scenario(Base):
     version_id: Mapped[str] = mapped_column(String(32), ForeignKey("stand_version.id"))
     name: Mapped[str] = mapped_column(String(120))
     blocked: Mapped[list] = mapped_column(JSON)
-    people: Mapped[int] = mapped_column(Integer)
+    people: Mapped[int] = mapped_column(Integer)  # so nguoi duoc mo phong
+    headcount_id: Mapped[str | None] = mapped_column(ForeignKey("headcount.id"))
+
+
+class Headcount(Base):
+    """Mot lan chot so khan gia. Khong luu ho ten, anh, ten benh, ma ve."""
+    __tablename__ = "headcount"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    version_id: Mapped[str] = mapped_column(String(32), ForeignKey("stand_version.id"))
+    author_id: Mapped[str] = mapped_column(String(32), ForeignKey("user.id"))
+    name: Mapped[str] = mapped_column(String(120))
+    source: Mapped[str] = mapped_column(String(10))  # full files sample
+    created: Mapped[float] = mapped_column(Float)
+    sold: Mapped[int | None] = mapped_column(Integer)
+    scanned: Mapped[int | None] = mapped_column(Integer)
+    camera: Mapped[int | None] = mapped_column(Integer)
+    chosen: Mapped[str | None] = mapped_column(String(10))  # tickets camera full; trong = cho nguoi chon
+    reason: Mapped[str | None] = mapped_column(String(500))
+    notes: Mapped[list] = mapped_column(JSON)
+    groups: Mapped[dict | None] = mapped_column(JSON)
+    people: Mapped[list] = mapped_column(JSON, deferred=True)  # chua chot thi la danh sach ve cho chon
 
 
 class Approval(Base):

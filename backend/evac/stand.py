@@ -1,5 +1,6 @@
 """Tao mat bang 2D cua mot khan dai tu thong so (don vi: met)."""
 from dataclasses import dataclass
+from functools import cached_property
 
 from shapely import Polygon, box, unary_union
 
@@ -26,6 +27,13 @@ class Stand:
     exits: dict[str, Polygon]
     width: float
     depth: float  # do sau hanh lang
+    # moi loi bac i co duong ham rieng ra cua i + 1; muon doi cua phai di ngang hang ghe
+    tunnels: bool = False
+
+    @cached_property
+    def lanes(self) -> list[float]:
+        """Truc giua cua tung loi bac."""
+        return [a.centroid.x for a in self.aisles]
 
 
 def build_stand(spec: StandSpec) -> Stand:

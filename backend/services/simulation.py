@@ -1,6 +1,8 @@
 import hashlib
+import json
 import uuid
 from datetime import UTC
+from functools import lru_cache
 from importlib.metadata import version
 from pathlib import Path
 from statistics import fmean
@@ -8,10 +10,10 @@ from typing import Annotated, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, ValidationError, model_validator
-from evac.drawing import ROLES, UNITS, DrawingError, build_drawing, convert, guess, read
-from evac.stand import Stand, StandSpec, build_stand
+from evac.drawing import ROLES, UNITS, DrawingError, convert, guess, read, stand_from
+from evac.stand import Stand
 from evac.viewer import ring
-from evac.zones import suggest_plan, zone_sizes
+from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
 from db import Option, Run
 
 CORE = version("jupedsim") + "/" + hashlib.sha256(b"".join(
@@ -19,6 +21,17 @@ CORE = version("jupedsim") + "/" + hashlib.sha256(b"".join(
 )).hexdigest()
 
 MAX_PEOPLE = 5000
+MIN_RUNS = 10  # it hon thi chua ket luan va chua gui duyet
+
+
+@lru_cache(8)
+def _built(text: str) -> Stand:
+    return stand_from(json.loads(text))
+
+
+def stand_of(spec: dict) -> Stand:
+    """Mat bang tu mo ta da luu. Dung lai ban da dung, vi khan dai lon mat vai giay."""
+    return _built(json.dumps(spec, sort_keys=True))
 
 
 class Spec(BaseModel):
@@ -42,7 +55,7 @@ class Spec(BaseModel):
         return self
 
     def build(self) -> Stand:
-        return build_stand(StandSpec(**self.model_dump()))
+        return stand_of(self.model_dump())
 
     def door_names(self) -> list[str]:
         return [str(i + 1) for i in range(self.doors)]
@@ -68,7 +81,7 @@ class Drawing(BaseModel):
         return self
 
     def build(self) -> Stand:
-        return build_drawing(self.model_dump(exclude={"source"}))
+        return stand_of(self.model_dump(exclude={"source"}))
 
     def door_names(self) -> list[str]:
         return [str(i + 1) for i in range(len(self.doors))]
@@ -132,14 +145,16 @@ class OptionRequest(Situation):
     repeats: int = Field(3, ge=1, le=20)
 
 
-def view(option: Option) -> dict:
+def view(option: Option, limit: float | None = None) -> dict:
     created = option.created
     if created.tzinfo is None:  # SQLite khong giu mui gio
         created = created.replace(tzinfo=UTC)
     runs = [{c.name: getattr(r, c.name) for c in Run.__table__.columns if c.name != "option_id"}
             for r in option.runs]
-    return {"id": option.id, "created": created, "request": option.request, "people": option.people,
-            "runs": runs, "stats": stats(runs)}
+    request = {k: v for k, v in option.request.items() if k != "spec"}
+    result = stats(runs)
+    return {"id": option.id, "created": created, "request": request, "people": option.people,
+            "runs": runs, "stats": result, "verdict": verdict(runs, result, limit)}
 
 
 def stats(runs: list[dict]) -> dict | None:
@@ -149,47 +164,97 @@ def stats(runs: list[dict]) -> dict | None:
     good = [d for d in done if not d["remaining"]]
     if not done:
         return None
-    times = [d["total_time"] for d in good]
+
+    def spread(times):
+        return {"mean": fmean(times), "min": min(times), "max": max(times)}
+
+    groups = {}
+    for name in (good[0].get("groups") or {}) if good else {}:
+        each = [d["groups"][name] for d in good]
+        groups[name] = {"people": each[0]["people"], "total_time": spread([g["total_time"] for g in each]),
+                        "t95": fmean(g["t95"] for g in each)}
+    pairs = [d["pairs"] for d in good if d.get("pairs")]
     return {
         "count": len(good),
         "stuck": len(done) - len(good),
-        "total_time": {"mean": fmean(times), "min": min(times), "max": max(times)} if good else None,
-        **{k: fmean(d[k] for d in good) if good and all(d.get(k) is not None for d in good) else None for k in ("half_time", "t95", "mean_wait", "peak_density")},
+        "total_time": spread([d["total_time"] for d in good]) if good else None,
+        "groups": groups,
+        "pairs": {"count": pairs[0]["count"], "max_gap": max(p["max_gap"] for p in pairs),
+                  "apart": max(p["apart"] for p in pairs)} if pairs else None,
+        **{k: fmean(d[k] for d in good) if good and all(d.get(k) is not None for d in good) else None
+           for k in ("half_time", "t95", "mean_wait", "peak_density")},
     }
 
 
+def verdict(runs: list[dict], result: dict | None, limit: float | None) -> dict:
+    """Ket luan cua mot phuong an. Dat khi du so luot va luot nao cung thoat het trong moc thoi gian."""
+    times = [r["summary"]["total_time"] for r in runs
+             if r["status"] == "done" and r["summary"] and not r["summary"].get("remaining")]
+    within = sum(t <= limit for t in times) if limit else None
+    if any(r["status"] in ("queued", "running") for r in runs):
+        state = "running"
+    elif result and result["stuck"]:
+        state = "stuck"
+    elif not times or len(times) < len(runs):
+        state = "failed"
+    elif limit and within < len(times):
+        state = "over"
+    elif len(times) < MIN_RUNS:
+        state = "few"
+    else:
+        state = "ok" if limit else "done"
+    return {"state": state, "limit": limit, "within": within, "count": len(times), "needed": MIN_RUNS}
+
+
 def layout(body: Situation) -> dict:
-    """Mat bang, cac khu va phieu phan luong de xuat (chua mo phong)."""
-    stand = body.spec.build()
+    return describe_layout(body.spec.build(), body.open_doors())
+
+
+def describe_layout(stand: Stand, opened: list[str], seats: list[int] | None = None) -> dict:
+    """Mat bang, cac khu va phieu phan luong de xuat (chua mo phong). seats: ghe co nguoi."""
+    here = None if seats is None else [stand.seats[i] for i in seats]
     return {
         "outline": ring(stand.walkable),
         "holes": [[[x, y] for x, y in h.coords] for h in stand.walkable.interiors],
         "aisles": [ring(a) for a in stand.aisles],
         "exits": {k: ring(v) for k, v in stand.exits.items()},
         "bounds": stand.walkable.bounds,
-        "seats": stand.seats,
-        "zones": zone_sizes(stand),
-        "suggested": suggest_plan(stand, body.open_doors()),
+        "seats": stand.seats if here is None else here,
+        "tunnels": stand.tunnels,
+        "zones": zone_sizes(stand, here),
+        "usual": nearest_plan(stand, opened),
+        "choices": exit_choices(stand, opened),
+        "suggested": suggest_plan(stand, opened, here),
     }
 
 
-def build_option(body: OptionRequest, scenario) -> Option:
-    stand = body.spec.build()
+def check_plan(stand: Stand, plan: dict[str, str], opened: list[str]) -> None:
+    zones = set(zone_sizes(stand))
+    if wrong := set(plan) - zones:
+        raise HTTPException(422, f"Không có khu {', '.join(sorted(wrong))}")
+    if wrong := set(plan.values()) - set(opened):
+        raise HTTPException(422, f"Phiếu dùng cửa không mở: {', '.join(sorted(wrong))}")
+    if set(plan) != zones:
+        raise HTTPException(422, "Cần chọn cửa cho mọi khu")
+    allowed = exit_choices(stand, opened)
+    if any(plan[z] not in allowed[z] for z in plan):
+        raise HTTPException(422, "Phiếu bắt một khu đi vượt qua lối bậc đang mở. Hãy chọn lối gần hơn.")
+    if crossing(stand, plan):
+        raise HTTPException(422, "Phiếu bắt hai khu đi ngược chiều trong cùng hàng ghế. Hãy chọn lại.")
+
+
+def build_option(body: OptionRequest, scenario, audience: list[dict] | None = None) -> Option:
+    stand, opened = body.spec.build(), body.open_doors()
     seats = len(stand.seats)
     if body.people and body.people > seats:
         raise HTTPException(422, f"Khán đài chỉ có {seats} chỗ")
-    request = body.model_dump(exclude={"repeats"})
-    if body.mode != "plan":
-        request["plan"] = None
-    else:
-        plan = body.plan or suggest_plan(stand, body.open_doors())
-        if wrong := set(plan) - set(zone_sizes(stand)):
-            raise HTTPException(422, f"Không có khu {', '.join(sorted(wrong))}")
-        if wrong := set(plan.values()) - set(body.open_doors()):
-            raise HTTPException(422, f"Phiếu dùng cửa không mở: {', '.join(sorted(wrong))}")
-        if set(plan) != set(zone_sizes(stand)):
-            raise HTTPException(422, "Cần chọn cửa cho mọi khu")
-        request["plan"] = plan
+    if stand.tunnels and body.mode == "reroute":
+        raise HTTPException(422, "Khán đài này không đổi lối ra được sau khi đã vào lối bậc")
+    request = body.model_dump(exclude={"repeats", "spec"}) | {"plan": None}
+    if body.mode == "plan":
+        here = audience and [stand.seats[p["seat"]] for p in audience]
+        request["plan"] = body.plan or suggest_plan(stand, opened, here)
+        check_plan(stand, request["plan"], opened)
     people = body.people or seats
     return Option(organization_id=scenario.organization_id, scenario_id=scenario.id,
                   id=uuid.uuid4().hex, request=request, people=people, runs=[

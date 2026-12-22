@@ -18,7 +18,9 @@ Chạy trong `backend`, theo thứ tự:
 - `DT` phải là 0,05 giây. Ở 0,1 giây có người bị đẩy ra ngoài mặt bằng và JuPedSim dừng.
 - `WALL_PUSH` là 1. Mặc định 5 của JuPedSim làm hàng ghế kẹt cứng. Giảm lực đẩy giữa người với người thì kẹt nặng hơn.
 - Người phải đi ra giữa lối đi trước, rồi mới hướng về cửa. Nhắm cửa ngay từ ghế sẽ kẹt ở góc hàng ghế.
-- Mô phỏng chậm do số mép hàng ghế, không phải do code Python. Muốn nhanh thì chạy nhiều lượt song song.
+- Mô phỏng chậm vì JuPedSim dò mọi cặp người với mọi mép tường trong tầm cố định 3 m và 4 m. `SCALE` = 1,5 phóng to mặt bằng để tầm dò rút còn 2 m, nhanh khoảng 3 lần. Đừng tăng thêm: tầm nhìn phải lớn hơn tốc độ cao nhất × `TIME_GAP` + thân người (1,9 m).
+- Đừng bỏ dải lưng ghế để chạy nhanh: người tràn sang hàng khác.
+- Đo tốc độ thì chạy một mình, cắm sạc, và nhìn xung nhịp CPU. Máy để chế độ tiết kiệm pin chậm hơn vài lần.
 
 ## Báo số liệu
 

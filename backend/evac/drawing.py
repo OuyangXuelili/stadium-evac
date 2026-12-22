@@ -183,7 +183,7 @@ def build_drawing(d: dict) -> Stand:
     blocks = [Polygon(o) for o in d["obstacles"]]
     parts = [floor.difference(unary_union(blocks)) if blocks else floor]
     aisles = []
-    for left, right, top in d["aisles"]:
+    for left, right, top in sorted(d["aisles"]):
         if right - left < 0.8:
             raise DrawingError(f"Có lối đi chỉ rộng {right - left:.2f} m, cần ít nhất 0,8 m".replace(".", ","))
         aisles.append(box(left, 0, right, top))
@@ -240,7 +240,14 @@ def build_drawing(d: dict) -> Stand:
     if any(math.isclose(a[1], b[0], abs_tol=0.3) or b[0] < a[1]
            for a, b in zip(sorted(d["doors"]), sorted(d["doors"])[1:])):
         raise DrawingError("Hai cửa chồng hoặc quá sát nhau")
-    return Stand(walkable, aisles, [tuple(s) for s in d["seats"]], exits, x1 - x0, depth)
+    return Stand(walkable, aisles, [tuple(s) for s in d["seats"]], exits, x1 - x0, depth,
+                 _own_tunnels(floor, aisles, exits, depth))
+
+
+def _own_tunnels(floor, aisles, exits, depth) -> bool:
+    """Ngay duoi khan dai, hanh lang tach thanh cac ham, moi ham noi mot loi bac voi mot cua."""
+    cut = floor.intersection(LineString([(floor.bounds[0], y := -min(2.0, depth / 2)), (floor.bounds[2], y)]))
+    return 1 < len(aisles) == len(exits) == len(getattr(cut, "geoms", [cut]))
 
 
 def stand_from(spec: dict) -> Stand:

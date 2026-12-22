@@ -4,9 +4,13 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 
-from db import Approval, Option, Run, Scenario, Stand, StandVersion, Venue
+from db import Approval, Headcount, Option, Organization, Run, Scenario, Stand, StandVersion, Venue
+from evac.audience import seat_labels
+from evac.zones import usual_exit, zone_of
+
+from . import headcount as counting
 from .auth import audit, require
-from .simulation import AnySpec, OptionRequest, Situation, build_option, view
+from .simulation import MIN_RUNS, AnySpec, OptionRequest, Situation, build_option, describe_layout, stand_of, view
 
 
 class Name(BaseModel):
@@ -17,6 +21,7 @@ class Name(BaseModel):
 class ScenarioInput(Name):
     people: int | None = Field(None, ge=1)
     blocked: list[str] = []
+    headcount_id: str | None = None
 
 
 class RunInput(BaseModel):
@@ -61,24 +66,92 @@ class Workflow:
         stands = self.s.scalars(self.query(Stand).where(Stand.venue_id == key).order_by(Stand.name))
         return {"venue": venue, "stands": list(stands)}
 
-    def overview(self):
-        """So lieu cho trang dau va cac phuong an gan day."""
-        def count(model, *where):
-            return self.s.scalar(select(func.count()).select_from(model).where(
-                model.organization_id == self.org, *where))
-        recent = self.query(Option).where(Option.scenario_id.is_not(None)).order_by(Option.created.desc()).limit(6)
-        stands = self.s.execute(
-            select(Stand.id, Stand.name, Venue.name.label("venue"), StandVersion.spec)
-            .join(Venue, Venue.id == Stand.venue_id)
-            .outerjoin(StandVersion, StandVersion.id == Stand.current_id)
-            .where(Stand.organization_id == self.org).order_by(Venue.name, Stand.name).limit(12))
-        return {
-            "venues": count(Venue), "stands": count(Stand), "scenarios": count(Scenario),
-            "pending": count(Approval, Approval.status == "pending"),
-            "approved": count(Approval, Approval.status == "approved"),
-            "stand_list": [dict(row) for row in stands.mappings()],
-            "recent": self.describe_many(recent),
-        }
+    def product_stand(self):
+        """Khan dai ma san pham dang phuc vu, va mat bang dang dung."""
+        key = self.s.scalar(select(Organization.stand_id).where(Organization.id == self.org))
+        check(key, "Chưa nạp khán đài. Kỹ sư cần chạy lệnh nạp khán đài trước.")
+        stand = self.find(Stand, key)
+        check(stand.current_id, "Mặt bằng khán đài chưa được xác nhận")
+        return stand, self.find(StandVersion, stand.current_id)
+
+    def product(self):
+        stand, version = self.product_stand()
+        built = stand_of(version.spec)
+        labels = seat_labels(built)
+        return {"venue": self.find(Venue, stand.venue_id).name, "stand": stand, "version_id": version.id,
+                "confirmed_at": version.confirmed_at, "facts": stand.facts or {},
+                "rows": max(r for _, r, _ in labels), "blocks": len(built.aisles),
+                "layout": describe_layout(built, list(built.exits))}
+
+    def on_product(self, query):
+        stand, _ = self.product_stand()
+        return query.where(StandVersion.stand_id == stand.id)
+
+    def headcounts(self):
+        query = self.on_product(self.query(Headcount).join(StandVersion, StandVersion.id == Headcount.version_id))
+        _, version = self.product_stand()
+        return [self.headcount(h, version.id) for h in self.s.scalars(query.order_by(Headcount.created.desc()))]
+
+    def headcount(self, item, current=None):
+        result = {c.name: getattr(item, c.name) for c in Headcount.__table__.columns if c.name != "people"}
+        groups = item.groups or {}
+        ready = item.chosen is not None
+        walking = len(counting.walkers(item.people)) if groups.get("wheelchair") else sum(groups.values())
+        return result | {"total": sum(groups.values()) if ready else None,
+                         "simulated": walking if ready else None,
+                         "stale": current is not None and item.version_id != current}
+
+    def create_headcount(self, name, source, files=None):
+        require(self.actor, "engineer")
+        _, version = self.product_stand()
+        built = stand_of(version.spec)
+        item = Headcount(organization_id=self.org, version_id=version.id, author_id=self.actor.user_id,
+                         name=name, source=source, created=time(), notes=[], chosen=None, people=[])
+        if source == "full":
+            item.chosen, item.people = "full", counting.full(built)
+            item.notes = ["Kín ghế, chia nhóm theo tỷ lệ trong nghiên cứu, chưa phải khán giả thật của sân"]
+        else:
+            found = counting.count(built, files["tickets"], files.get("gate"), files.get("camera"))
+            for key in ("sold", "scanned", "camera", "chosen", "notes"):
+                setattr(item, key, found[key])
+            item.people = found["tickets"]
+            if item.chosen:
+                self.settle(item, built)
+        if item.chosen:
+            item.groups = counting.group_sizes(item.people)
+        self.s.add(item)
+        self.s.flush()
+        audit(self.s, self.actor, "headcount", item.id)
+        return self.headcount(item)
+
+    def settle(self, item, built):
+        people = counting.settle(built, item.people, item.camera if item.chosen == "camera" else None)
+        if item.chosen == "camera" and len(people) != item.camera:
+            item.notes = [*item.notes, f"Còn {len(people)} người, nhiều hơn camera, vì giữ lại các cặp cần đi cùng nhau"]
+        item.people, item.groups = people, counting.group_sizes(people)
+
+    def choose(self, key, source, reason):
+        item = self.find(Headcount, key)
+        require(self.actor, "engineer")
+        check(item.chosen is None, "Lần chốt này đã có kết quả")
+        item.chosen, item.reason = source, reason
+        self.settle(item, stand_of(self.find(StandVersion, item.version_id).spec))
+        self.s.flush()
+        audit(self.s, self.actor, "choose", key)
+        return self.headcount(item)
+
+    def scenarios(self):
+        """Moi kich ban kem ket qua moi nhat cua tung phuong an."""
+        query = self.on_product(self.query(Scenario).join(StandVersion, StandVersion.id == Scenario.version_id))
+        stand, _ = self.product_stand()
+        items = list(self.s.scalars(query.where(Scenario.headcount_id.is_not(None)).order_by(Scenario.name)))
+        latest = {}
+        options = self.query(Option).where(Option.scenario_id.in_([i.id for i in items])).order_by(Option.created)
+        for option in self.describe_many(options):
+            latest.setdefault(option["scenario_id"], {})[option["request"]["mode"]] = {
+                k: option[k] for k in ("id", "stats", "verdict", "approval")}
+        return [{"id": i.id, "name": i.name, "people": i.people, "blocked": i.blocked,
+                 "stale": i.version_id != stand.current_id, "results": latest.get(i.id, {})} for i in items]
 
     def create_stand(self, key, name):
         self.find(Venue, key)
@@ -118,17 +191,85 @@ class Workflow:
         version = self.find(StandVersion, key)
         require(self.actor, "engineer")
         check(version.confirmed_at and self.current(version), "Hãy dùng bản đang được xác nhận")
+        if body.headcount_id:
+            head = self.find(Headcount, body.headcount_id)
+            check(head.version_id == key, "Số khán giả này được chốt trên mặt bằng cũ")
+            check(head.chosen, "Số khán giả chưa được chốt")
+            body = body.model_copy(update={"people": len(counting.walkers(head.people))})
         situation = Situation(spec=version.spec, blocked=body.blocked)
         capacity = len(situation.spec.build().seats)
         if body.people and body.people > capacity:
             raise HTTPException(422, f"Khán đài chỉ có {capacity} chỗ")
         return self.add(Scenario, version_id=key, name=body.name,
-                        blocked=situation.blocked, people=body.people or capacity)
+                        blocked=situation.blocked, people=body.people or capacity,
+                        headcount_id=body.headcount_id)
 
     def scenario(self, key):
         scenario = self.find(Scenario, key)
         version = self.find(StandVersion, scenario.version_id)
         return {"scenario": scenario, "version": version, "stale": not self.current(version)}
+
+    def audience(self, scenario):
+        if not scenario.headcount_id:
+            return None
+        return counting.walkers(self.find(Headcount, scenario.headcount_id).people)
+
+    def scenario_page(self, key):
+        data = self.scenario(key)
+        scenario, version = data["scenario"], data["version"]
+        head = scenario.headcount_id and self.find(Headcount, scenario.headcount_id)
+        people = self.audience(scenario)
+        built = stand_of(version.spec)
+        opened = [d for d in built.exits if d not in scenario.blocked]
+        return {**data, "version": {"id": version.id, "stand_id": version.stand_id},
+                "headcount": self.headcount(head) if head else None,
+                "facts": self.find(Stand, version.stand_id).facts or {},
+                "layout": describe_layout(built, opened, people and [p["seat"] for p in people])}
+
+    def job(self, option):
+        """Moi thu mot luot chay can. Mat bang va khan gia da chot nen khong doi duoc nua."""
+        data = self.scenario(option.scenario_id)
+        return {**option.request, "spec": data["version"].spec, "audience": self.audience(data["scenario"])}
+
+    def retry(self, key):
+        """Dua cac luot loi vao hang doi lai, giu nguyen seed."""
+        option = self.find(Option, key)
+        require(self.actor, "engineer")
+        check(option.scenario_id and not self.scenario(option.scenario_id)["stale"], "Kịch bản đã lỗi thời")
+        again = [r for r in option.runs if r.status == "failed"]
+        check(again, "Không có lượt lỗi nào")
+        for run in again:
+            run.status, run.error, run.remaining, run.sim_time = "queued", None, option.people, 0
+        audit(self.s, self.actor, "retry", key)
+        self.s.flush()
+        return again
+
+    def support(self, key):
+        """Phieu ho tro: ai can giup, ngoi dau, di loi nao, can may nhan vien."""
+        option = self.find(Option, key)
+        sheet = self.approval(option)
+        if self.actor.role == "viewer" and not (sheet and sheet.status == "approved"):
+            raise HTTPException(403, "Phiếu chưa được duyệt")
+        data = self.scenario(option.scenario_id)
+        scenario = data["scenario"]
+        check(scenario.headcount_id, "Kịch bản này không có danh sách khán giả")
+        people = self.find(Headcount, scenario.headcount_id).people
+        built = stand_of(data["version"].spec)
+        labels = seat_labels(built)
+        opened = [d for d in built.exits if d not in scenario.blocked]
+        plan, rows = option.request.get("plan") or {}, []
+        for p in people:
+            if p["group"] not in ("assisted", "wheelchair"):
+                continue
+            x, y = built.seats[p["seat"]]
+            chair = p["group"] == "wheelchair"
+            rows.append({"seat": labels[p["seat"]], "need": p["group"],
+                         "mate": labels[p["mate"]] if p["mate"] is not None else None,
+                         "exit": None if chair else plan.get(zone_of(built, x, y)) or usual_exit(built, x, opened),
+                         "staff": chair or p["mate"] is None})
+        rows.sort(key=lambda r: (r["need"] != "wheelchair", not r["staff"], r["seat"]))
+        return {"rows": rows, "staff": sum(r["staff"] for r in rows),
+                "outside": sum(r["need"] == "wheelchair" for r in rows)}
 
     def run(self, key, body):
         data = self.scenario(key)
@@ -137,7 +278,7 @@ class Workflow:
         check(version.confirmed_at and not data["stale"], "Hãy dùng phiên bản mới nhất đã xác nhận")
         request = OptionRequest(spec=version.spec, people=scenario.people,
                                 blocked=scenario.blocked, **body.model_dump())
-        option = build_option(request, scenario)
+        option = build_option(request, scenario, self.audience(scenario))
         self.s.add(option)
         self.s.flush()
         if body.mode == "plan":
@@ -163,23 +304,26 @@ class Workflow:
                             (Stand.organization_id == self.org))
                  .outerjoin(Venue, (Venue.id == Stand.venue_id) &
                             (Venue.organization_id == self.org))
-                 .add_columns(Approval, Scenario, Stand.current_id, Stand.name, Venue.name))
+                 .add_columns(Approval, Scenario, Stand.current_id, Stand.facts))
         return [self.present(*row) for row in self.s.execute(query)]
 
-    def present(self, option, approval, scenario, current, stand_name, venue_name):
-        result = view(option)
+    def present(self, option, approval, scenario, current, facts):
+        result = view(option, (facts or {}).get("limit"))
         if approval and self.actor.role == "viewer" and approval.status != "approved":
-            result["request"] = {**option.request, "plan": None}
+            result["request"]["plan"] = None
             approval = None
         stale = bool(scenario and scenario.version_id != current)
         if scenario:
-            result["context"] = f"{venue_name} · {stand_name} · {scenario.name}"
+            result["context"] = scenario.name
         return dict(result, approval=approval, scenario_id=option.scenario_id, stale=stale)
 
     def options(self, scenario_id=None, sheets=False):
         query = self.query(Option).order_by(Option.created.desc())
         if sheets:
             query = query.where(Approval.id.is_not(None))
+            key = self.s.scalar(select(Organization.stand_id).where(Organization.id == self.org))
+            if key:
+                query = query.where(Stand.id == key)
             if self.actor.role == "viewer":
                 query = query.where(Approval.status == "approved")
         else:
@@ -218,9 +362,9 @@ class Workflow:
             check(sheet.status in ("draft", "returned"), "Phiếu đã gửi duyệt")
             if sheet.author_id != self.actor.user_id:
                 raise HTTPException(403, "Chỉ người soạn được gửi phiếu")
-            check(len(option.runs) >= 3 and all(
+            check(len(option.runs) >= MIN_RUNS and all(
                 r.status == "done" and r.remaining == 0 and r.summary and r.summary.get("remaining") == 0
-                for r in option.runs), "Cần ít nhất 3 lượt, tất cả đều hoàn tất và không còn người kẹt")
+                for r in option.runs), f"Cần ít nhất {MIN_RUNS} lượt, tất cả đều hoàn tất và không còn người kẹt")
             status, reviewer = "pending", None
         else:
             check(sheet.status == "pending", "Phiếu chưa được gửi duyệt")

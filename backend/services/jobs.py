@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sqlalchemy import select, update
 
+from evac.audience import Person
 from evac.simulate import run as simulate
 from evac.drawing import stand_from
 from evac.viewer import analyse
@@ -72,10 +73,11 @@ def _execute(org: str, run_id: str, request: dict, seed: int, db: Path) -> None:
     opened = [d for d in stand.exits if d not in request["blocked"]]
     result = simulate(
         stand, opened, db, reroute=request["mode"] == "reroute", seed=seed,
-        limit=TIME_LIMIT, plan=request["plan"], people=request["people"], on_progress=progress)
+        limit=TIME_LIMIT, plan=request["plan"], people=request["people"], on_progress=progress,
+        audience=[Person(**p) for p in request["audience"]] if request.get("audience") else None)
     save(org, run_id, sim_time=result.total_time, remaining=result.remaining)
     detail = analyse(stand, db, opened)
-    # 2,5 khung hinh moi giay la du de xem, file nho di mot nua
+    # bo mot nua so khung hinh: van du de xem, file nho di mot nua
     frames = {"fps": detail["fps"] / 2, "frames": detail["frames"][::2]}
     with gzip.open(DATA / f"{run_id}.frames.json.gz", "wt", encoding="utf-8") as f:
         json.dump(frames, f, separators=(",", ":"))
@@ -90,4 +92,6 @@ def _execute(org: str, run_id: str, request: dict, seed: int, db: Path) -> None:
         "peak_density": detail["peak"],
         "peak_door": detail["peak_door"],
         "used": detail["used"],
+        "groups": detail["groups"],
+        "pairs": detail["pairs"],
     })

@@ -12,18 +12,16 @@ SMALL = {"rows": 2, "aisles": 2, "seats_per_side": 2, "doors": 2}
 
 
 @pytest.fixture(scope="module")
-def client(tmp_path_factory):
-    with pytest.MonkeyPatch.context() as m:
-        m.setenv("EVAC_DATA", str(tmp_path_factory.mktemp("data")))  # tien trinh con cung doc bien nay
-        m.delenv("DATABASE_URL", raising=False)
-        main = importlib.import_module("api.main")
-        with TestClient(main.app, base_url="http://localhost/api/v1/") as c:
-            from db import session
-            from services.auth import Account, provision
-            with session() as s:
+def client():
+    main = importlib.import_module("api.main")  # noi luu du lieu tam: xem conftest.py
+    with TestClient(main.app, base_url="http://localhost/api/v1/") as c:
+        from db import User, session
+        from services.auth import Account, provision
+        with session() as s:
+            if not s.query(User).filter_by(email=credentials("admin")["email"]).count():
                 for role in ("admin", "engineer", "viewer", "reviewer"):
                     provision(s, "initial", Account(**credentials(role), role=role))
-            yield c
+        yield c
 
 
 def credentials(role):
@@ -184,7 +182,9 @@ def test_auth(client):
         assert response.status_code == (401 if i < 5 else 429)
 
 
-def test_workflow(client):
+def test_workflow(client, monkeypatch):
+    from services import workflow
+    monkeypatch.setattr(workflow, "MIN_RUNS", 3)
     from sqlalchemy import select
     from db import AuditLog, Organization, Run, session
     from services.auth import Account, provision
@@ -311,8 +311,6 @@ def test_drawing_to_result(client, tmp_path, monkeypatch):
     option = start(client, {"spec": r["drawing"], "people": 20, "blocked": ["1"], "mode": "plan", "repeats": 1}).json()
     done = wait(client, option["id"])
     assert done["stats"]["stuck"] == 0 and done["stats"]["half_time"] <= done["stats"]["t95"] <= done["stats"]["total_time"]["mean"]
-    overview = client.get("overview").json()
-    assert overview["recent"][0]["id"] == option["id"] and overview["stand_list"]
 
 
 def test_drawing_is_checked(client):

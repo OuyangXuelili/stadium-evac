@@ -1,7 +1,7 @@
 import os
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
@@ -10,10 +10,15 @@ from pydantic import BaseModel, Field, Json, ValidationError
 from sqlalchemy import delete, update
 
 from services import auth
-from services.simulation import AnySpec, Situation, import_drawing, layout, stats as stats
+from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
 from services.workflow import Name, RunInput, ScenarioInput, Workflow, check
+from services import headcount as counting
 from services import jobs
 from db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
+
+
+# moi luot dung mot nhan that; chua lai mot nhan cho web va viec khac
+WORKERS = max(1, (os.cpu_count() or 4) // 2 - 1)
 
 
 @asynccontextmanager
@@ -23,7 +28,7 @@ async def lifespan(app: FastAPI):
         s.execute(update(Run).where(Run.status.in_(["queued", "running"]))
                   .values(status="failed", error="Máy chủ khởi động lại khi đang chạy"))
         s.commit()
-    app.state.pool = ProcessPoolExecutor(int(os.getenv("EVAC_WORKERS", "2")), initializer=jobs.start_worker)
+    app.state.pool = ProcessPoolExecutor(int(os.getenv("EVAC_WORKERS") or WORKERS), initializer=jobs.start_worker)
     try:
         yield
     finally:
@@ -121,9 +126,60 @@ def drawing(w: Service, file: Annotated[UploadFile, File()],
     return import_drawing(file.filename or "", data, mapping, unit)
 
 
-@api.get("/overview")
-def overview(w: Service):
-    return w.overview()
+@api.get("/product")
+def product(w: Service):
+    return w.product()
+
+
+@api.get("/headcounts")
+def headcounts(w: Service):
+    return w.headcounts()
+
+
+HeadcountName = Annotated[str, Form(min_length=1, max_length=120)]
+
+
+@api.post("/headcounts")
+def create_headcount(w: Service, name: HeadcountName, source: Annotated[Literal["full", "files", "sample"], Form()],
+                     tickets: Annotated[UploadFile | None, File()] = None,
+                     gate: Annotated[UploadFile | None, File()] = None,
+                     camera: Annotated[UploadFile | None, File()] = None):
+    auth.require(w.actor, "engineer")
+    files = None
+    if source == "sample":
+        files = counting.sample(product_layout(w))
+    elif source == "files":
+        if not tickets:
+            raise HTTPException(422, "Cần file vé")
+        files = {k: f.file.read(counting.MAX_CSV + 1) for k, f in
+                 (("tickets", tickets), ("gate", gate), ("camera", camera)) if f}
+    return w.create_headcount(name.strip(), source, files)
+
+
+def product_layout(w):
+    return stand_of(w.product_stand()[1].spec)
+
+
+@api.get("/headcounts/sample/{kind}.csv")
+def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-wrong"]):
+    data = counting.sample(product_layout(w), wrong_camera=kind == "camera-wrong")[kind.split("-")[0]]
+    name = {"tickets": "ve", "gate": "quet-cong", "camera": "camera", "camera-wrong": "camera-lech-10"}[kind]
+    return Response(data, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+
+
+class Choice(BaseModel):
+    source: Literal["tickets", "camera"]
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@api.post("/headcounts/{key}/choose")
+def choose(w: Service, key: str, body: Choice):
+    return w.choose(key, body.source, body.reason.strip())
+
+
+@api.get("/scenarios")
+def scenarios(w: Service):
+    return w.scenarios()
 
 
 @api.get("/venues")
@@ -183,27 +239,38 @@ def scenario(w: Service, key: str, body: ScenarioInput):
 
 @api.get("/scenarios/{key}")
 def get_scenario(w: Service, key: str):
-    return w.scenario(key)
+    return w.scenario_page(key)
 
 
 @api.post("/scenarios/{key}/runs", status_code=202)
 def run(w: Service, key: str, body: RunInput):
     result = w.run(key, body)
+    submit_runs(w, result["id"], [(r["id"], r["seed"]) for r in result["runs"]])
+    return result
+
+
+def submit_runs(w, option_id, runs):
+    request = w.job(w.find(Option, option_id))
     w.s.expire_on_commit = False
     w.s.commit()
-    for item in result["runs"]:
-        app.state.pool.submit(jobs.execute, w.org, item["id"], result["request"], item["seed"])
-    return result
+    for run_id, seed in runs:
+        app.state.pool.submit(jobs.execute, w.org, run_id, request, seed)
+
+
+@api.post("/options/{key}/retry", status_code=202)
+def retry(w: Service, key: str):
+    submit_runs(w, key, [(r.id, r.seed) for r in w.retry(key)])
+    return w.describe(w.find(Option, key))
+
+
+@api.get("/options/{key}/support")
+def support(w: Service, key: str):
+    return w.support(key)
 
 
 @api.get("/scenarios/{key}/comparison")
 def comparison(w: Service, key: str):
     return w.options(key)
-
-
-@api.get("/archive")
-def archive(w: Service):
-    return w.options()
 
 
 @api.get("/approvals")
@@ -222,7 +289,7 @@ def cancel(w: Service, key: str):
 
 
 @api.post("/options/{key}/submit")
-def submit(w: Service, key: str):
+def send_sheet(w: Service, key: str):
     return w.transition(key, "submit")
 
 

@@ -1,12 +1,4 @@
-export type Spec = {
-  rows: number
-  aisles: number
-  seats_per_side: number
-  aisle_width: number
-  concourse_depth: number
-  doors: number
-  door_width: number
-}
+export type Point = [number, number]
 /** Mặt bằng đọc từ bản vẽ, đơn vị mét */
 export type Drawing = {
   source: string
@@ -16,11 +8,6 @@ export type Drawing = {
   seats: Point[]
   doors: Point[]
 }
-export type AnySpec = Spec | Drawing
-export const isDrawing = (s: AnySpec): s is Drawing => 'concourse' in s
-export const describe = (s: AnySpec) => isDrawing(s)
-  ? `Bản vẽ ${s.source} · ${s.aisles.length} lối đi · ${s.doors.length} cửa · ${vi(s.seats.length)} chỗ`
-  : `${s.rows} hàng ghế · ${s.aisles} cầu thang · ${s.doors} cửa · ${vi(s.rows * s.aisles * s.seats_per_side * 2)} chỗ`
 export type Part = 'concourse' | 'aisles' | 'seats' | 'doors' | 'obstacles'
 export type Imported = {
   layers: { name: string; count: number }[]
@@ -29,9 +16,9 @@ export type Imported = {
   drawing: Drawing | null
   error: string | null
 }
-export type Mode = 'nearest' | 'plan' | 'reroute'
+export type Mode = 'nearest' | 'plan'
+/** Khu nào đi lối ra nào */
 export type Plan = Record<string, string>
-export type Point = [number, number]
 export type Layout = {
   outline: Point[]
   holes: Point[][]
@@ -40,72 +27,107 @@ export type Layout = {
   bounds: [number, number, number, number]
   seats: Point[]
   zones: Record<string, number>
+  usual: Plan
+  /** Lối được phép chỉ cho từng khu */
+  choices: Record<string, string[]>
   suggested: Plan
 }
-export type OptionRequest = {
-  spec: AnySpec
-  blocked: string[]
-  people: number | null
-  mode: Mode
-  plan: Plan | null
+export type Facts = {
+  limit?: number; limit_source?: string; design_seats?: number; source?: string; url?: string; slope?: number; notes?: string[]
 }
-export type Summary = {
-  total_time: number
-  evacuated: number
-  remaining: number
-  switched: number
-  half_time: number
-  t95?: number
-  mean_wait: number
-  peak_density: number
-  peak_door: string
-  used: Record<string, number>
+export type Product = {
+  venue: string
+  stand: { id: string; name: string }
+  version_id: string
+  confirmed_at: number
+  facts: Facts
+  rows: number
+  blocks: number
+  layout: Layout
 }
+export type Group = 'adult' | 'young' | 'older' | 'child' | 'assisted' | 'wheelchair'
+export type Headcount = {
+  id: string
+  name: string
+  source: 'full' | 'files' | 'sample'
+  created: number
+  sold: number | null
+  scanned: number | null
+  camera: number | null
+  chosen: 'tickets' | 'camera' | 'full' | null
+  reason: string | null
+  notes: string[]
+  groups: Partial<Record<Group, number>> | null
+  total: number | null
+  simulated: number | null
+  stale: boolean
+}
+type Spread = { mean: number; min: number; max: number }
 export type Run = {
   id: string
   seed: number
   status: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
   remaining: number
   sim_time: number
-  summary: Summary | null
+  summary: null | {
+    total_time: number; remaining: number; half_time: number; t95?: number
+    mean_wait: number; peak_density: number; used: Record<string, number>
+  }
   error: string | null
 }
 /** Gộp các lượt đã thoát hết; lượt còn người kẹt đếm riêng ở stuck. */
 export type Stats = {
   count: number
   stuck: number
-  total_time: { mean: number; min: number; max: number } | null
+  total_time: Spread | null
   half_time: number | null
-  t95?: number | null
+  t95: number | null
   mean_wait: number | null
   peak_density: number | null
+  groups: Partial<Record<Group, { people: number; total_time: Spread; t95: number }>>
+  pairs: { count: number; max_gap: number; apart: number } | null
 }
-export type Role = 'admin' | 'engineer' | 'reviewer' | 'viewer'
-export type Me = { member_id: string; id: string; role: Role; csrf: string }
-export type Item = { id: string; name: string }
-export type Version = { id: string; stand_id: string; spec: AnySpec; confirmed_at: number | null }
-export type Scenario = Item & { version_id: string; people: number; blocked: string[] }
+export type Verdict = {
+  state: 'running' | 'stuck' | 'failed' | 'over' | 'few' | 'ok' | 'done'
+  limit: number | null
+  within: number | null
+  count: number
+  needed: number
+}
+export type Approval = { status: 'draft' | 'pending' | 'approved' | 'returned'; reason: string | null; author_id: string }
 export type Option = {
-  scenario_id: string | null
-  context?: string
-  stale: boolean
-  approval: null | {
-    status: 'draft' | 'pending' | 'approved' | 'returned'
-    reason: string | null
-    author_id: string
-  }
   id: string
+  scenario_id: string
+  context: string
   created: string
-  request: OptionRequest
+  request: { blocked: string[]; mode: Mode; plan: Plan | null }
   people: number
   runs: Run[]
   stats: Stats | null
+  verdict: Verdict
+  approval: Approval | null
+  stale: boolean
 }
-export type Overview = {
-  venues: number; stands: number; scenarios: number; pending: number; approved: number
-  stand_list: { id: string; name: string; venue: string; spec: AnySpec | null }[]
-  recent: Option[]
+export type Outcome = Pick<Option, 'id' | 'stats' | 'verdict' | 'approval'>
+export type ScenarioRow = {
+  id: string; name: string; people: number; blocked: string[]; stale: boolean
+  results: Partial<Record<Mode, Outcome>>
 }
+export type ScenarioPage = {
+  scenario: { id: string; name: string; people: number; blocked: string[] }
+  stale: boolean
+  headcount: Headcount | null
+  facts: Facts
+  layout: Layout
+}
+type Seat = [number, number, number]
+export type Support = {
+  rows: { seat: Seat; need: 'assisted' | 'wheelchair'; mate: Seat | null; exit: string | null; staff: boolean }[]
+  staff: number
+  outside: number
+}
+export type Role = 'admin' | 'engineer' | 'reviewer' | 'viewer'
+export type Me = { member_id: string; id: string; role: Role; csrf: string }
 /** Mỗi người: x, y, trạng thái (0 đang đi, 1 đứng chờ, 2 còn ngồi) */
 export type Frames = { fps: number; frames: [number, number, number][][] }
 
@@ -139,36 +161,51 @@ export async function call<T>(path: string, body?: unknown, signal?: AbortSignal
   if (!response.ok) {
     if (response.status === 401 && path !== '/auth/login') window.dispatchEvent(new Event('expired'))
     const detail = (await response.json().catch(() => null))?.detail
-    const message = Array.isArray(detail)
-      ? detail.map((d) => String(d.msg).replace('Value error, ', '')).join('. ')
-      : detail
-    throw new Error(message || `Máy chủ báo lỗi ${response.status}`)
+    throw new Error(typeof detail === 'string' ? detail : `Máy chủ báo lỗi ${response.status}`)
   }
   return response.json()
 }
 
-export const getLayout = (spec: AnySpec, blocked: string[], signal?: AbortSignal) =>
-  call<Layout>('/layout', { spec, blocked }, signal)
-export const cancelOption = (id: string) => call<Option>(`/options/${id}/cancel`, {})
-export const getFrames = (id: string) => call<Frames>(`/runs/${id}/frames`)
-
 export const MODES: Record<Mode, { name: string; hint: string }> = {
-  nearest: { name: 'Đi cửa gần nhất', hint: 'Không có hướng dẫn' },
-  plan: { name: 'Theo phiếu phân luồng', hint: 'Mỗi khu được chỉ một cửa' },
-  reroute: { name: 'Tự đổi cửa', hint: 'Lý tưởng: ai cũng thấy hàng chờ ở mọi cửa' },
+  nearest: { name: 'Khán giả tự đi', hint: 'Ra lối của khối mình. Lối đó bị chặn thì sang lối mở gần nhất.' },
+  plan: { name: 'Theo phiếu', hint: 'Nhân viên hướng dẫn từng nửa khối đi một lối.' },
+}
+export const GROUPS: Record<Group, string> = {
+  adult: 'Người lớn', young: 'Người trẻ', older: 'Người già', child: 'Trẻ em',
+  assisted: 'Cần người đi kèm', wheelchair: 'Dùng xe lăn',
 }
 
-export function zoneName(zone: string) {
-  const [aisle, half] = zone.split('-')
-  return `Cầu thang ${aisle}, ${half === 'duoi' ? 'các hàng dưới' : 'các hàng trên'}`
+/** "2-trai-duoi" thành "Khối 2, nửa trái, hàng 1 đến 11" */
+export function zoneName(zone: string, rows?: number) {
+  const [block, ...rest] = zone.split('-')
+  const side = rest.includes('trai') ? ', nửa trái' : rest.includes('phai') ? ', nửa phải' : ''
+  const low = rest.includes('duoi')
+  const middle = rows && Math.floor(rows / 2)
+  return `Khối ${block}${side}, ${middle ? (low ? `hàng 1 đến ${middle}` : `hàng ${middle + 1} đến ${rows}`) : low ? 'các hàng gần lối ra' : 'các hàng xa lối ra'}`
 }
-
-export function optionName(option: Option) {
-  const { blocked = [], mode = 'nearest' } = option.request
-  return `${blocked.length ? `Chặn cửa ${blocked.join(', ')}` : 'Mở hết cửa'}: ${(MODES[mode]?.name ?? 'Phương án cũ').toLowerCase()}`
-}
-
-export const isActive = (o: Option) => o.runs.some((r) => r.status === 'queued' || r.status === 'running')
+export const seatName = ([block, row, n]: Seat) => `Khối ${block}, hàng ${row}, ghế ${n}`
+export const blockedText = (blocked: string[]) => (blocked.length ? `Chặn lối ${blocked.join(', ')}` : 'Mở mọi lối ra')
+export const isActive = (o: Option) => o.verdict.state === 'running'
 
 export const vi = (x: number, digits = 0) =>
   x.toLocaleString('vi', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+/** 443 thành "7 phút 23 giây" */
+export function clock(seconds: number) {
+  const s = Math.round(seconds)
+  const minutes = Math.floor(s / 60)
+  return [minutes && `${minutes} phút`, (s % 60 || !minutes) && `${s % 60} giây`].filter(Boolean).join(' ')
+}
+export function verdictText({ state, limit, within, count, needed }: Verdict, stats: Stats | null) {
+  const longest = stats?.total_time?.max
+  switch (state) {
+    case 'running': return 'Đang chạy'
+    case 'stuck': return `Không đạt: ${stats?.stuck} lượt còn người kẹt`
+    case 'failed': return 'Chưa đủ kết quả: có lượt lỗi hoặc đã hủy'
+    case 'over': return `Không đạt: ${count - (within ?? 0)} trong ${count} lượt vượt mốc, lâu nhất ${clock(longest ?? 0)}`
+    case 'few': return `${limit ? 'Trong mốc, nhưng mới' : 'Mới'} chạy ${count} lượt. Cần ${needed} lượt để kết luận`
+    case 'ok': return `Đạt: cả ${count} lượt ra hết trong ${clock(limit ?? 0)}`
+    default: return `Đã chạy ${count} lượt`
+  }
+}
+export const tone = ({ state }: Verdict) =>
+  state === 'ok' ? 'good' : state === 'over' || state === 'stuck' || state === 'failed' ? 'bad' : ''

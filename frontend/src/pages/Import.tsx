@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { call, describe, getLayout } from '../lib/api'
-import type { Imported, Layout, Part, Version } from '../lib/api'
+import { call, vi } from '../lib/api'
+import type { Imported, Layout, Part } from '../lib/api'
 import { StandMap } from '../components/StandMap'
 
 const PARTS: [Part, string][] = [
@@ -40,7 +40,8 @@ export function Import({ standId, onSaved }: { standId: string; onSaved: () => v
   async function save() {
     setBusy(true)
     try {
-      await call<Version>(`/stands/${standId}/versions`, drawing)
+      const version = await call<{ id: string }>(`/stands/${standId}/versions`, drawing)
+      await call(`/stand-versions/${version.id}/confirm`, {})
       onSaved()
     } catch (e) {
       setError((e as Error).message)
@@ -51,7 +52,7 @@ export function Import({ standId, onSaved }: { standId: string; onSaved: () => v
   useEffect(() => {
     if (!drawing) return
     const abort = new AbortController()
-    getLayout(drawing, [], abort.signal).then(setLayout).catch((e: Error) => { if (!abort.signal.aborted) setError(e.message) })
+    call<Layout>('/layout', { spec: drawing, blocked: [] }, abort.signal).then(setLayout).catch((e: Error) => { if (!abort.signal.aborted) setError(e.message) })
     return () => abort.abort()
   }, [drawing])
 
@@ -61,7 +62,6 @@ export function Import({ standId, onSaved }: { standId: string; onSaved: () => v
       <strong>{file ? file.name : 'Chọn file DXF hoặc kéo thả vào đây'}</strong>
       <small>{busy ? 'Đang xử lý…' : 'Khán đài thẳng, một tầng, tối đa 50 MB. File DWG cần lưu lại thành DXF trước.'}</small>
     </label>
-    <p className="note">Chưa có bản vẽ? <a href="/khan-dai-mau.dxf" download>Tải bản vẽ mẫu</a> để thử.</p>
     {error && <p className="error" role="alert">{error}</p>}
     {data && file && <div className="mapping">
       <div>
@@ -83,9 +83,10 @@ export function Import({ standId, onSaved }: { standId: string; onSaved: () => v
         <h3>Xem trước</h3>
         {data.error && <p className="error" role="alert">{data.error}</p>}
         {drawing && layout && <>
-          <p className="note">{describe(drawing)} · dài {Math.round(layout.bounds[2] - layout.bounds[0])} m. Hãy đối chiếu với bản vẽ trước khi lưu.</p>
+          <p className="note">{drawing.aisles.length} lối bậc, {drawing.doors.length} lối ra, {vi(drawing.seats.length)} ghế, dài {Math.round(layout.bounds[2] - layout.bounds[0])} m. Hãy đối chiếu với bản vẽ.</p>
           <StandMap layout={layout} blocked={[]} label="Mặt bằng đọc từ bản vẽ" />
-          <button className="primary" disabled={busy} onClick={save}>Lưu bản nháp</button>
+          <button className="primary" disabled={busy} onClick={save}>Dùng mặt bằng này</button>
+          <p className="note">Số khán giả, kịch bản và phiếu làm trên mặt bằng cũ sẽ hết hiệu lực.</p>
         </>}
       </div>
     </div>}

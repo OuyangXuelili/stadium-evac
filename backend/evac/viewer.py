@@ -9,6 +9,7 @@ from shapely import box
 from .stand import Stand
 
 STUCK = 0.2  # m/s, cham hon muc nay coi nhu dang dung cho
+APART = 5.0  # met, gia dinh: xa hon muc nay coi nhu lac nguoi di cung
 
 
 def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
@@ -21,15 +22,20 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     )
     data = traj.data.merge(speed, on=["id", "frame"])
     data["stuck"] = (data.speed < STUCK).astype(int)
-    reaction = {int(k): v for k, v in json.loads(db.with_suffix(".json").read_text()).items()}
+    notes = json.loads(db.with_suffix(".json").read_text())
+    reaction = {int(k): v for k, v in notes["reaction"].items()}
     # 2 = con ngoi, chua phan ung; khong tinh vao thoi gian dung cho
     data.loc[data.frame / fps < data.id.map(reaction), "stuck"] = 2
 
-    # mat do 2 m x 2 m ngay truoc tung cua dang mo
+    # mat do 2 m cuoi ngay truoc cho nghen: chan loi bac neu co ham rieng, khong thi truoc cua
     peak, peak_door = 0.0, ""
     for name in open_exits:
         x = stand.exits[name].centroid.x
-        area = pedpy.MeasurementArea(box(x - 1, -stand.depth, x + 1, -stand.depth + 2))
+        spot = box(x - 1, -stand.depth, x + 1, -stand.depth + 2)
+        if stand.tunnels:
+            left, _, right, _ = stand.aisles[int(name) - 1].bounds
+            spot = box(left, 0, right, 2)
+        area = pedpy.MeasurementArea(spot)
         density = pedpy.compute_classic_density(traj_data=traj, measurement_area=area).density
         smooth = density.rolling(int(fps), min_periods=1).mean()  # trung binh 1 giay
         if smooth.max() > peak:
@@ -44,8 +50,11 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     frames = [[] for _ in range(int(data.frame.max()) + 1)]
     for f, x, y, s in zip(data.frame, data.x, data.y, data.stuck):
         frames[int(f)].append([round(x, 2), round(y, 2), int(s)])
-    left_at = sorted(traj.data.groupby("id").frame.max() / fps)
+    last = traj.data.groupby("id").frame.max() / fps
+    left_at = sorted(last)
     return {
+        "groups": _by_group(last, notes),
+        "pairs": _pairs(traj.data, notes["pairs"], fps),
         "fps": fps,
         "frames": frames,
         "people": len(left_at),
@@ -57,6 +66,31 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         "used": used,
         "open": open_exits,
     }
+
+
+def _by_group(last, notes) -> dict:
+    """Moi nhom: bao nhieu nguoi, con ket bao nhieu, nguoi cuoi va 95% da ra luc nao."""
+    stuck, members = set(notes["stuck"]), {}
+    for a, group in notes["group"].items():
+        members.setdefault(group, []).append(int(a))
+    result = {}
+    for group, ids in members.items():
+        times = sorted(float(last[a]) for a in ids if a not in stuck)
+        result[group] = {"people": len(ids), "remaining": len(ids) - len(times),
+                         "total_time": times[-1] if times else None,
+                         "t95": times[math.ceil(len(times) * 0.95) - 1] if times else None}
+    return result
+
+
+def _pairs(data, pairs, fps) -> dict | None:
+    if not pairs:
+        return None
+    tracks = {i: t.set_index("frame")[["x", "y"]] for i, t in data[data.id.isin([a for p in pairs for a in p])].groupby("id")}
+    gaps = []
+    for a, b in pairs:
+        apart = (tracks[a] - tracks[b]).dropna()
+        gaps.append(float((apart.x ** 2 + apart.y ** 2).max() ** 0.5))
+    return {"count": len(gaps), "max_gap": max(gaps), "apart": sum(g > APART for g in gaps)}
 
 
 def ring(poly):
