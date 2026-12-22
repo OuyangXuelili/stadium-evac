@@ -1,4 +1,4 @@
-"""Chay ba phuong an cho khan dai mau va tao trang xem: uv run python run_demo.py"""
+"""Chay ba phuong an cho khan dai mau va tao trang xem: uv run python -m scripts.run_demo"""
 import json
 import sys
 import time
@@ -9,7 +9,7 @@ from pathlib import Path
 from evac.simulate import run
 from evac.stand import StandSpec, build_stand
 
-OUT = Path(__file__).parent / "output"
+OUT = Path(__file__).parents[1] / "output"
 SPEC = StandSpec()
 SCENARIOS = {
     "A": {"open_exits": ["1", "2", "3", "4"], "reroute": False},

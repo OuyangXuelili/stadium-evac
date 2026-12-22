@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, update
 
-from api.db import Approval, Option, Run, Scenario, Stand, StandVersion, Venue
+from db import Approval, Option, Run, Scenario, Stand, StandVersion, Venue
 from .auth import audit, require
 from .simulation import AnySpec, OptionRequest, Situation, build_option, view
 

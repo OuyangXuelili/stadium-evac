@@ -1,4 +1,4 @@
-"""Do luu luong qua mot loi hep 1,2 m de chinh thong so: uv run python calibrate.py"""
+"""Do luu luong qua mot loi hep 1,2 m de chinh thong so: uv run python -m scripts.calibrate"""
 import itertools
 from concurrent.futures import ProcessPoolExecutor
 

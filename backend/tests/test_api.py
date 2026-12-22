@@ -18,7 +18,7 @@ def client(tmp_path_factory):
         m.delenv("DATABASE_URL", raising=False)
         main = importlib.import_module("api.main")
         with TestClient(main.app, base_url="http://localhost/api/v1/") as c:
-            from api.db import session
+            from db import session
             from services.auth import Account, provision
             with session() as s:
                 for role in ("admin", "engineer", "viewer", "reviewer"):
@@ -99,7 +99,7 @@ def test_cancel_keeps_state_and_frees_the_queue(client):
     big = start(client, {"repeats": 4}).json()["id"]
     after = client.post(f"options/{big}/cancel").json()
     assert {r["status"] for r in after["runs"]} == {"canceled"} and after["stats"] is None
-    from api.db import AuditLog, session
+    from db import AuditLog, session
     from sqlalchemy import select
     with session() as s:
         assert s.scalar(select(AuditLog.id).where(AuditLog.action == "cancel", AuditLog.target == big))
@@ -129,7 +129,7 @@ def test_old_database_is_converted(tmp_path):
     env = os.environ | {"EVAC_DATA": str(tmp_path)}
     env.pop("DATABASE_URL", None)
     for _ in range(2):  # chay lai lan hai khong duoc hong
-        subprocess.run([sys.executable, "-c", "from api.db import migrate; migrate()"], env=env, check=True)
+        subprocess.run([sys.executable, "-c", "from db import migrate; migrate()"], env=env, check=True)
     c = sqlite3.connect(db)
     assert c.execute("SELECT id, request, people FROM options").fetchall() == [("a", '{"mode": "plan"}', 240)]
     assert c.execute("SELECT id, option_id, seed, status, summary FROM runs").fetchall() == [
@@ -164,7 +164,7 @@ def test_permissions(client, role):
 
 
 def test_auth(client):
-    from api.db import LoginSession, User, session
+    from db import LoginSession, User, session
     from services.auth import digest
     from sqlalchemy import select
     response = login(client, "admin")
@@ -186,7 +186,7 @@ def test_auth(client):
 
 def test_workflow(client):
     from sqlalchemy import select
-    from api.db import AuditLog, Organization, Run, session
+    from db import AuditLog, Organization, Run, session
     from services.auth import Account, provision
     author = client.get("auth/me").json()["member_id"]
     option = wait(client, start(client, {"mode": "plan", "people": 8}).json()["id"])
@@ -253,12 +253,12 @@ def test_upgrade_0001(tmp_path, monkeypatch):
     from alembic import command
     from alembic.config import Config
     from sqlalchemy import create_engine, text
-    from api import db
+    import db
     from services.workflow import Workflow
     engine = create_engine(f"sqlite:///{tmp_path.as_posix()}/old.db")
     monkeypatch.setattr(db, "engine", engine)
     config = Config()
-    config.set_main_option("script_location", "api/migrations")
+    config.set_main_option("script_location", "db/migrations")
     command.upgrade(config, "0001")
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO options VALUES ('x', '2026-12-01', :data, 8)"),
@@ -276,7 +276,8 @@ def test_upgrade_0001(tmp_path, monkeypatch):
 
 def test_first_admin(tmp_path, monkeypatch):
     from sqlalchemy import create_engine, select
-    from api import db, admin
+    import db
+    from api import admin
     engine = create_engine(f"sqlite:///{tmp_path.as_posix()}/fresh.db")
     monkeypatch.setattr(db, "engine", engine)
     monkeypatch.setattr(sys, "argv", ["api.admin", "create-admin"])
@@ -299,7 +300,7 @@ def test_secure_cookie_and_missing_csrf(client):
 
 
 def test_drawing_to_result(client, tmp_path, monkeypatch):
-    import make_dxf
+    from scripts import make_dxf
     monkeypatch.setattr(make_dxf, "OUT", tmp_path / "a.dxf")
     make_dxf.main()
     data = (tmp_path / "a.dxf").read_bytes()

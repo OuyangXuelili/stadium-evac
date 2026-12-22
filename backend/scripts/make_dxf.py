@@ -1,9 +1,9 @@
-"""Tao ban ve DXF mau (don vi mm) de thu phan nhap ban ve: uv run python make_dxf.py"""
+"""Tao ban ve DXF mau (don vi mm) de thu phan nhap ban ve: uv run python -m scripts.make_dxf"""
 from pathlib import Path
 
 import ezdxf
 
-OUT = Path(__file__).parent.parent / "frontend" / "public" / "khan-dai-mau.dxf"
+OUT = Path(__file__).parents[2] / "frontend" / "public" / "khan-dai-mau.dxf"
 ROWS, ROW_DEPTH = 9, 800
 AISLES = [(3600, 1200, 6, 6), (10900, 1500, 6, 6), (19200, 1500, 6, 6), (26500, 1200, 6, 6)]  # tam, rong, ghe trai, ghe phai
 DOORS = [(3600, 1200), (11500, 1800), (18600, 1800), (26500, 1200)]  # tam, rong

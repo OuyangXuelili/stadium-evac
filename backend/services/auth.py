@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
-from api.db import AuditLog, LoginFailure, LoginSession, Member, User
+from db import AuditLog, LoginFailure, LoginSession, Member, User
 
 hasher = PasswordHasher()
 login_lock = Lock()

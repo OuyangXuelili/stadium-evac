@@ -12,7 +12,7 @@ from evac.drawing import ROLES, UNITS, DrawingError, build_drawing, convert, gue
 from evac.stand import Stand, StandSpec, build_stand
 from evac.viewer import ring
 from evac.zones import suggest_plan, zone_sizes
-from api.db import Option, Run
+from db import Option, Run
 
 CORE = version("jupedsim") + "/" + hashlib.sha256(b"".join(
     p.read_bytes() for p in sorted((Path(__file__).parents[1] / "evac").glob("*.py"))

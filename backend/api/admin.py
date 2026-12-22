@@ -4,7 +4,7 @@ from getpass import getpass
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from api.db import Member, migrate, session
+from db import Member, migrate, session
 from services.auth import Account, provision
 
 

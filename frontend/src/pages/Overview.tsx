@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { describe, getLayout, isActive, optionName, vi } from './api'
-import type { AnySpec, Layout, Me, Overview as Data } from './api'
-import { StandMap } from './StandMap'
+import { describe, getLayout, isActive, optionName, vi } from '../lib/api'
+import type { AnySpec, Layout, Me, Overview as Data } from '../lib/api'
+import { StandMap } from '../components/StandMap'
 
 /** Mặt bằng chỉ để xem. */
 export function Plan({ spec, label }: { spec: AnySpec; label: string }) {

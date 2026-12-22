@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { call, describe, getLayout } from './api'
-import type { Imported, Layout, Part, Version } from './api'
-import { StandMap } from './StandMap'
+import { call, describe, getLayout } from '../lib/api'
+import type { Imported, Layout, Part, Version } from '../lib/api'
+import { StandMap } from '../components/StandMap'
 
 const PARTS: [Part, string][] = [
   ['concourse', 'Hành lang'], ['aisles', 'Lối đi, cầu thang'], ['seats', 'Ghế'], ['doors', 'Cửa'], ['obstacles', 'Cột, vật cản (nếu có)'],

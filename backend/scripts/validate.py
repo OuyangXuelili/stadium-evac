@@ -1,4 +1,4 @@
-"""Doi chieu voi thi nghiem khan dai o ESPRIT arena: uv run python validate.py
+"""Doi chieu voi thi nghiem khan dai o ESPRIT arena: uv run python -m scripts.validate
 
 300 nguoi, cau thang 1,2 m, hang ghe 0,6 m, loi ra 2,4 m, thoat het sau 185 giay.
 Nguon: luan van Lund (recordOId=9159312), tr. 35-44, dung du lieu cua Julich.

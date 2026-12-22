@@ -10,7 +10,7 @@ description: Quy trình sửa, kiểm chứng và báo số liệu của lõi m�
 Chạy trong `backend`, theo thứ tự:
 
 1. `uv run pytest tests/test_stand.py tests/test_zones.py tests/test_rerouting.py`
-2. `uv run python validate.py`: thí nghiệm thật 300 người, 185 giây. Đạt khi cả 3 lượt còn 0 người và lệch không quá 10%. Ngoài mức này thì không giữ thay đổi.
+2. `uv run python -m scripts.validate`: thí nghiệm thật 300 người, 185 giây. Đạt khi cả 3 lượt còn 0 người và lệch không quá 10%. Ngoài mức này thì không giữ thay đổi.
 3. Nếu kết quả mô phỏng đổi, các con số cũ trong báo cáo và `docs/` đã lỗi thời. Chạy lại rồi mới dùng.
 
 ## Những điều đã thử, đừng lặp lại

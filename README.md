@@ -44,7 +44,7 @@ Phiếu đã duyệt bị khóa. Xác nhận mặt bằng mới làm các phiế
 | `DATABASE_URL` | SQLite trong `EVAC_DATA` | Địa chỉ PostgreSQL khi deploy |
 
 ## Nhập bản vẽ DXF
-Trong trang khán đài, chọn **Nhập bản vẽ DXF**. Bản mẫu nằm ở `frontend/public/khan-dai-mau.dxf`, tạo lại bằng `python make_dxf.py` trong `backend`.
+Trong trang khán đài, chọn **Nhập bản vẽ DXF**. Bản mẫu nằm ở `frontend/public/khan-dai-mau.dxf`, tạo lại bằng `python -m scripts.make_dxf` trong `backend`.
 
 | Phần | Cách vẽ |
 |---|---|
@@ -60,21 +60,45 @@ Mỗi phần nằm trên một layer riêng, tên tùy ý. Cửa được đánh
 Trong `backend`:
 
     python -m pytest
-    python validate.py
+    python -m scripts.validate
+    python -m scripts.validate_esprit
 
-`validate.py` so với thí nghiệm thật 300 người (185 giây). Chạy lại mỗi khi đổi thông số trong `evac/simulate.py`.
+Cả hai file `validate` so với thí nghiệm thật 300 người, đang dùng mốc 185 giây của luận văn Lund (số gốc của HERMES là 188 và 179 giây); `validate_esprit.py` dùng mặt bằng giống thật hơn. Chạy lại mỗi khi đổi thông số trong `evac/simulate.py`.
 
 ## Cấu trúc
-- `backend/evac/stand.py`: dựng mặt bằng từ kích thước.
-- `backend/evac/drawing.py`: đọc DXF và dựng mặt bằng từ bản vẽ.
-- `backend/evac/zones.py`: chia khu, đề xuất phiếu phân luồng.
-- `backend/evac/simulate.py`: chạy JuPedSim.
-- `backend/evac/viewer.py`: phân tích bằng PedPy, trang xem thử cũ.
-- `backend/services` gồm phân quyền, xác thực, quản lý phiên bản, chạy và duyệt phiếu.
-- `backend/api`: API, hàng đợi và lưu kết quả. Cơ sở dữ liệu tự nâng cấp khi API khởi động (`api/migrations`).
-- `frontend/src`: giao diện.
 
-Kiến trúc đích và lộ trình: [docs/kien-truc.md](docs/kien-truc.md).
+| Thư mục | Chứa gì |
+|---|---|
+| `backend/evac` | Lõi mô phỏng: dựng mặt bằng (`stand.py`), đọc DXF (`drawing.py`), chia khu và đề xuất phiếu (`zones.py`), chọn lại cửa (`rerouting.py`), chạy JuPedSim (`simulate.py`), phân tích bằng PedPy (`viewer.py`) |
+| `backend/db` | Bảng dữ liệu và migration, tự nâng cấp khi API khởi động |
+| `backend/services` | Nghiệp vụ: đăng nhập và phân quyền, phiên bản mặt bằng, chạy mô phỏng nền (`jobs.py`), duyệt phiếu |
+| `backend/api` | Các địa chỉ API và lệnh tạo quản trị viên |
+| `backend/scripts` | Lệnh chạy tay: kiểm chứng, hiệu chỉnh, tạo bản vẽ mẫu |
+| `backend/tests` | Kiểm thử tự động |
+| `frontend/src/pages` | Từng màn hình |
+| `frontend/src/components` | Phần dùng lại: sơ đồ khán đài, so sánh phương án, thanh bước |
+| `frontend/src/lib` | Gọi API và tính bản đồ nhiệt |
+| `docs` | Tài liệu, hình nằm trong `docs/hinh` |
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| [`docs/data-flow.md`](docs/data-flow.md) | Dữ liệu đi từ vé, camera đến hai phiếu cho ban quản lý sân |
+| [`docs/kien-truc.md`](docs/kien-truc.md) | Các khối của hệ thống sẽ xây, công nghệ và lý do chọn, máy cần dùng |
+| [`docs/so-do-khoi.md`](docs/so-do-khoi.md) | Riêng hình kiến trúc |
+| [`docs/kiem-chung.md`](docs/kiem-chung.md) | Kết quả so với thí nghiệm thật và cách chạy lại |
+
+## Hiện trạng
+
+Code trên `main` là prototype. Data flow và kiến trúc mô tả bản sẽ xây, đang chờ duyệt.
+
+| Phần | Đã có | Còn thiếu |
+|---|---|---|
+| Khán giả | Đặt người vào ghế, một nhóm tốc độ, số người gõ tay | Đọc vé và camera, chốt số người, chia 6 nhóm |
+| Mô phỏng | Đi cầu thang, nhiều lượt trên một máy | Tốc độ từng nhóm, đi theo cặp, lối không bậc |
+| Đánh giá | So phương án, duyệt phiếu phân luồng | Kết quả từng nhóm, phiếu hỗ trợ |
+| Hạ tầng | SQLite, file kết quả trên máy | Hàng đợi, PostgreSQL, kho file |
 
 ## Giới hạn
 - Khán đài là giả định; thông số mới hiệu chỉnh theo một thí nghiệm.

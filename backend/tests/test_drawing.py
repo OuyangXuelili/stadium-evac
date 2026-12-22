@@ -3,7 +3,7 @@ import io
 import ezdxf
 import pytest
 
-import make_dxf
+from scripts import make_dxf
 from evac.drawing import DrawingError, build_drawing, convert, guess, read
 from evac.simulate import run
 from evac.stand import StandSpec, build_stand

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { call, cancelOption, isActive, optionName, vi } from './api'
-import type { Me, Option, Scenario, Version } from './api'
-import { Compare } from './Compare'
+import { call, cancelOption, isActive, optionName, vi } from '../lib/api'
+import type { Me, Option, Scenario, Version } from '../lib/api'
+import { Compare } from '../components/Compare'
 import { Setup } from './Setup'
-import { Steps } from './Steps'
+import { Steps } from '../components/Steps'
 
 
 function Status({ option }: { option: Option }) {

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
-import type { Frames, Layout, Point } from './api'
-import { CELL } from './heat'
-import type { Heat } from './heat'
+import type { Frames, Layout, Point } from '../lib/api'
+import { CELL } from '../lib/heat'
+import type { Heat } from '../lib/heat'
 
 type Props = {
   layout: Layout

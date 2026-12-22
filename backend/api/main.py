@@ -12,8 +12,8 @@ from sqlalchemy import delete, update
 from services import auth
 from services.simulation import AnySpec, Situation, import_drawing, layout, stats as stats
 from services.workflow import Name, RunInput, ScenarioInput, Workflow, check
-from . import jobs
-from .db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
+from services import jobs
+from db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
 
 
 @asynccontextmanager

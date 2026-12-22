@@ -1,6 +1,6 @@
 from alembic import context
 
-from api.db import Base, engine
+from db import Base, engine
 
 with engine.connect() as connection:
     context.configure(connection=connection, target_metadata=Base.metadata, render_as_batch=True)

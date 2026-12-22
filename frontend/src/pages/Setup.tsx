@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { call, getLayout, isDrawing, MODES, ServerDown, zoneName } from './api'
-import type { AnySpec, Layout, Mode, Option, Plan, Spec, Scenario, Version, Item } from './api'
-import { StandMap } from './StandMap'
+import { call, getLayout, isDrawing, MODES, ServerDown, zoneName } from '../lib/api'
+import type { AnySpec, Layout, Mode, Option, Plan, Spec, Scenario, Version, Item } from '../lib/api'
+import { StandMap } from '../components/StandMap'
 
 const FIELDS: { key: keyof Spec; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: 'rows', label: 'Số hàng ghế', unit: 'hàng', min: 2, max: 40, step: 1 },

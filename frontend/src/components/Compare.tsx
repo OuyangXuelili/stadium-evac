@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { getFrames, getLayout, MODES, optionName, vi, zoneName } from './api'
-import type { Frames, Layout, Option, Stats } from './api'
-import { heatOf } from './heat'
+import { getFrames, getLayout, MODES, optionName, vi, zoneName } from '../lib/api'
+import type { Frames, Layout, Option, Stats } from '../lib/api'
+import { heatOf } from '../lib/heat'
 import { StandMap } from './StandMap'
 
 type Loaded = { frames: Frames; layout: Layout }

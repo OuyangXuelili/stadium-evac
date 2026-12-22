@@ -13,7 +13,7 @@ from evac.simulate import run as simulate
 from evac.drawing import stand_from
 from evac.viewer import analyse
 
-from .db import DATA, Option, Run, engine, session
+from db import DATA, Option, Run, engine, session
 
 log = logging.getLogger(__name__)
 TIME_LIMIT = 1800  # giay mo phong
