@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import { blockedText, call, clock, isActive, MODES, tone, verdictText, vi, zoneName } from '../lib/api'
 import type { Me, Mode, Option, Plan, ScenarioPage } from '../lib/api'
+import { Acceptance } from '../components/Acceptance'
 import { Compare } from '../components/Compare'
 import { StandMap } from '../components/StandMap'
+import { WhatIf } from '../components/Twin'
 import { TimeBar } from '../components/TimeBar'
 import { barEnd, exitColor } from '../lib/scale'
 import { Sheets } from './Sheets'
@@ -43,10 +45,10 @@ function Launch({ data, rows, onStarted }: { data: ScenarioPage; rows: number; o
             <td>{zoneName(z, rows)}</td><td className="num">{vi(n)}</td>
             <td><select aria-label={`Lối ra cho ${zoneName(z, rows)}`} value={plan[z]} onChange={(e) => setEdits({ ...edits, [z]: e.target.value })}>
               {layout.choices[z].map((d) => <option key={d}>{d}</option>)}</select></td></tr>)}</tbody></table>
-        <label><span>Số lượt mỗi cách đi</span><input type="number" min={1} max={20} value={repeats || ''} onChange={(e) => setRepeats(e.target.valueAsNumber || 0)} /></label>
-        <p className="note">Mỗi lượt đổi tốc độ và thời gian phản ứng của khán giả. Cần 10 lượt mới kết luận và gửi duyệt được.
+        <label><span>Số lượt mỗi cách đi</span><input type="number" min={1} max={65} value={repeats || ''} onChange={(e) => setRepeats(e.target.valueAsNumber || 0)} /></label>
+        <p className="note">Mỗi lượt đổi tốc độ và thời gian phản ứng của khán giả. Cần ít nhất 10 lượt. Nếu kết quả còn dao động, trang sẽ báo cần chạy thêm bao nhiêu.
           {scenario.people > 1000 && ' Khán đài đông mất hàng giờ. Bạn đóng trang được, miễn là máy chủ còn bật.'}</p>
-        <button className="primary" disabled={busy || !modes.length || repeats < 1 || repeats > 20} onClick={start}>{busy ? 'Đang gửi…' : `Chạy ${modes.length * repeats} lượt`}</button>
+        <button className="primary" disabled={busy || !modes.length || repeats < 1 || repeats > 65} onClick={start}>{busy ? 'Đang gửi…' : `Chạy ${modes.length * repeats} lượt`}</button>
         {error && <p className="error" role="alert">{error}</p>}
       </div>
     </div>
@@ -69,7 +71,7 @@ function History({ options, engineer, reload }: { options: Option[]; engineer: b
           : <span className={tone(o.verdict)}>{verdictText(o.verdict, o.stats)}</span>}
           {failed.length > 0 && <small className="bad">{failed.length} lượt lỗi: {failed[0].error}</small>}</span>
         {engineer && isActive(o) && <button onClick={() => act(o, 'cancel')}>Hủy</button>}
-        {engineer && !isActive(o) && failed.length > 0 && !o.stale && <button onClick={() => act(o, 'retry')}>Chạy lại lượt lỗi</button>}
+        {engineer && !isActive(o) && failed.length > 0 && !o.stale && !o.old_core && <button onClick={() => act(o, 'retry')}>Chạy lại lượt lỗi</button>}
       </li>
     })}</ul>
   </>
@@ -96,6 +98,7 @@ export function Scenario({ data, options, rows, me, reload }: {
       <TimeBar outcome={o} limit={facts.limit} end={end} />
       <strong className={tone(o.verdict)}>{isActive(o) && o.stats?.total_time ? `Đang chạy, tạm tính trung bình ${clock(o.stats.total_time.mean)}` : verdictText(o.verdict, o.stats)}</strong>
     </div>)}</section>}
+    {latest.length > 0 && <Acceptance options={latest} engineer={engineer} reload={reload} />}
     {engineer && !stale && (!options.length || again
       ? <Launch data={data} rows={rows} onStarted={() => {
         setAgain(false)
@@ -104,7 +107,9 @@ export function Scenario({ data, options, rows, me, reload }: {
       : <p><button onClick={() => setAgain(true)}>Chạy thêm</button></p>)}
     {options.length > 0 && <History options={options} engineer={engineer} reload={reload} />}
     {!options.length && !engineer && <p className="note">Kịch bản này chưa được chạy.</p>}
-    {latest.length > 0 && <Compare options={latest} layout={layout} limit={facts.limit} slope={facts.slope ?? 0} />}
+    {latest.length > 0 && <Compare options={latest} layout={layout} limit={facts.limit} slope={facts.slope ?? 0} cameras={data.cameras}>
+      {engineer && !stale && <WhatIf data={data} options={latest} />}
+    </Compare>}
     {sheet && <Sheets option={sheet} layout={layout} rows={rows} me={me} reload={reload} />}
   </>
 }

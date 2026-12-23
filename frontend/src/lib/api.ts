@@ -72,11 +72,23 @@ export type Run = {
   summary: null | {
     total_time: number; remaining: number; half_time: number; t95?: number
     mean_wait: number; peak_density: number; used: Record<string, number>
+    cameras?: { step: number; miss: number; real: Record<string, number[]>; seen: Record<string, number[]>; total: number; counted: number; gap: number }
   }
   error: string | null
 }
 /** Gộp các lượt đã thoát hết; lượt còn người kẹt đếm riêng ở stuck. */
+export type Hotspot = {
+  place: string; label: string; lane: boolean; runs: number; slow_runs: number; dead: boolean
+  flow: number | null; last: number | null
+  wait: number; queue: number; lasting: number; stuck: number; at: Point
+}
+export type Camera = {
+  id: string; kind: 'count' | 'view'; door: string | null; at: Point; height: number
+  heading: number | null; reach: number; width?: number; seats?: number
+}
+export type CameraPlan = { cameras: Camera[]; count: number; view: number; angle: number; covered: number; twice: number; blind: Point[] }
 export type Stats = {
+  hotspots: Hotspot[] | null
   count: number
   stuck: number
   total_time: Spread | null
@@ -88,11 +100,14 @@ export type Stats = {
   pairs: { count: number; max_gap: number; apart: number } | null
 }
 export type Verdict = {
-  state: 'running' | 'stuck' | 'failed' | 'over' | 'few' | 'ok' | 'done'
+  state: 'running' | 'stuck' | 'failed' | 'over' | 'few' | 'ok' | 'done' | 'unsure' | 'noted'
   limit: number | null
   within: number | null
   count: number
   needed: number
+  fit: null | { mean: number; spread: number; error: number; bound: number; factor: number | null; runs_needed: number; precise: boolean }
+  checks: { name: string; ok: boolean | null; found: string }[]
+  notes: string[]
 }
 export type Approval = { status: 'draft' | 'pending' | 'approved' | 'returned'; reason: string | null; author_id: string }
 export type Option = {
@@ -107,6 +122,7 @@ export type Option = {
   verdict: Verdict
   approval: Approval | null
   stale: boolean
+  old_core: boolean // có lượt chạy bằng phiên bản mô phỏng cũ
 }
 export type Outcome = Pick<Option, 'id' | 'stats' | 'verdict' | 'approval'>
 export type ScenarioRow = {
@@ -119,6 +135,8 @@ export type ScenarioPage = {
   headcount: Headcount | null
   facts: Facts
   layout: Layout
+  version: { id: string; stand_id: string }
+  cameras: CameraPlan
 }
 type Seat = [number, number, number]
 export type Support = {
@@ -195,7 +213,8 @@ export function clock(seconds: number) {
   const minutes = Math.floor(s / 60)
   return [minutes && `${minutes} phút`, (s % 60 || !minutes) && `${s % 60} giây`].filter(Boolean).join(' ')
 }
-export function verdictText({ state, limit, within, count, needed }: Verdict, stats: Stats | null) {
+export const passed = ({ state }: Verdict) => state === 'ok' || state === 'noted'
+export function verdictText({ state, limit, within, count, needed, fit, notes }: Verdict, stats: Stats | null) {
   const longest = stats?.total_time?.max
   switch (state) {
     case 'running': return 'Đang chạy'
@@ -203,9 +222,11 @@ export function verdictText({ state, limit, within, count, needed }: Verdict, st
     case 'failed': return 'Chưa đủ kết quả: có lượt lỗi hoặc đã hủy'
     case 'over': return `Không đạt: ${count - (within ?? 0)} trong ${count} lượt vượt mốc, lâu nhất ${clock(longest ?? 0)}`
     case 'few': return `${limit ? 'Trong mốc, nhưng mới' : 'Mới'} chạy ${count} lượt. Cần ${needed} lượt để kết luận`
+    case 'unsure': return `Chưa kết luận: cần thêm ${Math.max(1, fit!.runs_needed - count)} lượt`
+    case 'noted': return `Đạt, có ${notes.length} việc cần xem lại`
     case 'ok': return `Đạt: cả ${count} lượt ra hết trong ${clock(limit ?? 0)}`
     default: return `Đã chạy ${count} lượt`
   }
 }
 export const tone = ({ state }: Verdict) =>
-  state === 'ok' ? 'good' : state === 'over' || state === 'stuck' || state === 'failed' ? 'bad' : ''
+  state === 'ok' || state === 'noted' ? 'good' : state === 'over' || state === 'stuck' || state === 'failed' ? 'bad' : ''

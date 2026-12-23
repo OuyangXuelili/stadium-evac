@@ -1,23 +1,21 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { call, clock, GROUPS, MODES, vi } from '../lib/api'
-import type { Frames, Group, Layout, Option } from '../lib/api'
+import type { CameraPlan, Frames, Group, Layout, Option } from '../lib/api'
+import { gains } from '../lib/pairs'
 import { heatOf } from '../lib/heat'
 import { Lazy3D } from './Lazy3D'
 import { StandMap } from './StandMap'
-
-const escaped = (o: Option) =>
-  new Map(o.runs.flatMap((r) => (r.summary && !r.summary.remaining ? [[r.seed, r.summary.total_time] as const] : [])))
+import { CameraList, Counters, DeadSpots, Live } from './Twin'
 
 /** So từng cặp lượt cùng seed (cùng khán giả, cùng phản ứng). Chỉ nói nhanh hơn khi mọi cặp đều nhanh hơn. */
 function difference(self: Option, plan: Option) {
-  const before = escaped(self)
-  const gains = [...escaped(plan)].flatMap(([seed, t]) => (before.has(seed) ? [before.get(seed)! - t] : []))
-  if (!gains.length) return null
-  const gain = gains.reduce((a, b) => a + b, 0) / gains.length
-  if (gains.length < plan.verdict.needed)
-    return `Mới so được ${gains.length} cặp lượt, cần ${plan.verdict.needed} cặp để nói cách nào nhanh hơn.`
-  if (gains.every((g) => g > 0) || gains.every((g) => g < 0))
-    return `Đi theo phiếu ${gain > 0 ? 'nhanh hơn' : 'chậm hơn'} trung bình ${clock(Math.abs(gain))}, đúng ở cả ${gains.length} cặp lượt.`
+  const each = gains(self, plan)
+  if (!each.length) return null
+  const gain = each.reduce((a, b) => a + b, 0) / each.length
+  if (each.length < plan.verdict.needed)
+    return `Mới so được ${each.length} cặp lượt, cần ${plan.verdict.needed} cặp để nói cách nào nhanh hơn.`
+  if (each.every((g) => g > 0) || each.every((g) => g < 0))
+    return `Đi theo phiếu ${gain > 0 ? 'nhanh hơn' : 'chậm hơn'} trung bình ${clock(Math.abs(gain))}, đúng ở cả ${each.length} cặp lượt.`
   return 'Hai cách chưa khác rõ: có lượt nhanh hơn, có lượt chậm hơn.'
 }
 
@@ -41,7 +39,9 @@ function download(options: Option[]) {
 const time = (x: number | null | undefined) => (x == null ? '–' : clock(x))
 
 /** options: kết quả mới nhất của từng cách đi, theo thứ tự cố định để màu không đổi. */
-export function Compare({ options, layout, limit, slope }: { options: Option[]; layout: Layout; limit?: number; slope: number }) {
+export function Compare({ options, layout, limit, slope, cameras, children }: {
+  options: Option[]; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; children?: React.ReactNode
+}) {
   // chiếu lượt xong có seed nhỏ nhất; bảng là trung bình mọi lượt
   const runs = options.flatMap((option) => {
     const run = option.runs.find((r) => r.summary)
@@ -55,6 +55,8 @@ export function Compare({ options, layout, limit, slope }: { options: Option[]; 
   const [playing, setPlaying] = useState(false)
   const [rate, setRate] = useState(10)
   const [view, setView] = useState<'3d' | 'move' | 'heat'>('3d')
+  const [showCameras, setShowCameras] = useState(true)
+  const [showSpots, setShowSpots] = useState(true)
   const requested = useRef(new Set<string>())
   const end = Math.max(1, ...runs.map((r) => r.summary.total_time))
 
@@ -101,7 +103,7 @@ export function Compare({ options, layout, limit, slope }: { options: Option[]; 
 
   return <section className="compare">
     <div className="bar">
-      <h2>Diễn biến</h2>
+      <h2>Bản sao số của khán đài</h2>
       <div className="tabs" role="group" aria-label="Cách xem">
         <button type="button" aria-pressed={view === '3d'} onClick={() => setView('3d')}>3D</button>
         <button type="button" aria-pressed={view === 'move'} onClick={() => setView('move')}>Mặt bằng</button>
@@ -127,8 +129,16 @@ export function Compare({ options, layout, limit, slope }: { options: Option[]; 
         }} />
       <output>{clock(Math.min(now, end))}</output>
     </div>}
+    {view === '3d' && <div className="layers" role="group" aria-label="Lớp hiển thị">
+      <label><input type="checkbox" checked={showCameras} onChange={() => setShowCameras(!showCameras)} />Camera</label>
+      <label><input type="checkbox" checked={showSpots} onChange={() => setShowSpots(!showSpots)} />Điểm chết</label>
+    </div>}
+    {runs[0] && <Live scenario={runs[0].option.scenario_id} run={runs[0].run} onTime={(at) => {
+      setPlaying(false)
+      setNow(Math.min(end, at))
+    }} />}
     <div className="maps">
-      {runs.map(({ option, run, slot, summary }) => {
+      {runs.map(({ option, run, slot, summary, stats }) => {
         const data = loaded[run.id]
         const people = data?.frames[Math.floor(now * data.fps)] ?? []
         const name = MODES[option.request.mode].name
@@ -140,9 +150,11 @@ export function Compare({ options, layout, limit, slope }: { options: Option[]; 
               : summary.remaining ? `Dừng sau ${clock(summary.total_time)}, còn kẹt ${summary.remaining} người`
               : `Lượt ${run.seed}: đã ra hết sau ${clock(summary.total_time)}`}
           </p>
-          {view === '3d' ? <Lazy3D layout={layout} blocked={option.request.blocked} slope={slope} people={people} label={name} />
+          {view === '3d' ? <Lazy3D layout={layout} blocked={option.request.blocked} slope={slope} people={people} label={name}
+            cameras={showCameras ? cameras : undefined} spots={showSpots ? stats.hotspots?.filter((h) => h.dead) : undefined} />
             : <StandMap layout={layout} blocked={option.request.blocked} people={people}
               heat={heats[run.id] && { ...heats[run.id], top }} label={name} />}
+          {view !== 'heat' && <Counters run={run} now={Math.min(now, end)} name={name} />}
         </article>
       })}
     </div>
@@ -150,12 +162,19 @@ export function Compare({ options, layout, limit, slope }: { options: Option[]; 
       <span>Ít đứng chờ <i className="ramp" /> Nhiều</span>
       <span>Đậm nhất: {clock(top)} đứng chờ trên mỗi m²</span>
     </p> : <p className="legend">
-      <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span><span><i className="dot wait" />Đứng chờ</span>
+      <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span><span><i className="dot wait" />Đứng chờ</span>{view === '3d' && <span><i className="dot seat" />Ghế trống</span>}
     </p>}
     <Curve time={Math.min(now, end)} end={Math.max(end, limit ?? 0) * 1.02} limit={limit} series={runs.flatMap(({ option, run, slot }) => {
       const f = loaded[run.id]
       return f ? [{ name: MODES[option.request.mode].name, slot, fps: f.fps, counts: f.frames }] : []
     })} />
+
+    <h2>Điểm chết của mặt bằng</h2>
+    {runs.map(({ option, slot, stats }) => <div key={option.id}><h3><i className={`swatch s${slot}`} />{MODES[option.request.mode].name}</h3><DeadSpots spots={stats.hotspots ?? []} /></div>)}
+    <p className="note">Điểm chết là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</p>
+    <h2>Camera</h2>
+    <CameraList plan={cameras} />
+    {children}
 
     <div className="bar"><h2>Số liệu</h2><button type="button" onClick={() => download(runs.map((r) => r.option))}>Tải CSV</button></div>
     {self && plan && <p>{difference(self, plan)}</p>}
@@ -191,7 +210,7 @@ type Series = { name: string; slot: number; fps: number; counts: unknown[][] }
 
 function Curve({ series, time, end, limit }: { series: Series[]; time: number; end: number; limit?: number }) {
   const [hover, setHover] = useState<number | null>(null)
-  const [width, setWidth] = useState(800)
+  const [width, setWidth] = useState(320)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setWidth(e.contentRect.width))

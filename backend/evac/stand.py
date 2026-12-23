@@ -1,4 +1,4 @@
-"""Tao mat bang 2D cua mot khan dai tu thong so (don vi: met)."""
+"""Tạo mặt bằng 2D của một khán đài từ thông số (đơn vị: mét)."""
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -9,30 +9,30 @@ from shapely import Polygon, box, unary_union
 class StandSpec:
     rows: int = 10
     aisles: int = 4
-    seats_per_side: int = 6  # so ghe moi ben cua mot loi di, trong mot hang
+    seats_per_side: int = 6  # số ghế mỗi bên của một lối đi, trong một hàng
     seat_width: float = 0.5
     row_depth: float = 0.8
-    row_clear: float = 0.55  # phan di lai duoc cua hang ghe
+    row_clear: float = 0.55  # phần đi lại được của hàng ghế
     aisle_width: float = 1.2
-    concourse_depth: float = 5.0  # hanh lang phia duoi khan dai
-    doors: int = 4  # chia deu tren tuong ngoai cua hanh lang
+    concourse_depth: float = 5.0  # hành lang phía dưới khán đài
+    doors: int = 4  # chia đều trên tường ngoài của hành lang
     door_width: float = 1.2
 
 
 @dataclass(frozen=True)
 class Stand:
     walkable: Polygon
-    aisles: list[Polygon]  # cau thang: di cham
+    aisles: list[Polygon]  # cầu thang: đi chậm
     seats: list[tuple[float, float]]
     exits: dict[str, Polygon]
     width: float
-    depth: float  # do sau hanh lang
-    # moi loi bac i co duong ham rieng ra cua i + 1; muon doi cua phai di ngang hang ghe
+    depth: float  # độ sâu hành lang
+    # mỗi lối bậc i có đường hầm riêng ra cửa i + 1; muốn đổi cửa phải đi ngang hàng ghế
     tunnels: bool = False
 
     @cached_property
     def lanes(self) -> list[float]:
-        """Truc giua cua tung loi bac."""
+        """Trục giữa của từng lối bậc."""
         return [a.centroid.x for a in self.aisles]
 
 

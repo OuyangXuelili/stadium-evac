@@ -138,7 +138,7 @@ def test_old_database_is_converted(tmp_path):
 @pytest.mark.parametrize("body", [
     {"spec": SMALL, "blocked": ["1", "2"]},  # khong con cua nao
     {"spec": SMALL, "blocked": ["9"]},
-    {"spec": SMALL, "repeats": 21},
+    {"spec": SMALL, "repeats": 66},
     {"spec": SMALL, "people": 17},  # nhieu hon so ghe
     {"spec": {"rows": 40, "aisles": 12, "seats_per_side": 14}},  # qua 5.000 cho
     {"spec": SMALL, "blocked": ["1"], "mode": "plan", "plan": {"1-duoi": "1"}},
@@ -320,3 +320,43 @@ def test_drawing_is_checked(client):
     assert r.status_code == 422 and "ghế" in r.json()["detail"]
     login(client, "viewer")
     assert client.post("drawings", files={"file": ("a.dxf", b"x")}).status_code == 403
+
+
+def test_extend_runs_until_there_is_a_conclusion(client):
+    option = wait(client, start(client, {"mode": "plan", "people": 8}).json()["id"])
+    assert option["verdict"]["state"] == "few" and option["verdict"]["checks"]
+    path = "options/" + option["id"]
+    more = client.post(path + "/extend")
+    assert more.status_code == 202, more.text
+    done = wait(client, option["id"])
+    assert [r["seed"] for r in done["runs"]] == list(range(1, len(done["runs"]) + 1)) and len(done["runs"]) >= 10
+    assert done["verdict"]["state"] in ("done", "unsure") and done["stats"]["hotspots"] is not None
+    if done["verdict"]["state"] == "done":
+        assert client.post(path + "/extend").status_code == 409  # đã đủ, không chạy phí
+    login(client, "viewer")
+    assert client.post(path + "/extend").status_code == 403
+
+
+
+def test_runs_of_an_older_engine_are_never_mixed(client):
+    from sqlalchemy import update
+    from db import Run, session
+    option = wait(client, start(client, {"mode": "plan", "people": 8}).json()["id"])
+    path = "options/" + option["id"]
+    assert not option["old_core"]
+    with session() as s:
+        s.execute(update(Run).where(Run.id == option["runs"][0]["id"]).values(engine_version="cũ"))
+        s.commit()
+    assert wait(client, option["id"])["old_core"]
+    assert client.post(path + "/extend").status_code == 409
+
+def test_live_camera_feed(client):
+    key = setup(client, {"people": 8}).json()["id"]
+    path = f"scenarios/{key}/live"
+    assert client.get(path).json() is None
+    assert client.post(path, json={"at": 20, "out": {"1": 3}}).json()["out"] == {"1": 3}
+    assert client.get(path).json()["at"] == 20 and client.get(path).json()["age"] < 60
+    assert client.post(path, json={"at": 20, "out": {"99": 3}}).status_code == 422
+    assert client.post(path, json={"at": 20, "out": {"1": -1}}).status_code == 422
+    login(client, "viewer")
+    assert client.get(path).is_success and client.post(path, json={"at": 1, "out": {}}).status_code == 403

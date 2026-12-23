@@ -1,4 +1,4 @@
-"""Chay mot luot mo phong trong tien trinh rieng, ghi tien do vao co so du lieu."""
+"""Chạy một lượt mô phỏng trong tiến trình riêng, ghi tiến độ vào cơ sở dữ liệu."""
 import gc
 import gzip
 import json
@@ -17,8 +17,8 @@ from evac.viewer import analyse
 from db import DATA, Option, Run, engine, session
 
 log = logging.getLogger(__name__)
-TIME_LIMIT = 1800  # giay mo phong
-PROGRESS_EVERY = 2.0  # giay that giua hai lan ghi tien do
+TIME_LIMIT = 1800  # giây mô phỏng
+PROGRESS_EVERY = 2.0  # giây thật giữa hai lần ghi tiến độ
 
 
 class Canceled(Exception):
@@ -26,11 +26,11 @@ class Canceled(Exception):
 
 
 def start_worker() -> None:
-    engine.dispose(close=False)  # moi tien trinh tu mo ket noi rieng
+    engine.dispose(close=False)  # mỗi tiến trình tự mở kết nối riêng
 
 
 def save(org: str, run_id: str, **values) -> None:
-    """Ghi vao luot chay. Nguoi dung da huy thi dung lai, khong ghi de len trang thai huy."""
+    """Ghi vào lượt chạy. Người dùng đã hủy thì dừng lại, không ghi đè lên trạng thái hủy."""
     with session() as s:
         changed = s.execute(update(Run).where(
             Run.id == run_id, Run.status.in_(["queued", "running"]),
@@ -44,15 +44,15 @@ def save(org: str, run_id: str, **values) -> None:
 def execute(org: str, run_id: str, request: dict, seed: int) -> None:
     try:
         save(org, run_id, status="running")
-        # Windows co the con giu file quy dao mot luc, khong vi vay ma bao loi luot chay
+        # Windows có khi còn giữ file quỹ đạo một lúc, không vì vậy mà báo lỗi lượt chạy
         with tempfile.TemporaryDirectory(prefix="evac-", ignore_cleanup_errors=True) as tmp:
             try:
                 _execute(org, run_id, request, seed, Path(tmp) / "run.sqlite")
             finally:
-                gc.collect()  # dong ket noi SQLite ma PedPy con de mo, de xoa duoc file
+                gc.collect()  # đóng kết nối SQLite mà PedPy còn để mở, để xóa được file
     except Canceled:
         pass
-    except Exception as e:  # ghi lai de web bao loi, khong de luot chay treo mai
+    except Exception as e:  # ghi lại để web báo lỗi, không để lượt chạy treo mãi
         log.exception("Luot %s loi", run_id)
         try:
             save(org, run_id, status="failed", error=str(e)[:500])
@@ -77,7 +77,7 @@ def _execute(org: str, run_id: str, request: dict, seed: int, db: Path) -> None:
         audience=[Person(**p) for p in request["audience"]] if request.get("audience") else None)
     save(org, run_id, sim_time=result.total_time, remaining=result.remaining)
     detail = analyse(stand, db, opened)
-    # bo mot nua so khung hinh: van du de xem, file nho di mot nua
+    # bỏ một nửa số khung hình: vẫn đủ để xem, file nhỏ đi một nửa
     frames = {"fps": detail["fps"] / 2, "frames": detail["frames"][::2]}
     with gzip.open(DATA / f"{run_id}.frames.json.gz", "wt", encoding="utf-8") as f:
         json.dump(frames, f, separators=(",", ":"))
@@ -94,4 +94,6 @@ def _execute(org: str, run_id: str, request: dict, seed: int, db: Path) -> None:
         "used": detail["used"],
         "groups": detail["groups"],
         "pairs": detail["pairs"],
+        "hotspots": detail["hotspots"],
+        "cameras": detail["cameras"],
     })

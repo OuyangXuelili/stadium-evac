@@ -14,14 +14,16 @@ from evac.drawing import ROLES, UNITS, DrawingError, convert, guess, read, stand
 from evac.stand import Stand
 from evac.viewer import ring
 from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
+from evac import cameras
+from evac.hotspots import combine
 from db import Option, Run
+from .acceptance import MAX_RUNS, MIN_RUNS, conclude
 
 CORE = version("jupedsim") + "/" + hashlib.sha256(b"".join(
     p.read_bytes() for p in sorted((Path(__file__).parents[1] / "evac").glob("*.py"))
 )).hexdigest()
 
 MAX_PEOPLE = 5000
-MIN_RUNS = 10  # it hon thi chua ket luan va chua gui duyet
 
 
 @lru_cache(8)
@@ -30,16 +32,26 @@ def _built(text: str) -> Stand:
 
 
 def stand_of(spec: dict) -> Stand:
-    """Mat bang tu mo ta da luu. Dung lai ban da dung, vi khan dai lon mat vai giay."""
+    """Mặt bằng từ mô tả đã lưu. Dùng lại bản đã dựng, vì khán đài lớn mất vài giây."""
     return _built(json.dumps(spec, sort_keys=True))
 
 
+@lru_cache(8)
+def _cameras(text: str) -> dict:
+    return cameras.place(_built(text))
+
+
+def cameras_of(spec: dict) -> dict:
+    """Danh sách camera cho mặt bằng này. Giữ lại kết quả vì chỉ phụ thuộc mặt bằng."""
+    return _cameras(json.dumps(spec, sort_keys=True))
+
+
 class Spec(BaseModel):
-    """Mat bang tu cac kich thuoc nhap tay."""
+    """Mặt bằng từ các kích thước nhập tay."""
     model_config = ConfigDict(extra="forbid")
     rows: int = Field(10, ge=2, le=40)
     aisles: int = Field(4, ge=1, le=12)
-    seats_per_side: int = Field(6, ge=1, le=14)  # FIFA: khoang 28 ghe giua hai loi di
+    seats_per_side: int = Field(6, ge=1, le=14)  # FIFA: khoảng 28 ghế giữa hai lối đi
     aisle_width: float = Field(1.2, ge=1.2, le=3)
     concourse_depth: float = Field(5, ge=2, le=20)
     doors: int = Field(4, ge=1, le=12)
@@ -66,7 +78,7 @@ Ring = Annotated[list[Point], Field(min_length=3, max_length=2000)]
 
 
 class Drawing(BaseModel):
-    """Mat bang doc tu ban ve, don vi met. Xem evac/drawing.py."""
+    """Mặt bằng đọc từ bản vẽ, đơn vị mét. Xem evac/drawing.py."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     source: str = Field("", max_length=120)
     concourse: Ring
@@ -87,7 +99,7 @@ class Drawing(BaseModel):
         return [str(i + 1) for i in range(len(self.doors))]
 
 
-# chon loai theo noi dung, de loi bao dung cho thay vi loi cua ca hai loai
+# chọn loại theo nội dung, để lỗi báo đúng chỗ thay vì lỗi của cả hai loại
 AnySpec = Annotated[
     Annotated[Spec, Tag("size")] | Annotated[Drawing, Tag("drawing")],
     Discriminator(lambda v: "drawing" if isinstance(v, Drawing) or isinstance(v, dict) and "concourse" in v else "size"),
@@ -95,8 +107,8 @@ AnySpec = Annotated[
 
 
 def import_drawing(name: str, data: bytes, mapping: dict | None, unit: str | None) -> dict:
-    """Doc file, tra ve cac layer va mat bang neu da du thong tin. Loi ban ve tra ve cung
-    danh sach layer de nguoi dung chon lai ngay."""
+    """Đọc file, trả về các layer và mặt bằng nếu đã đủ thông tin. Lỗi bản vẽ trả về cùng
+    danh sách layer để người dùng chọn lại ngay."""
     try:
         layers, written = read(data)
     except DrawingError as e:
@@ -138,16 +150,16 @@ class Situation(BaseModel):
 
 
 class OptionRequest(Situation):
-    people: int | None = Field(None, ge=1)  # bo trong = kin ghe
+    people: int | None = Field(None, ge=1)  # bỏ trống = kín ghế
     mode: Literal["nearest", "plan", "reroute"] = "nearest"
-    plan: dict[str, str] | None = None  # bo trong khi mode = plan: dung de xuat cua he thong
-    # so luot chay; moi phuong an deu dung seed 1..n de so sanh tung cap
-    repeats: int = Field(3, ge=1, le=20)
+    plan: dict[str, str] | None = None  # bỏ trống khi mode = plan: dùng đề xuất của hệ thống
+    # số lượt chạy; mọi phương án đều dùng seed 1..n để so sánh từng cặp
+    repeats: int = Field(3, ge=1, le=MAX_RUNS)
 
 
 def view(option: Option, limit: float | None = None) -> dict:
     created = option.created
-    if created.tzinfo is None:  # SQLite khong giu mui gio
+    if created.tzinfo is None:  # SQLite không giữ múi giờ
         created = created.replace(tzinfo=UTC)
     runs = [{c.name: getattr(r, c.name) for c in Run.__table__.columns if c.name != "option_id"}
             for r in option.runs]
@@ -158,7 +170,7 @@ def view(option: Option, limit: float | None = None) -> dict:
 
 
 def stats(runs: list[dict]) -> dict | None:
-    """Gop cac luot da thoat het. Luot con nguoi ket duoc dem rieng, khong tinh vao trung binh."""
+    """Gộp các lượt đã thoát hết. Lượt còn người kẹt được đếm riêng, không tính vào trung bình."""
     done = [dict(r["summary"], remaining=r["summary"].get("remaining", r.get("remaining", 0)))
             for r in runs if r["status"] == "done" and r["summary"] and "total_time" in r["summary"]]
     good = [d for d in done if not d["remaining"]]
@@ -174,7 +186,9 @@ def stats(runs: list[dict]) -> dict | None:
         groups[name] = {"people": each[0]["people"], "total_time": spread([g["total_time"] for g in each]),
                         "t95": fmean(g["t95"] for g in each)}
     pairs = [d["pairs"] for d in good if d.get("pairs")]
+    spots = [d["hotspots"] for d in done if d.get("hotspots") is not None]
     return {
+        "hotspots": combine(spots) if spots else None,
         "count": len(good),
         "stuck": len(done) - len(good),
         "total_time": spread([d["total_time"] for d in good]) if good else None,
@@ -187,23 +201,12 @@ def stats(runs: list[dict]) -> dict | None:
 
 
 def verdict(runs: list[dict], result: dict | None, limit: float | None) -> dict:
-    """Ket luan cua mot phuong an. Dat khi du so luot va luot nao cung thoat het trong moc thoi gian."""
+    """Một kết luận cho mỗi phương án. Cách tính nằm trong acceptance.py."""
     times = [r["summary"]["total_time"] for r in runs
              if r["status"] == "done" and r["summary"] and not r["summary"].get("remaining")]
-    within = sum(t <= limit for t in times) if limit else None
-    if any(r["status"] in ("queued", "running") for r in runs):
-        state = "running"
-    elif result and result["stuck"]:
-        state = "stuck"
-    elif not times or len(times) < len(runs):
-        state = "failed"
-    elif limit and within < len(times):
-        state = "over"
-    elif len(times) < MIN_RUNS:
-        state = "few"
-    else:
-        state = "ok" if limit else "done"
-    return {"state": state, "limit": limit, "within": within, "count": len(times), "needed": MIN_RUNS}
+    return conclude(times, len(runs), result["stuck"] if result else 0, limit,
+                    active=any(r["status"] in ("queued", "running") for r in runs),
+                    hotspots=(result or {}).get("hotspots") or [], pairs=(result or {}).get("pairs"))
 
 
 def layout(body: Situation) -> dict:
@@ -211,7 +214,7 @@ def layout(body: Situation) -> dict:
 
 
 def describe_layout(stand: Stand, opened: list[str], seats: list[int] | None = None) -> dict:
-    """Mat bang, cac khu va phieu phan luong de xuat (chua mo phong). seats: ghe co nguoi."""
+    """Mặt bằng, các khu và phiếu phân luồng đề xuất (chưa mô phỏng). seats: ghế có người."""
     here = None if seats is None else [stand.seats[i] for i in seats]
     return {
         "outline": ring(stand.walkable),

@@ -11,13 +11,13 @@ from sqlalchemy import delete, update
 
 from services import auth
 from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
-from services.workflow import Name, RunInput, ScenarioInput, Workflow, check
+from services.workflow import Name, Reading, RunInput, ScenarioInput, Workflow, check
 from services import headcount as counting
 from services import jobs
 from db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
 
 
-# moi luot dung mot nhan that; chua lai mot nhan cho web va viec khac
+# mỗi lượt dùng một nhân thật; chừa lại một nhân cho web và việc khác
 WORKERS = max(1, (os.cpu_count() or 4) // 2 - 1)
 
 
@@ -263,6 +263,12 @@ def retry(w: Service, key: str):
     return w.describe(w.find(Option, key))
 
 
+@api.post("/options/{key}/extend", status_code=202)
+def extend(w: Service, key: str):
+    submit_runs(w, key, [(r.id, r.seed) for r in w.extend(key)])
+    return w.describe(w.find(Option, key))
+
+
 @api.get("/options/{key}/support")
 def support(w: Service, key: str):
     return w.support(key)
@@ -271,6 +277,16 @@ def support(w: Service, key: str):
 @api.get("/scenarios/{key}/comparison")
 def comparison(w: Service, key: str):
     return w.options(key)
+
+
+@api.post("/scenarios/{key}/live")
+def receive(w: Service, key: str, body: Reading):
+    return w.receive(key, body)
+
+
+@api.get("/scenarios/{key}/live")
+def live(w: Service, key: str):
+    return w.live(key)
 
 
 @api.get("/approvals")

@@ -25,7 +25,8 @@ function Decision({ option, me, reload }: { option: Option; me: Me; reload: () =
   return <div className="decision noprint">
     <strong>{STATES[sheet.status]}{option.stale && ', đã hết hiệu lực'}</strong>
     {sheet.reason && <p>Lý do trả lại: {sheet.reason}</p>}
-    {!option.stale && own && me.role === 'engineer' && (sheet.status === 'draft' || sheet.status === 'returned') && (ready
+    {!option.stale && own && me.role === 'engineer' && (sheet.status === 'draft' || sheet.status === 'returned') && (option.old_core
+      ? <p className="note">Phiếu dựa trên phiên bản mô phỏng cũ. Chạy lại kịch bản rồi mới gửi duyệt được.</p> : ready
       ? <button className="primary" disabled={busy} onClick={() => send('submit')}>Gửi duyệt</button>
       : <p className="note">Gửi duyệt được khi có ít nhất {needed} lượt và lượt nào cũng ra hết.</p>)}
     {!option.stale && !own && me.role === 'reviewer' && sheet.status === 'pending' && <>

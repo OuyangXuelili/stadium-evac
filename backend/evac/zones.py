@@ -1,8 +1,8 @@
-"""Chia khan dai thanh khu va de xuat khu nao di loi ra nao.
+"""Chia khán đài thành khu và đề xuất khu nào đi lối ra nào.
 
-Khan dai co hanh lang chung: moi khu la nua duoi hoac nua tren cua mot loi bac ("2-duoi").
-Khan dai ma moi loi bac co duong ham rieng: doi loi ra phai di ngang hang ghe, nen chia them
-ben trai, ben phai loi bac ("2-trai-duoi") va khong de hai dong nguoi di nguoc chieu.
+Khán đài có hành lang chung: mỗi khu là nửa dưới hoặc nửa trên của một lối bậc ("2-duoi").
+Khán đài mà mỗi lối bậc có đường hầm riêng: đổi lối ra phải đi ngang hàng ghế, nên chia thêm
+bên trái, bên phải lối bậc ("2-trai-duoi") và không để hai dòng người đi ngược chiều.
 """
 from collections import Counter
 
@@ -21,7 +21,7 @@ def zone_of(stand: Stand, x: float, y: float) -> str:
 
 
 def zone_sizes(stand: Stand, seats=None) -> dict[str, int]:
-    """seats: vi tri nhung nguoi dang co mat; bo trong = kin ghe."""
+    """seats: vị trí những người đang có mặt; bỏ trống = kín ghế."""
     count = Counter(zone_of(stand, x, y) for x, y in stand.seats)
     if seats is not None:
         here = Counter(zone_of(stand, x, y) for x, y in seats)
@@ -41,7 +41,7 @@ def _centres(stand: Stand) -> dict[str, float]:
 
 
 def usual_exit(stand: Stand, x: float, open_exits: list[str]) -> str:
-    """Loi ra khan gia tu chon khi khong ai huong dan."""
+    """Lối ra khán giả tự chọn khi không ai hướng dẫn."""
     if stand.tunnels:
         own = str(aisle_of(stand, x) + 1)
         return own if own in open_exits else min(
@@ -55,8 +55,8 @@ def nearest_plan(stand: Stand, open_exits: list[str]) -> dict[str, str]:
 
 
 def exit_choices(stand: Stand, open_exits: list[str], centres: dict[str, float] | None = None) -> dict[str, list[str]]:
-    """Moi khu duoc chi di loi nao. Co ham rieng thi chi loi bac dang mo ke ben trai va ke ben
-    phai: khong ai phai di vuot qua mot loi bac dang mo."""
+    """Mỗi khu được chỉ đi lối nào. Có hầm riêng thì chỉ lối bậc đang mở kề bên trái và kề bên
+    phải: không ai phải đi vượt qua một lối bậc đang mở."""
     centres = centres or _centres(stand)
     if not stand.tunnels:
         return {z: list(open_exits) for z in sorted(centres)}
@@ -69,7 +69,7 @@ def exit_choices(stand: Stand, open_exits: list[str], centres: dict[str, float] 
 
 
 def crossing(stand: Stand, plan: dict[str, str], centres: dict[str, float] | None = None) -> bool:
-    """Phieu co bat hai khu di nguoc chieu nhau trong cung hang ghe khong."""
+    """Phiếu có bắt hai khu đi ngược chiều nhau trong cùng hàng ghế không."""
     if not stand.tunnels:
         return False
     centres = centres or _centres(stand)
@@ -81,13 +81,13 @@ def crossing(stand: Stand, plan: dict[str, str], centres: dict[str, float] | Non
 
 
 def suggest_plan(stand: Stand, open_exits: list[str], seats=None) -> dict[str, str]:
-    """Uoc tinh nhanh de tim mot cach chia tot; mo phong moi la buoc cho ra con so.
+    """Ước tính nhanh để tìm một cách chia tốt; mô phỏng mới là bước cho ra con số.
 
-    Giam dan hang cho dai nhat bang cach chuyen tung khu hoac doi cho hai khu. Thoi gian
-    moi loi ra = xep hang + quang duong xa nhat; neu bang nhau thi chon cach di bo it hon.
+    Giảm dần hàng chờ dài nhất bằng cách chuyển từng khu hoặc đổi chỗ hai khu. Thời gian
+    mỗi lối ra = xếp hàng + quãng đường xa nhất; nếu bằng nhau thì chọn cách đi bộ ít hơn.
     """
     size, centres = zone_sizes(stand, seats), _centres(stand)
-    if stand.tunnels:  # nghen o loi bac, khong phai o vach dem trong hanh lang
+    if stand.tunnels:  # nghẽn ở lối bậc, không phải ở vạch đếm trong hành lang
         width = {d: stand.aisles[int(d) - 1].bounds[2] - stand.aisles[int(d) - 1].bounds[0] for d in open_exits}
         walk = {(z, d): abs(centres[z] - stand.lanes[int(d) - 1]) / WALK_SPEED
                 for z in size for d in open_exits}

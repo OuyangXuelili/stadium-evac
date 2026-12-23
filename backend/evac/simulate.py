@@ -1,4 +1,4 @@
-"""Chay mot phuong an so tan bang JuPedSim, ghi quy dao ra file sqlite."""
+"""Chạy một phương án sơ tán bằng JuPedSim, ghi quỹ đạo ra file sqlite."""
 import json
 import math
 from collections.abc import Callable
@@ -16,30 +16,41 @@ from .rerouting import choose_doors
 from .stand import Stand
 from .zones import door_widths, usual_exit, zone_of
 
-WALK_SPEED = 1.2  # m/s tren mat phang
-STAIR_FACTOR = 0.5  # gia dinh: tren cau thang di bang nua toc do
-# Chinh theo thi nghiem 300 nguoi o ESPRIT arena (validate.py). Luu luong qua loi hep cao
-# hon muc thiet ke toi da cua Green Guide, vi thi nghiem that cung cao hon muc do.
+WALK_SPEED = 1.2  # m/s trên mặt phẳng
+STAIR_FACTOR = 0.5  # giả định: trên cầu thang đi bằng nửa tốc độ
+# Chỉnh theo thí nghiệm 300 người ở ESPRIT arena (validate.py). Lưu lượng qua lối hẹp cao
+# hơn mức thiết kế tối đa của Green Guide, vì thí nghiệm thật cũng cao hơn mức đó.
 RADIUS = 0.15
-# Mac dinh cua JuPedSim la 5: goc tuong day nguoi nguoc lai, hang ghe bi ket cung.
+# Mặc định của JuPedSim là 5: góc tường đẩy người ngược lại, hàng ghế bị kẹt cứng.
 WALL_PUSH = 1.0
 TIME_GAP = 0.8
-# Thoi gian phan ung truoc khi dung day: trung vi 26 s, 90% truoc 57 s, trong khoang 5-70 s
-# (Aucoin, FEMTC 2018, so lieu mot san van dong; can doc ky nguon truoc khi trich dan)
+# Thời gian phản ứng trước khi đứng dậy: trung vị 26 s, 90% trước 57 s, trong khoảng 5-70 s
+# (Aucoin, FEMTC 2018, số liệu một sân vận động; cần đọc kỹ nguồn trước khi trích dẫn)
 REACTION_MEDIAN, REACTION_SIGMA, REACTION_RANGE = 26.0, 0.61, (5.0, 70.0)
 DT = 0.05
-FRAME_TIME = 0.2  # giay giua hai khung hinh duoc ghi; dong nguoi thi ghi thua gap doi
+FRAME_TIME = 0.2  # giây giữa hai khung hình được ghi; đông người thì ghi thưa gấp đôi
 CROWD = 600
-PAIR_GAP = 2.0  # met, gia dinh: nguoi di truoc cho khi cach nguoi di cung xa hon muc nay
-PAIR_WAIT = 0.3  # luc cho thi di bang 30% toc do, khong dung han de khoi chan loi
-CONTROL_TIME = 0.25  # giay giua hai lan cap nhat toc do, loi di
-REROUTE_EVERY = 2.0  # giay giua hai lan xem xet doi cua
-# JuPedSim do nguoi trong 3 m va tuong trong 4 m, ghi cung trong ma nguon, ton gan het thoi gian.
-# Mo hinh chi can nhin xa bang toc do * TIME_GAP + than nguoi (toi da 1,9 m). Phong to moi do dai
-# cung mot ty le thi cong thuc di bo khong doi, con tam do rut lai: 3 / 1,5 = 2 m.
+PAIR_GAP = 2.0  # mét, giả định: người đi trước chờ khi cách người đi cùng xa hơn mức này
+PAIR_WAIT = 0.3  # lúc chờ thì đi bằng 30% tốc độ, không dừng hẳn để khỏi chắn lối
+# Hai người đứng hai bên miệng hàng ghế có thể nhường nhau mãi, khóa cả lối bậc dù phía trước trống.
+# Người thật sẽ xoay vai lách qua: ai đứng yên quá lâu mà phía trước không còn ai thì thu người lại
+# và đi thẳng tới đích, ít bị người bên cạnh đẩy lệch, cho tới khi đi được một đoạn. Người đứng giữa
+# đám đông thì không, vì sẽ bị đẩy qua lưng ghế.
+# Các số là giả định.
+JAM_TIME = 10.0  # giây
+JAM_MOVE = 0.1  # mét, đi ít hơn mức này coi là đứng yên
+SLIM_RADIUS = 0.12
+AHEAD = 1.0  # mét, tầm nhìn để biết phía trước còn ai
+PUSH, SLIM_PUSH = 8.0, 2.0  # lực đẩy giữa người với người: mặc định của JuPedSim và lúc lách
+SLIM_MOVE = 0.4  # mét, đi được chừng này thì trở lại bình thường
+CONTROL_TIME = 0.25  # giây giữa hai lần cập nhật tốc độ, lối đi
+REROUTE_EVERY = 2.0  # giây giữa hai lần xem xét đổi cửa
+# JuPedSim dò người trong 3 m và tường trong 4 m, ghi cứng trong mã nguồn, tốn gần hết thời gian.
+# Mô hình chỉ cần nhìn xa bằng tốc độ * TIME_GAP + thân người (tối đa 1,9 m). Phóng to mọi độ dài
+# cùng một tỷ lệ thì công thức đi bộ không đổi, còn tầm dò rút lại: 3 / 1,5 = 2 m.
 SIGHT = 3.0
 SCALE = 1.5
-NEIGHBOR_RANGE, WALL_RANGE = 0.1, 0.02  # met, mac dinh cua JuPedSim
+NEIGHBOR_RANGE, WALL_RANGE = 0.1, 0.02  # mét, mặc định của JuPedSim
 
 
 @dataclass(frozen=True)
@@ -47,7 +58,7 @@ class Result:
     evacuated: int
     remaining: int
     total_time: float
-    switched: int  # so nguoi da doi cua it nhat mot lan
+    switched: int  # số người đã đổi cửa ít nhất một lần
     mean_reaction: float  # giay
 
 
@@ -56,7 +67,7 @@ def enlarge(shape, k: float):
 
 
 class Writer(jps.SqliteTrajectoryWriter):
-    """Ghi quy dao theo met that, du mo phong chay tren mat bang phong to."""
+    """Ghi quỹ đạo theo mét thật, dù mô phỏng chạy trên mặt bằng phóng to."""
 
     def __init__(self, stand: Stand, scale: float, **options):
         super().__init__(**options)
@@ -84,17 +95,17 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         people: int | None = None, audience: list[Person] | None = None,
         scale: float = SCALE,
         on_progress: Callable[[float, int], None] | None = None) -> Result:
-    """plan: {khu: cua} theo phieu phan luong; khu khong co trong phieu di cua gan nhat.
-    people: so khan gia, chon ngau nhien trong cac ghe; bo trong = kin ghe.
-    audience: danh sach khan gia co nhom va nguoi di cung, thay cho people.
-    scale: 1 = khong phong to, chi dung de doi chieu."""
+    """plan: {khu: cửa} theo phiếu phân luồng; khu không có trong phiếu đi cửa gần nhất.
+    people: số khán giả, chọn ngẫu nhiên trong các ghế; bỏ trống = kín ghế.
+    audience: danh sách khán giả có nhóm và người đi cùng, thay cho people.
+    scale: 1 = không phóng to, chỉ dùng để đối chiếu."""
     if unknown := set((plan or {}).values()) - set(open_exits):
         raise ValueError(f"Phieu phan luong dung cua khong mo: {sorted(unknown)}")
     rng = np.random.default_rng(seed)
     seats = stand.seats
     if audience is not None:
         if reroute and stand.tunnels:
-            raise ValueError("Khan dai co ham rieng khong doi cua duoc sau khi vao loi bac")
+            raise ValueError("Khán đài có hầm riêng không đổi cửa được sau khi vào lối bậc")
         seats = [seats[p.seat] for p in audience]
     elif people is not None and people < len(seats):
         seats = [seats[i] for i in sorted(rng.choice(len(seats), people, replace=False))]
@@ -104,7 +115,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
     writer = Writer(stand, k, output_file=out, every_nth_frame=round(frame_time / dt))
     sim = jps.Simulation(
         model=jps.CollisionFreeSpeedModelV2(),
-        geometry=enlarge(stand.walkable, k),  # giu dai lung ghe: bo di thi nhanh hon nhung nguoi tran sang hang khac
+        geometry=enlarge(stand.walkable, k),  # giữ dải lưng ghế: bỏ đi thì nhanh hơn nhưng người tràn sang hàng khác
         dt=dt,
         trajectory_writer=writer,
     )
@@ -112,8 +123,8 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
     for name in open_exits:
         stage = sim.add_exit_stage(enlarge(stand.exits[name], k))
         if stand.tunnels:
-            # Di qua chan loi bac roi moi huong ra cua: duong di nhu cu, nhung JuPedSim tim
-            # duong ngan hon nen moi buoc nhanh hon nhieu.
+            # Đi qua chân lối bậc rồi mới hướng ra cửa: đường đi như cũ, nhưng JuPedSim tìm
+            # đường ngắn hơn nên mỗi bước nhanh hơn nhiều.
             foot = sim.add_waypoint_stage((stand.lanes[int(name) - 1] * k, 0.2 * k), 0.8 * k)
             journey = jps.JourneyDescription([foot, stage])
             journey.set_transition_for_stage(foot, jps.Transition.create_fixed_transition(stage))
@@ -122,8 +133,8 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
             routes[name] = (sim.add_journey(jps.JourneyDescription([stage])), stage)
         doors[name] = (stand.exits[name].centroid.x, -stand.depth)
 
-    # Di thang ra giua loi di truoc roi moi huong ve cua. Neu nham cua ngay tu ghe thi
-    # moi nguoi chen vao goc hang ghe va ket lai o do.
+    # Đi thẳng ra giữa lối đi trước rồi mới hướng về cửa. Nếu nhắm cửa ngay từ ghế thì
+    # mọi người chen vào góc hàng ghế và kẹt lại ở đó.
     row_routes = {}
 
     def row_route(x, y):
@@ -135,7 +146,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
     speeds = np.clip(rng.normal(WALK_SPEED, 0.15, len(seats)), 0.8, 1.6)
     reactions = np.clip(
         rng.lognormal(np.log(REACTION_MEDIAN), REACTION_SIGMA, len(seats)), *REACTION_RANGE)
-    if not react:  # thi nghiem: moi nguoi di ngay khi co hieu lenh
+    if not react:  # thí nghiệm: mọi người đi ngay khi có hiệu lệnh
         reactions[:] = 0
     index = {p.seat: i for i, p in enumerate(audience or [])}
     pairs = [(i, index[p.mate]) for i, p in enumerate(audience or [])
@@ -145,7 +156,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         for i, p in enumerate(audience):
             if react and p.group == "assisted":
                 reactions[i] += rng.uniform(*NOTICE_DELAY)
-        for i, j in pairs:  # cung di mot luc, theo nguoi cham hon
+        for i, j in pairs:  # cùng đi một lúc, theo người chậm hơn
             speeds[i] = speeds[j] = min(speeds[i], speeds[j])
             reactions[i] = reactions[j] = max(reactions[i], reactions[j])
     base, target, seated, lanes, ids = {}, {}, {}, {}, []
@@ -159,7 +170,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
             jps.CollisionFreeSpeedModelV2AgentParameters(
                 position=(x * k, y * k), journey_id=journey, stage_id=stage,
                 radius=radius * k, desired_speed=0.0, time_gap=time_gap,
-                strength_geometry_repulsion=wall,
+                strength_geometry_repulsion=wall, strength_neighbor_repulsion=PUSH,
                 range_neighbor_repulsion=NEIGHBOR_RANGE * k, range_geometry_repulsion=WALL_RANGE * k,
             )
         )
@@ -174,23 +185,29 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         sim.agent(a).model.desired_speed = (
             k * base[a] * (STAIR_FACTOR if a in on_stairs else 1) * (PAIR_WAIT if a in holding else 1))
 
-    def place(a):  # vi tri that, met
+    def place(a):  # vị trí thật, mét
         return a.position[0] / k, a.position[1] / k
 
-    def togo(a, position):  # con bao xa, de biet ai dang di truoc
+    def togo(a, position):  # còn bao xa, để biết ai đang đi trước
         x, y = position
         return y + abs(x - stand.lanes[lanes[a]]) if a in in_row else y
+
+    def leads(a, position):  # không còn ai cùng lối ở ngay phía trước
+        mine = togo(a, place(sim.agent(a)))
+        return not any(b != a and lanes[b] == lanes[a] and b not in seated and togo(b, place(sim.agent(b))) < mine
+                       for b in sim.agents_in_range(position, AHEAD * k))
 
     widths = door_widths(stand)
     aisles = [enlarge(area, k) for area in stand.aisles]
     total, on_stairs, switched = len(base), set(), set()
     in_row = set(base)
-    next_check = REROUTE_EVERY
+    next_check, next_look = REROUTE_EVERY, 0.0
+    still, slim = {}, set()  # still: {người: (chỗ đứng, từ lúc nào)}
     left, last_exit = sim.agent_count(), 0.0
     while sim.agent_count() and sim.elapsed_time() < limit:
         if sim.agent_count() < left:
             left, last_exit = sim.agent_count(), sim.elapsed_time()
-        elif sim.elapsed_time() - last_exit > stall:  # da ket, chay tiep cung vo ich
+        elif sim.elapsed_time() - last_exit > stall:  # đã kẹt, chạy tiếp cũng vô ích
             break
         for a in [a for a, t in seated.items() if t <= sim.elapsed_time()]:
             del seated[a]
@@ -198,11 +215,11 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         inside = [set(sim.agents_in_polygon(area)) for area in aisles]
         now = set().union(*inside)
         for a in now & in_row:
-            if a in inside[lanes[a]]:  # di ngang qua loi bac khac thi chua re
+            if a in inside[lanes[a]]:  # đi ngang qua lối bậc khác thì chưa rẽ
                 in_row.remove(a)
                 sim.switch_agent_journey(a, *routes[target[a]])
         changed, on_stairs = now ^ on_stairs, now
-        if pairs:  # nguoi di truoc cho nguoi di cung
+        if pairs:  # người đi trước chờ người đi cùng
             here = {a.id: place(a) for a in sim.agents()}
             waiting = set()
             for i, j in pairs:
@@ -215,9 +232,28 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
             if a not in seated:
                 pace(a)
 
+        if sim.elapsed_time() >= next_look:
+            next_look += 1
+            for agent in sim.agents():
+                a, here_now = agent.id, place(agent)
+                if a in seated:
+                    continue
+                spot, since = still.get(a, (None, 0))
+                if spot is None or math.dist(here_now, spot) > (SLIM_MOVE if a in slim else JAM_MOVE):
+                    still[a] = here_now, sim.elapsed_time()
+                    if a in slim:
+                        slim.remove(a)
+                        agent.model.radius = radius * k
+                        agent.model.strength_neighbor_repulsion = PUSH
+                elif a not in slim and sim.elapsed_time() - since >= JAM_TIME and leads(a, agent.position):
+                    slim.add(a)
+                    still[a] = here_now, sim.elapsed_time()
+                    agent.model.radius = min(radius, SLIM_RADIUS) * k
+                    agent.model.strength_neighbor_repulsion = SLIM_PUSH
+
         if reroute and sim.elapsed_time() >= next_check:
             next_check += REROUTE_EVERY
-            # da buoc vao loi cua thi khong quay lai nua
+            # đã bước vào lối cửa thì không quay lại nữa
             agents = {a.id: (place(a), target[a.id]) for a in sim.agents()
                       if place(a)[1] > -stand.depth}
             changes = choose_doors(

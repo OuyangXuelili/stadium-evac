@@ -1,8 +1,8 @@
-"""Doc ban ve DXF mot khan dai thang, mot tang, thanh mat bang mo phong.
+"""Đọc bản vẽ DXF một khán đài thẳng, một tầng, thành mặt bằng mô phỏng.
 
-Nguoi dung chi ra layer nao la hanh lang, loi di, ghe, cua. Ket qua duoc dua ve met, goc
-toa do o chan khan dai: ghe nam tren (y > 0), hanh lang va cua nam duoi (y < 0).
-Phan di lai trong hang ghe khong co trong ban ve, nen duoc suy ra tu vi tri ghe.
+Người dùng chỉ ra layer nào là hành lang, lối đi, ghế, cửa. Kết quả được đưa về mét, gốc
+tọa độ ở chân khán đài: ghế nằm trên (y > 0), hành lang và cửa nằm dưới (y < 0).
+Phần đi lại trong hàng ghế không có trong bản vẽ, nên được suy ra từ vị trí ghế.
 """
 import io
 import math
@@ -25,13 +25,13 @@ WORDS = {
 UNITS = {"mm": 0.001, "cm": 0.01, "m": 1.0, "inch": 0.0254, "ft": 0.3048}
 INSUNITS = {1: "inch", 2: "ft", 4: "mm", 5: "cm", 6: "m"}
 ROW_CLEAR = StandSpec.row_clear
-SEAT_SIDE = 0.35  # tu tam ghe ngoai cung toi mep hang
-GAP = 0.3  # sai so cho phep khi cac phan khong ve cham khit nhau
+SEAT_SIDE = 0.35  # từ tâm ghế ngoài cùng tới mép hàng
+GAP = 0.3  # sai số cho phép khi các phần không vẽ chạm khít nhau
 MAX_SEATS = 5000
 
 
 class DrawingError(ValueError):
-    """Ban ve khong dung duoc; noi dung viet cho nguoi dung doc."""
+    """Bản vẽ không dùng được; nội dung viết cho người dùng đọc."""
 
 
 def _lines(entity) -> list[LineString]:
@@ -49,12 +49,12 @@ def _lines(entity) -> list[LineString]:
 
 
 def read(data: bytes) -> tuple[dict, str | None]:
-    """Tra ve {layer: [doi tuong]} va don vi ghi trong file (None neu khong ghi)."""
+    """Trả về {layer: [đối tượng]} và đơn vị ghi trong file (None nếu không ghi)."""
     if data[:4] == b"AC10":
         raise DrawingError("Đây là file DWG. Hãy lưu lại thành DXF trong phần mềm CAD rồi nhập.")
     try:
         doc, _ = recover.read(io.BytesIO(data))
-    except Exception as e:  # ezdxf nem nhieu loai loi voi file hong
+    except Exception as e:  # ezdxf ném nhiều loại lỗi với file hỏng
         raise DrawingError("Không đọc được file. Hãy kiểm tra đây có phải file DXF không.") from e
     layers: dict = {}
     for entity in doc.modelspace():
@@ -63,7 +63,7 @@ def read(data: bytes) -> tuple[dict, str | None]:
 
 
 def guess(layers) -> dict[str, str | None]:
-    """Doan layer theo ten, nguoi dung sua lai duoc."""
+    """Đoán layer theo tên, người dùng sửa lại được."""
     plain = {}
     for name in layers:
         text = unicodedata.normalize("NFD", name.lower().replace("đ", "d"))
@@ -81,7 +81,7 @@ def _seat(entity):
         return entity.dxf.location.x, entity.dxf.location.y
     if kind == "CIRCLE":
         return entity.dxf.center.x, entity.dxf.center.y
-    if kind == "INSERT":  # tam cua ky hieu ghe, vi diem chen co the nam o goc
+    if kind == "INSERT":  # tâm của ký hiệu ghế, vì điểm chèn có thể nằm ở góc
         if lines := _lines(entity):
             x0, y0, x1, y1 = unary_union(lines).bounds
             return (x0 + x1) / 2, (y0 + y1) / 2
@@ -98,7 +98,7 @@ def _areas(entities) -> list[Polygon]:
 
 
 def convert(layers: dict, mapping: dict[str, str | None], unit: str) -> dict:
-    """Chuyen cac layer da chon thanh mo ta mat bang (met)."""
+    """Chuyển các layer đã chọn thành mô tả mặt bằng (mét)."""
     for role in ("concourse", "aisles", "seats", "doors"):
         if not layers.get(mapping.get(role)):
             raise DrawingError(f"Chưa chọn layer cho {ROLES[role]}")
@@ -107,7 +107,7 @@ def convert(layers: dict, mapping: dict[str, str | None], unit: str) -> dict:
     aisles = _areas(picked["aisles"])
     obstacles = _areas(picked["obstacles"])
     seats = [p for e in picked["seats"] if (p := _seat(e))]
-    # cua co the la hinh chu nhat hoac mot doan thang; cac net cham nhau la cung mot cua
+    # cửa có thể là hình chữ nhật hoặc một đoạn thẳng; các nét chạm nhau là cùng một cửa
     door_lines = [line for e in picked["doors"] for line in _lines(e)]
     if floor.is_empty:
         raise DrawingError("Layer hành lang không có đường khép kín")
@@ -120,7 +120,7 @@ def convert(layers: dict, mapping: dict[str, str | None], unit: str) -> dict:
     doors = unary_union([line.buffer(0.01 / UNITS[unit]) for line in door_lines])
     doors = list(getattr(doors, "geoms", [doors]))
 
-    # xoay theo goc vuong de ghe nam phia tren hanh lang
+    # xoay theo góc vuông để ghế nằm phía trên hành lang
     middle, stand = floor.centroid, MultiPoint(seats).centroid
     dx, dy = stand.x - middle.x, stand.y - middle.y
     turn = 0 if dy >= abs(dx) else 180 if -dy >= abs(dx) else 90 if dx > 0 else -90
@@ -167,7 +167,7 @@ def convert(layers: dict, mapping: dict[str, str | None], unit: str) -> dict:
 
 
 def build_drawing(d: dict) -> Stand:
-    """Dung mat bang mo phong va kiem tra moi ghe deu co duong ra."""
+    """Dựng mặt bằng mô phỏng và kiểm tra mọi ghế đều có đường ra."""
     floor = Polygon(d["concourse"])
     if not floor.is_valid or floor.is_empty:
         raise DrawingError("Đường bao hành lang bị tự cắt")
@@ -190,7 +190,7 @@ def build_drawing(d: dict) -> Stand:
         parts.append(box(left, -0.1 - GAP, right, top))
 
     points = [Point(p) for p in d["seats"]]
-    if len(STRtree(points).query(points, "dwithin", 0.38)[0]) > len(points):  # moi ghe luon tim thay chinh no
+    if len(STRtree(points).query(points, "dwithin", 0.38)[0]) > len(points):  # mỗi ghế luôn tìm thấy chính nó
         raise DrawingError("Có hai ghế trùng hoặc quá sát nhau, cần ít nhất 0,4 m")
     rows: dict[int, list] = {}
     for x, y in d["seats"]:
@@ -229,7 +229,7 @@ def build_drawing(d: dict) -> Stand:
     walkable = unary_union(parts)
     if walkable.geom_type != "Polygon":
         raise DrawingError("Có phần khán đài không nối được với hành lang")
-    room = walkable.buffer(-0.16)  # nguoi co ban kinh 0,15 m van phai lot qua
+    room = walkable.buffer(-0.16)  # người có bán kính 0,15 m vẫn phải lọt qua
     main = max(getattr(room, "geoms", [room]), key=lambda g: g.area)
     prepare(main)
     reach = main.buffer(0.02)
@@ -245,11 +245,11 @@ def build_drawing(d: dict) -> Stand:
 
 
 def _own_tunnels(floor, aisles, exits, depth) -> bool:
-    """Ngay duoi khan dai, hanh lang tach thanh cac ham, moi ham noi mot loi bac voi mot cua."""
+    """Ngay dưới khán đài, hành lang tách thành các hầm, mỗi hầm nối một lối bậc với một cửa."""
     cut = floor.intersection(LineString([(floor.bounds[0], y := -min(2.0, depth / 2)), (floor.bounds[2], y)]))
     return 1 < len(aisles) == len(exits) == len(getattr(cut, "geoms", [cut]))
 
 
 def stand_from(spec: dict) -> Stand:
-    """Mat bang tu ban ve hoac tu cac kich thuoc nhap tay."""
+    """Mặt bằng từ bản vẽ hoặc từ các kích thước nhập tay."""
     return build_drawing(spec) if "concourse" in spec else build_stand(StandSpec(**spec))

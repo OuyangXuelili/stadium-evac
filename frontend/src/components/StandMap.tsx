@@ -44,6 +44,7 @@ export function StandMap({ layout, blocked, people, heat, plan, onToggleDoor, la
         return
       }
       if (plan && !people) {
+        g.globalAlpha = 0.72
         for (const [x, y] of layout.seats) {
           g.fillStyle = style.getPropertyValue(exitColor(plan[zoneAt(layout, x, y)] ?? '1'))
           g.fillRect((x - x0 + PAD - 0.17) * scale, (y1 - y + PAD - 0.17) * scale, 0.34 * scale, 0.34 * scale)
@@ -67,16 +68,11 @@ export function StandMap({ layout, blocked, people, heat, plan, onToggleDoor, la
     draw()
     const observer = new ResizeObserver(draw)
     observer.observe(c)
-    const dark = matchMedia('(prefers-color-scheme: dark)')
-    dark.addEventListener('change', draw)
-    return () => {
-      observer.disconnect()
-      dark.removeEventListener('change', draw)
-    }
+    return () => observer.disconnect()
   }, [layout, people, heat, plan, width, x0, y0, y1])
 
   return (
-    <div className="map" style={{ aspectRatio: `${width} / ${height}` }}>
+    <div className="map" style={{ aspectRatio: `${width} / ${height}`, '--ratio': width / height } as React.CSSProperties}>
       <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={label}>
         <path className="floor" fillRule="evenodd" d={[layout.outline, ...layout.holes].map(path).join('')} />
         {layout.aisles.map((a, i) => (

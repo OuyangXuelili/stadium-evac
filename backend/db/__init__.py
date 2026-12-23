@@ -1,4 +1,4 @@
-"""Luu phuong an va cac luot chay. Mac dinh SQLite; dat DATABASE_URL de dung PostgreSQL."""
+"""Lưu phương án và các lượt chạy. Mặc định SQLite; đặt DATABASE_URL để dùng PostgreSQL."""
 import os
 from uuid import uuid4
 from datetime import UTC, datetime
@@ -12,7 +12,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, rela
 DATA = Path(os.environ.get("EVAC_DATA", Path(__file__).parent.parent / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 URL = os.environ.get("DATABASE_URL", f"sqlite:///{(DATA / 'evac.db').as_posix()}")
-# nhieu tien trinh cung ghi tien do: SQLite can cho nhau thay vi bao loi ngay
+# nhiều tiến trình cùng ghi tiến độ: SQLite cần chờ nhau thay vì báo lỗi ngay
 engine = create_engine(URL, connect_args={"timeout": 30} if URL.startswith("sqlite") else {})
 
 
@@ -21,7 +21,7 @@ class Base(DeclarativeBase):
 
 
 class Option(Base):
-    """Mot phuong an trong mot tinh huong, duoc chay nhieu luot voi seed khac nhau."""
+    """Một phương án trong một tình huống, được chạy nhiều lượt với seed khác nhau."""
     __tablename__ = "options"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organization.id"))
@@ -59,7 +59,7 @@ class Organization(Base):
     __tablename__ = "organization"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     name: Mapped[str] = mapped_column(String(120))
-    stand_id: Mapped[str | None] = mapped_column(String(32))  # khan dai cua san pham
+    stand_id: Mapped[str | None] = mapped_column(String(32))  # khán đài của sản phẩm
 
 
 class User(Base):
@@ -105,7 +105,7 @@ class Stand(Base):
     venue_id: Mapped[str] = mapped_column(String(32), ForeignKey("venue.id"))
     name: Mapped[str] = mapped_column(String(120))
     current_id: Mapped[str | None] = mapped_column(String(32))
-    facts: Mapped[dict | None] = mapped_column(JSON)  # moc thoi gian, nguon, dieu chua chac chan
+    facts: Mapped[dict | None] = mapped_column(JSON)  # mốc thời gian, nguồn, điều chưa chắc chắn
 
 
 class StandVersion(Base):
@@ -126,12 +126,12 @@ class Scenario(Base):
     version_id: Mapped[str] = mapped_column(String(32), ForeignKey("stand_version.id"))
     name: Mapped[str] = mapped_column(String(120))
     blocked: Mapped[list] = mapped_column(JSON)
-    people: Mapped[int] = mapped_column(Integer)  # so nguoi duoc mo phong
+    people: Mapped[int] = mapped_column(Integer)  # số người được mô phỏng
     headcount_id: Mapped[str | None] = mapped_column(ForeignKey("headcount.id"))
 
 
 class Headcount(Base):
-    """Mot lan chot so khan gia. Khong luu ho ten, anh, ten benh, ma ve."""
+    """Một lần chốt số khán giả. Không lưu họ tên, ảnh, tên bệnh, mã vé."""
     __tablename__ = "headcount"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
     organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
@@ -143,11 +143,11 @@ class Headcount(Base):
     sold: Mapped[int | None] = mapped_column(Integer)
     scanned: Mapped[int | None] = mapped_column(Integer)
     camera: Mapped[int | None] = mapped_column(Integer)
-    chosen: Mapped[str | None] = mapped_column(String(10))  # tickets camera full; trong = cho nguoi chon
+    chosen: Mapped[str | None] = mapped_column(String(10))  # tickets, camera, full; trống = chờ người chọn
     reason: Mapped[str | None] = mapped_column(String(500))
     notes: Mapped[list] = mapped_column(JSON)
     groups: Mapped[dict | None] = mapped_column(JSON)
-    people: Mapped[list] = mapped_column(JSON, deferred=True)  # chua chot thi la danh sach ve cho chon
+    people: Mapped[list] = mapped_column(JSON, deferred=True)  # chưa chốt thì là danh sách vé chờ chọn
 
 
 class Approval(Base):

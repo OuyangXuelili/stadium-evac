@@ -1,30 +1,30 @@
-"""Quy tac tu doi sang cua it dong hon.
+"""Quy tắc tự đổi sang cửa ít đông hơn.
 
-Moi nguoi uoc tinh thoi gian ra tung cua = thoi gian di bo + thoi gian xep hang,
-roi doi cua neu loi ro ret. Gia dinh: ai cung nhin thay hang cho o moi cua.
+Mỗi người ước tính thời gian ra từng cửa = thời gian đi bộ + thời gian xếp hàng,
+rồi đổi cửa nếu lợi rõ rệt. Giả định: ai cũng nhìn thấy hàng chờ ở mọi cửa.
 """
 import math
 
-FLOW_PER_METRE = 1.25  # nguoi/giay/met cua, dung de uoc tinh thoi gian xep hang
-MIN_GAIN = 4.0  # giay, loi it hon thi khong doi (tranh doi qua doi lai)
+FLOW_PER_METRE = 1.25  # người/giây/mét cửa, dùng để ước tính thời gian xếp hàng
+MIN_GAIN = 4.0  # giây, lợi ít hơn thì không đổi (tránh đổi qua đổi lại)
 
 
 def walk_distance(pos, door) -> float:
     x, y = pos
-    # nguoi con tren cau thang phai xuong het cau thang (y = 0) truoc
+    # người còn trên cầu thang phải xuống hết cầu thang (y = 0) trước
     return max(y, 0) + math.hypot(x - door[0], min(y, 0) - door[1])
 
 
 def choose_doors(agents, doors, door_width, speed, can_switch, rng) -> dict[int, str]:
-    """agents: {id: (vi tri, cua hien tai)}; tra ve nhung nguoi nen doi: {id: cua moi}.
-    door_width: be rong chung, hoac {cua: be rong}."""
+    """agents: {id: (vị trí, cửa hiện tại)}; trả về những người nên đổi: {id: cửa mới}.
+    door_width: bề rộng chung, hoặc {cửa: bề rộng}."""
     dist = {a: {d: walk_distance(p, xy) for d, xy in doors.items()} for a, (p, _) in agents.items()}
     target = {a: d for a, (_, d) in agents.items()}
     widths = door_width if isinstance(door_width, dict) else dict.fromkeys(doors, door_width)
     changes = {}
     order = [a for a in agents if can_switch(agents[a][0])]
     rng.shuffle(order)
-    # xet lan luot va cap nhat hang cho ngay, de khong ca dam cung chay sang mot cua
+    # xét lần lượt và cập nhật hàng chờ ngay, để không cả đám cùng chạy sang một cửa
     for a in order:
         cost = {}
         for d in doors:

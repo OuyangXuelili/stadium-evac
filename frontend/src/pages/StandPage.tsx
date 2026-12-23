@@ -15,8 +15,6 @@ export function StandPage({ data, me, reload }: { data: Product; me: Me; reload:
   const inBlock = (b: number) => Object.entries(layout.zones).reduce((n, [z, k]) => n + (z.startsWith(`${b}-`) ? k : 0), 0)
   return <>
     <section className="hero">
-      {flat ? <div className="stage tall flat"><StandMap layout={layout} blocked={[]} plan={layout.usual} label={`Mặt bằng ${stand.name}`} /></div>
-        : <Lazy3D className="tall" layout={layout} blocked={[]} slope={facts.slope ?? 0} plan={layout.usual} label={`Mô hình 3D ${stand.name}`} />}
       <div className="title">
         <h1>{stand.name}<small>{venue}</small></h1>
         <div className="tabs" role="group" aria-label="Cách xem">
@@ -24,6 +22,8 @@ export function StandPage({ data, me, reload }: { data: Product; me: Me; reload:
           <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>Mặt bằng</button>
         </div>
       </div>
+      {flat ? <div className="stage tall flat"><StandMap layout={layout} blocked={[]} plan={layout.usual} label={`Mặt bằng ${stand.name}`} /></div>
+        : <Lazy3D className="tall" layout={layout} blocked={[]} slope={facts.slope ?? 0} plan={layout.usual} label={`Mô hình 3D ${stand.name}`} />}
       <dl className="facts">
         <div><dt>Ghế trong mô phỏng</dt><dd>{vi(layout.seats.length)}{facts.design_seats && <small>thiết kế ghi {vi(facts.design_seats)}</small>}</dd></div>
         <div><dt>Hàng ghế</dt><dd>{rows}<small>{(facts.slope ?? 0) < 0 ? 'hàng 1 cao nhất, sát lối ra' : 'hàng 1 gần lối ra nhất'}</small></dd></div>

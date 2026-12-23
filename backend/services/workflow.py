@@ -1,3 +1,4 @@
+import uuid
 from time import time
 
 from fastapi import HTTPException
@@ -9,8 +10,9 @@ from evac.audience import seat_labels
 from evac.zones import usual_exit, zone_of
 
 from . import headcount as counting
+from .acceptance import MAX_RUNS
 from .auth import audit, require
-from .simulation import MIN_RUNS, AnySpec, OptionRequest, Situation, build_option, describe_layout, stand_of, view
+from .simulation import CORE, MIN_RUNS, AnySpec, OptionRequest, Situation, build_option, cameras_of, describe_layout, stand_of, view
 
 
 class Name(BaseModel):
@@ -28,7 +30,18 @@ class RunInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: str = Field(pattern="^(nearest|plan|reroute)$")
     plan: dict[str, str] | None = None
-    repeats: int = Field(10, ge=1, le=20)
+    repeats: int = Field(10, ge=1, le=MAX_RUNS)
+
+
+class Reading(BaseModel):
+    """Số người đã ra ở từng lối, cộng dồn từ lúc báo động."""
+    model_config = ConfigDict(extra="forbid")
+    at: float = Field(ge=0, le=7200)  # giây kể từ lúc báo động
+    out: dict[str, int]
+
+
+# Số camera mới nhất của từng kịch bản. Chỉ giữ trong bộ nhớ: tắt máy chủ là hết, không lưu lịch sử.
+LIVE: dict[tuple[str, str], dict] = {}
 
 
 def check(condition, message):
@@ -67,7 +80,7 @@ class Workflow:
         return {"venue": venue, "stands": list(stands)}
 
     def product_stand(self):
-        """Khan dai ma san pham dang phuc vu, va mat bang dang dung."""
+        """Khán đài mà sản phẩm đang phục vụ, và mặt bằng đang dùng."""
         key = self.s.scalar(select(Organization.stand_id).where(Organization.id == self.org))
         check(key, "Chưa nạp khán đài. Kỹ sư cần chạy lệnh nạp khán đài trước.")
         stand = self.find(Stand, key)
@@ -141,7 +154,7 @@ class Workflow:
         return self.headcount(item)
 
     def scenarios(self):
-        """Moi kich ban kem ket qua moi nhat cua tung phuong an."""
+        """Mỗi kịch bản kèm kết quả mới nhất của từng phương án."""
         query = self.on_product(self.query(Scenario).join(StandVersion, StandVersion.id == Scenario.version_id))
         stand, _ = self.product_stand()
         items = list(self.s.scalars(query.where(Scenario.headcount_id.is_not(None)).order_by(Scenario.name)))
@@ -209,6 +222,21 @@ class Workflow:
         version = self.find(StandVersion, scenario.version_id)
         return {"scenario": scenario, "version": version, "stale": not self.current(version)}
 
+    def receive(self, key, body: Reading):
+        data = self.scenario(key)
+        require(self.actor, "engineer")
+        doors = set(stand_of(data["version"].spec).exits)
+        if set(body.out) - doors or any(n < 0 for n in body.out.values()):
+            raise HTTPException(422, "Số camera có lối ra không tồn tại hoặc số âm")
+        LIVE[self.org, key] = {"at": body.at, "out": body.out, "received": time()}
+        return self.live(key)
+
+    def live(self, key):
+        """Số mới nhất và đã cũ bao nhiêu giây; None nếu chưa camera nào gửi."""
+        self.find(Scenario, key)
+        found = LIVE.get((self.org, key))
+        return found and {"at": found["at"], "out": found["out"], "age": time() - found["received"]}
+
     def audience(self, scenario):
         if not scenario.headcount_id:
             return None
@@ -224,18 +252,25 @@ class Workflow:
         return {**data, "version": {"id": version.id, "stand_id": version.stand_id},
                 "headcount": self.headcount(head) if head else None,
                 "facts": self.find(Stand, version.stand_id).facts or {},
+                "cameras": cameras_of(version.spec),
                 "layout": describe_layout(built, opened, people and [p["seat"] for p in people])}
 
     def job(self, option):
-        """Moi thu mot luot chay can. Mat bang va khan gia da chot nen khong doi duoc nua."""
+        """Mọi thứ một lượt chạy cần. Mặt bằng và khán giả đã chốt nên không đổi được nữa."""
         data = self.scenario(option.scenario_id)
         return {**option.request, "spec": data["version"].spec, "audience": self.audience(data["scenario"])}
 
+    @staticmethod
+    def old_core(option):
+        """Có lượt chạy bằng lõi khác bản hiện tại: không trộn thêm lượt mới vào, phải chạy lại từ đầu."""
+        return any(r.engine_version != CORE for r in option.runs)
+
     def retry(self, key):
-        """Dua cac luot loi vao hang doi lai, giu nguyen seed."""
+        """Đưa các lượt lỗi vào hàng đợi lại, giữ nguyên seed."""
         option = self.find(Option, key)
         require(self.actor, "engineer")
         check(option.scenario_id and not self.scenario(option.scenario_id)["stale"], "Kịch bản đã lỗi thời")
+        check(not self.old_core(option), "Lõi mô phỏng đã đổi, hãy chạy lại kịch bản")
         again = [r for r in option.runs if r.status == "failed"]
         check(again, "Không có lượt lỗi nào")
         for run in again:
@@ -244,8 +279,28 @@ class Workflow:
         self.s.flush()
         return again
 
+    def extend(self, key):
+        """Chạy thêm đúng số lượt còn thiếu để kết luận, dùng seed kế tiếp."""
+        option = self.find(Option, key)
+        require(self.actor, "engineer")
+        data = self.scenario(option.scenario_id) if option.scenario_id else None
+        check(data and not data["stale"], "Kịch bản đã lỗi thời")
+        check(not self.old_core(option), "Lõi mô phỏng đã đổi, hãy chạy lại kịch bản")
+        sheet = self.approval(option)
+        check(not sheet or sheet.status in ("draft", "returned"), "Phiếu đã gửi duyệt nên không đổi kết quả được nữa")
+        found = self.describe(option)["verdict"]
+        need = (found["fit"] or {}).get("runs_needed") or (MIN_RUNS if found["state"] == "few" else None)
+        check(found["state"] in ("few", "unsure") and need and need > len(option.runs),
+              "Chạy thêm không làm đổi kết luận của phương án này")
+        fresh = [Run(engine_version=CORE, id=uuid.uuid4().hex, seed=i + 1, remaining=option.people)
+                 for i in range(len(option.runs), need)]
+        option.runs.extend(fresh)
+        audit(self.s, self.actor, "extend", key)
+        self.s.flush()
+        return fresh
+
     def support(self, key):
-        """Phieu ho tro: ai can giup, ngoi dau, di loi nao, can may nhan vien."""
+        """Phiếu hỗ trợ: ai cần giúp, ngồi đâu, đi lối nào, cần mấy nhân viên."""
         option = self.find(Option, key)
         sheet = self.approval(option)
         if self.actor.role == "viewer" and not (sheet and sheet.status == "approved"):
@@ -315,7 +370,7 @@ class Workflow:
         stale = bool(scenario and scenario.version_id != current)
         if scenario:
             result["context"] = scenario.name
-        return dict(result, approval=approval, scenario_id=option.scenario_id, stale=stale)
+        return dict(result, approval=approval, scenario_id=option.scenario_id, stale=stale, old_core=self.old_core(option))
 
     def options(self, scenario_id=None, sheets=False):
         query = self.query(Option).order_by(Option.created.desc())
@@ -360,6 +415,7 @@ class Workflow:
         check(not self.scenario(option.scenario_id)["stale"], "Phiếu đã lỗi thời")
         if action == "submit":
             check(sheet.status in ("draft", "returned"), "Phiếu đã gửi duyệt")
+            check(not self.old_core(option), "Lõi mô phỏng đã đổi, hãy chạy lại kịch bản")
             if sheet.author_id != self.actor.user_id:
                 raise HTTPException(403, "Chỉ người soạn được gửi phiếu")
             check(len(option.runs) >= MIN_RUNS and all(

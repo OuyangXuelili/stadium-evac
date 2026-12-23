@@ -1,4 +1,4 @@
-"""Phan tich quy dao bang PedPy va tao mot trang HTML tu chua de xem."""
+"""Phân tích quỹ đạo bằng PedPy và tạo một trang HTML tự chứa để xem."""
 import json
 import math
 from pathlib import Path
@@ -6,10 +6,11 @@ from pathlib import Path
 import pedpy
 from shapely import box
 
+from . import cameras, hotspots
 from .stand import Stand
 
-STUCK = 0.2  # m/s, cham hon muc nay coi nhu dang dung cho
-APART = 5.0  # met, gia dinh: xa hon muc nay coi nhu lac nguoi di cung
+STUCK = 0.2  # m/s, chậm hơn mức này coi như đang đứng chờ
+APART = 5.0  # mét, giả định: xa hơn mức này coi như lạc người đi cùng
 
 
 def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
@@ -24,10 +25,10 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     data["stuck"] = (data.speed < STUCK).astype(int)
     notes = json.loads(db.with_suffix(".json").read_text())
     reaction = {int(k): v for k, v in notes["reaction"].items()}
-    # 2 = con ngoi, chua phan ung; khong tinh vao thoi gian dung cho
+    # 2 = còn ngồi, chưa phản ứng; không tính vào thời gian đứng chờ
     data.loc[data.frame / fps < data.id.map(reaction), "stuck"] = 2
 
-    # mat do 2 m cuoi ngay truoc cho nghen: chan loi bac neu co ham rieng, khong thi truoc cua
+    # mật độ 2 m cuối ngay trước chỗ nghẽn: chân lối bậc nếu có hầm riêng, không thì trước cửa
     peak, peak_door = 0.0, ""
     for name in open_exits:
         x = stand.exits[name].centroid.x
@@ -37,11 +38,11 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
             spot = box(left, 0, right, 2)
         area = pedpy.MeasurementArea(spot)
         density = pedpy.compute_classic_density(traj_data=traj, measurement_area=area).density
-        smooth = density.rolling(int(fps), min_periods=1).mean()  # trung binh 1 giay
+        smooth = density.rolling(int(fps), min_periods=1).mean()  # trung bình 1 giây
         if smooth.max() > peak:
             peak, peak_door = float(smooth.max()), name
 
-    # moi nguoi ra cua nao: cua gan vi tri cuoi cung nhat
+    # mỗi người ra cửa nào: cửa gần vị trí cuối cùng nhất
     last_x = traj.data.sort_values("frame").groupby("id").x.last()
     used = {n: 0 for n in open_exits}
     for x in last_x:
@@ -52,7 +53,16 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         frames[int(f)].append([round(x, 2), round(y, 2), int(s)])
     last = traj.data.groupby("id").frame.max() / fps
     left_at = sorted(last)
+    d = data[data.stuck == 1]
+    ends = traj.data.sort_values("frame").groupby("id").last()
+    stuck_at = [(float(ends.x[a]), float(ends.y[a])) for a in notes["stuck"]]
+    when, door_of = cameras.crossings(stand, traj.data.frame, traj.data.id, traj.data.x, traj.data.y, fps)
+    crossed = {}
+    for a, t in when.items():
+        crossed.setdefault(door_of[a], []).append(t)
     return {
+        "hotspots": hotspots.find(stand, d.frame, d.x, d.y, d.stuck, fps, stuck_at, crossed),
+        "cameras": cameras.readings(stand, when, door_of, seed=len(when)),
         "groups": _by_group(last, notes),
         "pairs": _pairs(traj.data, notes["pairs"], fps),
         "fps": fps,
@@ -69,7 +79,7 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
 
 
 def _by_group(last, notes) -> dict:
-    """Moi nhom: bao nhieu nguoi, con ket bao nhieu, nguoi cuoi va 95% da ra luc nao."""
+    """Mỗi nhóm: bao nhiêu người, còn kẹt bao nhiêu, người cuối và 95% đã ra lúc nào."""
     stuck, members = set(notes["stuck"]), {}
     for a, group in notes["group"].items():
         members.setdefault(group, []).append(int(a))
@@ -105,7 +115,7 @@ def write_page(stand: Stand, scenarios: dict[str, dict], seeds: list[int], out: 
         if any(r["remaining"] for r in group):
             raise RuntimeError(f"Phuong an {key} chua thoat het, khong the so sanh")
         each = [analyse(stand, out / f"{key}-{s}.sqlite", scenario["open_exits"]) for s in seeds]
-        runs[key] = each[0]  # chieu luot dau, cac so trong bang la trung binh moi luot
+        runs[key] = each[0]  # chiếu lượt đầu, các số trong bảng là trung bình mọi lượt
         runs[key]["total"] = group[0]["total_time"]
         runs[key]["totals"] = [r["total_time"] for r in group]
         runs[key]["switched"] = sum(r["switched"] for r in group) / len(group)

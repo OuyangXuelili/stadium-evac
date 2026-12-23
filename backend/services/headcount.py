@@ -1,4 +1,4 @@
-"""Chot so khan gia tu ve, luot quet cong va camera. Quy tac o docs/dem-nguoi.md"""
+"""Chốt số khán giả từ vé, lượt quét cổng và camera. Quy tắc ở docs/dem-nguoi.md"""
 import csv
 import io
 from collections import Counter
@@ -48,7 +48,7 @@ def number(text: str, where: str) -> int:
 
 
 def read_tickets(stand: Stand, data: bytes) -> dict[str, dict]:
-    """{ma ve: {seat, group, mate}}. mate la ma ve cua nguoi di cung."""
+    """{mã vé: {seat, group, mate}}. mate là mã vé của người đi cùng."""
     place = {label: i for i, label in enumerate(seat_labels(stand))}
     tickets, used = {}, set()
     for n, r in enumerate(rows("tickets", data), 2):
@@ -76,7 +76,7 @@ def read_tickets(stand: Stand, data: bytes) -> dict[str, dict]:
 
 
 def count(stand: Stand, tickets: bytes, gate: bytes | None, camera: bytes | None) -> dict:
-    """Doi chieu cac nguon. Lech qua nguong thi chosen de trong, cho nguoi phu trach chon."""
+    """Đối chiếu các nguồn. Lệch quá ngưỡng thì chosen để trống, chờ người phụ trách chọn."""
     sold = read_tickets(stand, tickets)
     notes, inside = [], sold
     if gate:
@@ -105,17 +105,17 @@ def count(stand: Stand, tickets: bytes, gate: bytes | None, camera: bytes | None
 
 
 def anonymous(tickets: dict[str, dict]) -> list:
-    """Thay ma ve bang so thu tu, de khong luu ma ve."""
+    """Thay mã vé bằng số thứ tự, để không lưu mã vé."""
     order = {c: str(i) for i, c in enumerate(tickets)}
     return [[order[c], t | {"mate": order.get(t["mate"])}] for c, t in tickets.items()]
 
 
 def settle(stand: Stand, tickets, target: int | None, seed: int = 1) -> list[dict]:
-    """Danh sach khan gia sau khi chot. target: so nguoi theo camera; bo trong = dung moi ve.
-    Khong giu lai ma ve."""
+    """Danh sách khán giả sau khi chốt. target: số người theo camera; bỏ trống = dùng mọi vé.
+    Không giữ lại mã vé."""
     here, rng = dict(tickets), Random(seed)
     if target is not None and target < len(here):
-        # giu nguoi can ho tro va moi cap, de tre em khong bi bo lai mot minh
+        # giữ người cần hỗ trợ và mọi cặp, để trẻ em không bị bỏ lại một mình
         keep = {c for c, t in here.items() if t["group"] in ("assisted", "wheelchair") or t["mate"] in here}
         spare = sorted(c for c in here if c not in keep)
         for c in rng.sample(spare, min(len(spare), len(here) - target)):
@@ -134,8 +134,8 @@ def full(stand: Stand) -> list[dict]:
 
 
 def walkers(people: list[dict]) -> list[dict]:
-    """Nguoi duoc mo phong. Nguoi dung xe lan va nguoi di kem o lai cho nhan vien, vi mat bang
-    chua co khu xe lan va loi khong bac."""
+    """Người được mô phỏng. Người dùng xe lăn và người đi kèm ở lại chờ nhân viên, vì mặt bằng
+    chưa có khu xe lăn và lối không bậc."""
     out = {p["seat"] for p in people if p["group"] == "wheelchair"}
     out |= {p["mate"] for p in people if p["seat"] in out and p["mate"] is not None}
     return [p for p in people if p["seat"] not in out]
@@ -147,7 +147,7 @@ def group_sizes(people: list[dict]) -> dict[str, int]:
 
 
 def sample(stand: Stand, wrong_camera: bool = False) -> dict[str, bytes]:
-    """Ba file gia lap: ban 97% ve, 3% nguoi mua khong den, camera dem hut 1% (hoac 10%)."""
+    """Ba file giả lập: bán 97% vé, 3% người mua không đến, camera đếm hụt 1% (hoặc 10%)."""
     rng = Random(2026)
     labels, total = seat_labels(stand), len(stand.seats)
     seats = sorted(rng.sample(range(total), round(total * 0.97)))

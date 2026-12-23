@@ -1,5 +1,6 @@
 """Khan dai ma moi loi bac co duong ham rieng: doi loi ra phai di ngang hang ghe."""
 from collections import Counter
+from dataclasses import replace
 from itertools import count
 
 import numpy as np
@@ -81,3 +82,12 @@ def test_group_speeds():
 @pytest.mark.parametrize("total", [1, 7, 120, 1400, 1454])
 def test_split_adds_up(total):
     assert sum(split(total).values()) == total
+
+
+def test_two_people_never_block_each_other_forever(stand, tmp_path, monkeypatch):
+    """Hai người đứng hai bên miệng hàng ghế, cùng muốn vào: từng làm 380 người kẹt khi kín ghế, chặn lối 2."""
+    face_to_face = replace(stand, seats=[(8.56, 0.94), (8.56, 1.46)])
+    go = lambda: run(face_to_face, ["1"], tmp_path / f"{next(names)}.sqlite", react=False, stall=30)
+    assert go().remaining == 0
+    monkeypatch.setattr("evac.simulate.JAM_TIME", 1e9)
+    assert go().remaining == 2  # bỏ quy tắc lách thì kẹt mãi

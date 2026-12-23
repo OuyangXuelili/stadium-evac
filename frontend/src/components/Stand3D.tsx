@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Frames, Layout, Plan, Point } from '../lib/api'
+import type { CameraPlan, Frames, Hotspot, Layout, Plan, Point } from '../lib/api'
 import { exitColor, zoneAt } from '../lib/scale'
 
 type Props = {
@@ -12,6 +12,8 @@ type Props = {
   slope: number
   people?: Frames['frames'][number]
   plan?: Plan
+  cameras?: CameraPlan
+  spots?: Hotspot[]
   label: string
   className?: string
 }
@@ -39,7 +41,7 @@ function sign(text: string, color: string) {
   g.fillStyle = color
   g.roundRect(4, 4, 312, 96, 48)
   g.fill()
-  g.fillStyle = '#0e1012'
+  g.fillStyle = '#fff'
   g.font = "700 50px 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif"
   g.textAlign = 'center'
   g.textBaseline = 'middle'
@@ -52,6 +54,7 @@ function sign(text: string, color: string) {
 }
 
 type Stage = {
+  scene: THREE.Scene
   seats: THREE.InstancedMesh
   crowd: THREE.InstancedMesh
   height: (y: number) => number
@@ -68,15 +71,15 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
   box.append(renderer.domElement)
   const scene = new THREE.Scene()
-  scene.background = css('--bg')
-  scene.add(new THREE.HemisphereLight('#dfe8ff', '#20242c', 2.1))
-  const sun = new THREE.DirectionalLight('#ffffff', 2.2)
+  scene.background = css('--card')
+  scene.add(new THREE.HemisphereLight('#ffffff', '#c4cac5', 2.3))
+  const sun = new THREE.DirectionalLight('#ffffff', 1.3)
   sun.position.set(x0 - 20, 40, 10)
   scene.add(sun)
 
   const solid = (color: THREE.ColorRepresentation) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 })
-  const concrete = solid('#2b303a')
-  const stair = solid('#59657a')
+  const concrete = solid('#dde1dd')
+  const stair = solid('#b3bbb5')
   const block = (left: number, right: number, y: number, deep: number, top: number, m: THREE.Material) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(right - left, top - ground, deep), m)
     mesh.position.set((left + right) / 2, (top + ground) / 2, -y)
@@ -102,22 +105,22 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
     for (const [l, r, end] of aisles) if (y <= end) block(l, r, y, pitch * 0.98, height(y) + 0.03, stair)
   }
 
-  // Hành lang và đường hầm, viền sáng để thấy đường đi
+  // Hành lang và đường hầm, có viền để thấy đường đi
   const floor = below(layout.outline)
   if (floor.length > 2) {
     const shape = new THREE.Shape(floor.map(([x, y]) => new THREE.Vector2(x, y)))
     for (const hole of layout.holes.map(below)) if (hole.length > 2) shape.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))))
     const flat = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.2, 0)
-    scene.add(new THREE.Mesh(flat, solid('#333943')))
-    scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(flat), new THREE.LineBasicMaterial({ color: '#8b96aa' })))
+    scene.add(new THREE.Mesh(flat, solid('#e4e7e3')))
+    scene.add(new THREE.LineSegments(new THREE.EdgesGeometry(flat), new THREE.LineBasicMaterial({ color: '#98a29c' })))
   }
 
   // Mặt cỏ trước khán đài
   if (slope < 0) {
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 8, 11), solid('#1f5a3a'))
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 8, 11), solid('#b4cbb2'))
     grass.rotation.x = -Math.PI / 2
     grass.position.set((x0 + x1) / 2, ground, -(y1 + 7.5))
-    const line = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 8, 0.15), new THREE.MeshBasicMaterial({ color: '#d5dae2' }))
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 8, 0.15), new THREE.MeshBasicMaterial({ color: '#ffffff' }))
     line.rotation.x = -Math.PI / 2
     line.position.set((x0 + x1) / 2, ground + 0.02, -(y1 + 4.5))
     scene.add(grass, line)
@@ -146,7 +149,7 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
     seats.setMatrixAt(i, at.matrix)
   })
   const body = mergeGeometries([new THREE.CapsuleGeometry(0.17, 0.75, 3, 8).translate(0, 0.72, 0), new THREE.SphereGeometry(0.13, 8, 6).translate(0, 1.5, 0)])
-  const crowd = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.08 }), layout.seats.length)
+  const crowd = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }), layout.seats.length)
   crowd.frustumCulled = false
   crowd.count = 0
   scene.add(seats, crowd)
@@ -168,7 +171,8 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   controls.addEventListener('change', draw)
   const [cx, wide] = [(x0 + x1) / 2, Math.max(x1 - x0, y1 - y0)]
   const look = (view: View) => {
-    const far = (wide * 0.72) / Math.tan((camera.fov * Math.PI) / 360) / Math.min(1.35, Math.max(0.7, camera.aspect))
+    controls.reset() // bỏ phần xoay còn dở, để nút góc nhìn luôn ra đúng góc
+    const far = (wide * 0.72) / Math.tan((camera.fov * Math.PI) / 360) / Math.min(1.5, Math.max(0.7, camera.aspect))
     const [y, target] = [(y0 + y1) / 2, height(y1) / 2]
     controls.target.set(cx, target, -y)
     const dir = view === 'top' ? [0, 1, 0.001] : view === 'pitch' ? [0.22, 0.5, -1] : [-0.2, 0.8, 0.9]
@@ -187,7 +191,7 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
     draw()
   })
   watch.observe(box)
-  const stage: Stage = { seats, crowd, height, look, draw }
+  const stage: Stage = { scene, seats, crowd, height, look, draw }
   return { stage, dispose() {
     watch.disconnect()
     cancelAnimationFrame(queued)
@@ -205,8 +209,50 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   } }
 }
 
+/** Lớp camera và điểm chết, tách riêng để bật tắt mà không dựng lại khán đài. */
+function overlay(layout: Layout, height: (y: number) => number, cameras?: CameraPlan, spots?: Hotspot[]) {
+  const group = new THREE.Group()
+  const blue = css('--e1')
+  const [left, , right, top] = layout.bounds
+  for (const c of cameras?.cameras ?? []) {
+    const [x, y] = c.at
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), new THREE.MeshBasicMaterial({ color: blue }))
+    box.position.set(x, c.height, -y)
+    const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, -y), new THREE.Vector3(x, c.height, -y)]), new THREE.LineBasicMaterial({ color: blue }))
+    const text = sign(c.id, `#${blue.getHexString()}`)
+    text.scale.set(3.4, 1.1, 1)
+    text.position.set(x, c.height + 0.9, -y)
+    // vùng nhìn thấy, trải trên mặt sàn hoặc mặt bậc
+    const [from, turn] = c.heading == null ? [0, 360] : [c.heading - cameras!.angle / 2, cameras!.angle]
+    const points = [new THREE.Vector3(x, height(y) + 0.12, -y)]
+    const n = 24
+    for (let i = 0; i <= n; i++) {
+      const a = ((from + (turn * i) / n) * Math.PI) / 180
+      const px = Math.min(right, Math.max(left, x + Math.cos(a) * c.reach))
+      const py = Math.min(top, y + Math.sin(a) * c.reach)
+      points.push(new THREE.Vector3(px, height(py) + 0.12, -py))
+    }
+    const fan = new THREE.BufferGeometry().setFromPoints(points)
+    fan.setIndex(Array.from({ length: n }, (_, i) => [0, i + 1, i + 2]).flat())
+    group.add(box, pole, text, new THREE.Mesh(fan, new THREE.MeshBasicMaterial({
+      color: blue, transparent: true, opacity: c.kind === 'count' ? 0.3 : 0.1, side: THREE.DoubleSide, depthWrite: false })))
+  }
+  const red = css('--bad')
+  spots?.forEach((h, i) => {
+    const [x, y] = h.at
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.25, 32), new THREE.MeshBasicMaterial({ color: red, side: THREE.DoubleSide, depthTest: false }))
+    ring.rotation.x = -Math.PI / 2
+    ring.position.set(x, height(y) + 0.15, -y)
+    const text = sign(`Chết ${i + 1}`, `#${red.getHexString()}`)
+    text.scale.set(3.2, 1.04, 1)
+    text.position.set(x, height(y) + 3, -y)
+    group.add(ring, text)
+  })
+  return group
+}
+
 /** Khán đài dựng khối từ mặt bằng và độ dốc trong hồ sơ; người là vị trí thật của lượt chạy. */
-export default function Stand3D({ layout, blocked, slope, people, plan, label, className = '' }: Props) {
+export default function Stand3D({ layout, blocked, slope, people, plan, cameras, spots, label, className = '' }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
   const [failed, setFailed] = useState(false)
@@ -224,11 +270,11 @@ export default function Stand3D({ layout, blocked, slope, people, plan, label, c
   useEffect(() => {
     const s = stage.current
     if (!s) return
-    const plain = new THREE.Color('#414b5c')
+    const plain = css('--seat')
     const colors: Record<string, THREE.Color> = {}
     layout.seats.forEach(([x, y], i) => {
       const door = plan?.[zoneAt(layout, x, y)]
-      s.seats.setColorAt(i, door && !playing ? (colors[door] ??= css(exitColor(door))) : plain)
+      s.seats.setColorAt(i, door && !playing ? (colors[door] ??= css(exitColor(door)).lerp(new THREE.Color('#fff'), 0.3)) : plain)
     })
     s.seats.instanceColor!.needsUpdate = true
     s.draw()
@@ -253,6 +299,29 @@ export default function Stand3D({ layout, blocked, slope, people, plan, label, c
     if (s.crowd.instanceColor) s.crowd.instanceColor.needsUpdate = true
     s.draw()
   }, [layout, shut, slope, people])
+
+  const marks = spots?.map((h) => h.place).join()
+  useEffect(() => {
+    const s = stage.current
+    if (!s) return
+    const group = overlay(layout, s.height, cameras, spots)
+    s.scene.add(group)
+    s.draw()
+    return () => {
+      s.scene.remove(group)
+      group.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        mesh.geometry?.dispose()
+        for (const m of [mesh.material].flat()) {
+          if (m && 'map' in m) (m.map as THREE.Texture | null)?.dispose()
+          m?.dispose()
+        }
+      })
+      s.draw()
+    }
+    // spots là mảng mới ở mỗi lần vẽ, marks cho biết nội dung có đổi không
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, shut, slope, cameras, marks])
 
   if (failed) return <p className="error">Trình duyệt này không mở được 3D. Hãy xem ở chế độ mặt bằng.</p>
   return <div className={`stage ${className}`}>
