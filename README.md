@@ -53,7 +53,7 @@ Phiếu đã duyệt bị khóa. Xác nhận mặt bằng mới làm các phiế
 | Hành lang | Một đường khép kín, sâu ít nhất 2 m |
 | Lối đi | Hình chữ nhật vuông góc, chân chạm hành lang |
 | Ghế | Điểm, hình tròn, khung hoặc block, mỗi ghế một đối tượng |
-| Cửa | Đoạn thẳng hoặc khung trên tường ngoài của hành lang, đúng bề rộng thật |
+| Cửa | Đoạn thẳng hoặc khung trên tường ngoài của hành lang, đúng bề rộng thực tế |
 | Vật cản | Đường khép kín, có thể bỏ trống |
 
 Mỗi phần nằm trên một layer riêng, tên tùy ý. Cửa được đánh số từ trái sang phải. Chưa hỗ trợ khán đài cong, nhiều tầng, DWG, PDF và ảnh.
@@ -65,7 +65,7 @@ Trong `backend`:
     python -m scripts.validate
     python -m scripts.validate_esprit
 
-Cả hai file `validate` so với thí nghiệm thật 300 người, đang dùng mốc 185 giây của luận văn Lund (số gốc của HERMES là 188 và 179 giây); `validate_esprit.py` dùng mặt bằng giống thật hơn. Chạy lại mỗi khi đổi thông số trong `evac/simulate.py`.
+Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mốc 185 giây của luận văn Lund (số gốc của HERMES là 188 và 179 giây); `validate_esprit.py` dùng mặt bằng sát thực tế hơn. Chạy lại mỗi khi đổi thông số trong `evac/simulate.py`.
 
 ## Cấu trúc
 
@@ -89,7 +89,9 @@ Cả hai file `validate` so với thí nghiệm thật 300 người, đang dùng
 | [`docs/data-flow.md`](docs/data-flow.md) | Dữ liệu đi từ vé, camera đến hai phiếu cho ban quản lý sân |
 | [`docs/kien-truc.md`](docs/kien-truc.md) | Các khối của hệ thống sẽ xây, công nghệ và lý do chọn, máy cần dùng |
 | [`docs/so-do-khoi.md`](docs/so-do-khoi.md) | Riêng hình kiến trúc |
-| [`docs/kiem-chung.md`](docs/kiem-chung.md) | Kết quả so với thí nghiệm thật và cách chạy lại |
+| [`docs/ky-thuat.md`](docs/ky-thuat.md) | Data flow và kiến trúc kỹ thuật: hàm, định dạng dữ liệu, API |
+| [`docs/tai-nguyen.md`](docs/tai-nguyen.md) | Phần mềm cần cài, số đo CPU, RAM, thời gian chạy |
+| [`docs/kiem-chung.md`](docs/kiem-chung.md) | Kết quả so với thực nghiệm và cách chạy lại |
 
 ## Hiện trạng
 
@@ -98,7 +100,7 @@ Cả hai file `validate` so với thí nghiệm thật 300 người, đang dùng
 | Khán giả | Đọc vé, quét cổng, camera từ CSV; chốt số người; 5 nhóm tốc độ, đi theo cặp | Đếm người từ video, xe lăn và lối không bậc |
 | Mô phỏng | Mỗi lối bậc một đường hầm, nhiều lượt song song, chiếu lại 3D | Độ dốc khán đài trong tốc độ đi |
 | Đánh giá | So với mốc thời gian, kết quả từng nhóm, phiếu phân luồng, phiếu hỗ trợ, duyệt phiếu | Kết quả đủ 10 lượt khi kín ghế |
-| Hạ tầng | SQLite, file kết quả trên máy | Hàng đợi, PostgreSQL, kho file |
+| Hạ tầng | SQLite, file kết quả trên ổ đĩa cục bộ | Hàng đợi, PostgreSQL, kho file |
 
 ## Giới hạn
 - Thông số mới hiệu chỉnh theo một thí nghiệm, chưa kiểm chứng độc lập. Chưa tính độ dốc của khán đài vào tốc độ đi.

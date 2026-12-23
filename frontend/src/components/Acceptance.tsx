@@ -39,7 +39,7 @@ export function Acceptance({ options, engineer, reload }: { options: Option[]; e
     {v.fit && <p className="note">Trung bình {vi(v.fit.mean)} giây, sai số {vi(v.fit.error, 1)} giây sau {v.count} lượt
       {stats?.total_time && `, lâu nhất ${vi(stats.total_time.max)} giây`}. {v.fit.factor == null ? 'Đã đủ 65 lượt nên thời gian nghiệm thu là lượt lâu nhất'
       : `Thời gian nghiệm thu là trung bình cộng ${vi(v.fit.factor, 2)} lần độ lệch chuẩn`}. Mức này được đặt để 95% số lần
-      sơ tán theo mô hình xong trước nó; khi thử trên máy, cách tính này cho đạt nhầm khoảng 5%.</p>}
+      sơ tán theo mô hình xong trước nó; khi kiểm tra bằng số liệu sinh ngẫu nhiên, xác suất kết luận đạt sai khoảng 5%.</p>}
     {more > 0 && engineer && !option.stale && !option.old_core && <button type="button" onClick={() => call(`/options/${option.id}/extend`, {}).then(reload).catch((e: Error) => setError(e.message))}>
       Chạy thêm {more} lượt để kết luận</button>}
     {error && <p className="error" role="alert">{error}</p>}

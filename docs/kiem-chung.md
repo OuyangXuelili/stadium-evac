@@ -2,7 +2,7 @@
 
 Cập nhật 22/12/2026. Các số dưới đây lấy từ lượt chạy đã lưu, không làm tròn trước khi tính trung bình.
 
-## 1. So với thí nghiệm thật
+## 1. So với thực nghiệm
 
 Thí nghiệm ở ESPRIT arena (Đức) có 300 người rời khán đài qua cầu thang rộng 1,2 m và cửa hầm rộng 2,4 m. Thí nghiệm này chạy hai lần: **TU21 mất 188 giây, TU25 mất 179 giây** ([HERMES, trang 12](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=15)).
 
@@ -10,11 +10,13 @@ Thí nghiệm ở ESPRIT arena (Đức) có 300 người rời khán đài qua c
 
 | Seed | Mặt bằng cũ (giây) | Mặt bằng ESPRIT, KB-01 (giây) | KB-01 so với TU21 | KB-01 so với TU25 |
 |---|---|---|---|---|
-| 1 | 189 | 191,5 | +2% | +7% |
-| 2 | 186 | 192,2 | +2% | +7% |
-| 3 | 186 | 192,5 | +2% | +8% |
+| 1 | 186 | 194,8 | +4% | +9% |
+| 2 | 188 | 195,8 | +4% | +9% |
+| 3 | 188 | 193,5 | +3% | +8% |
 
-- **Mặt bằng cũ** có 12 hàng, ghế chia đều hai bên cầu thang. Khi xem ảnh thí nghiệm thì thấy bố trí này **không giống thật**.
+Chạy lại chiều 22/12 sau khi tăng tốc lõi mô phỏng. Trước đó mặt bằng ESPRIT ra 191,5, 192,2 và 192,5 giây.
+
+- **Mặt bằng cũ** có 12 hàng, ghế chia đều hai bên cầu thang. Khi xem ảnh thí nghiệm thì thấy bố trí này **không giống thực tế**.
 - **Mặt bằng ESPRIT** dựng theo ảnh và Hình 6 của luận văn. Từ nay dùng số của mặt bằng này.
 
 Chạy lại trong thư mục `backend`:
@@ -22,11 +24,26 @@ Chạy lại trong thư mục `backend`:
     uv run python -m scripts.validate
     uv run python -m scripts.validate_esprit
 
-Bán kính người và khoảng cách giữ với người phía trước đã được chỉnh theo mốc 185 giây trong [luận văn Lund, trang 44](https://lup.lub.lu.se/student-papers/record/9159312/file/9159313.pdf#page=44), tức là theo chính thí nghiệm này. Hai file trên vẫn in độ lệch so với 185, chưa đổi sang 188 và 179. Vì vậy kết quả chỉ cho thấy mô hình tái hiện được một ca đã biết. Để kiểm chứng độc lập, cần so với các lượt 150, 100 và 75 người của HERMES (107, 79 và 64 giây) mà không chỉnh lại thông số.
+Bán kính người và khoảng cách giữ với người phía trước đã được chỉnh theo mốc 185 giây trong [luận văn Lund, trang 44](https://lup.lub.lu.se/student-papers/record/9159312/file/9159313.pdf#page=44), tức là theo chính thí nghiệm này. File `validate` vẫn in độ lệch so với 185; `validate_esprit` đã so với 188 và 179. Vì vậy KB-01 chỉ cho thấy mô hình tái hiện được một ca đã biết.
+
+### Kiểm chứng độc lập
+
+Tối 22/12, nhóm chạy thêm KB-02, 03 và 04, giữ nguyên thông số, mỗi ca 10 lượt. KB-01 cũng chạy lại đủ 10 lượt.
+
+<!--DOICHIEU-->
+| Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
+|---|---|---|---|---|---|---|---|
+| KB-01 | 300 | 188 và 179 | 194,5 | 191,0 đến 198,0 | 10 | chậm hơn 3,5%, chậm hơn 8,7% | Đạt |
+| KB-02 | 150 | 107 | 100,1 | 96,8 đến 102,8 | 10 | nhanh hơn 6,4% | Đạt |
+| KB-03 | 100 | 79 | 71,8 | 70,2 đến 74,2 | 10 | nhanh hơn 9,2% | Đạt |
+| KB-04 | 75 | 64 | 60,6 | 59,2 đến 62,5 | 10 | nhanh hơn 5,4% | Đạt |
+<!--/DOICHIEU-->
+
+Cả ba ca vắng đều nhanh hơn thực tế, nên mô hình có thể cho thời gian ngắn hơn thực tế khi khán đài vắng.
 
 ## 2. Tốc độ xuống cầu thang
 
-Đo từ quỹ đạo người thật của [HERMES](https://doi.org/10.34735/ped.2009.5), trên 4 m giữa cầu thang, không tính lúc đứng chờ:
+Đo từ quỹ đạo thực nghiệm của [HERMES](https://doi.org/10.34735/ped.2009.5), trên 4 m giữa cầu thang, không tính lúc đứng chờ:
 
 | Lượt | Mật độ | Số người đo được | Tốc độ theo phương ngang (m/s) | Độ lệch chuẩn |
 |---|---|---|---|---|
@@ -43,7 +60,7 @@ Số của TU14 chỉ có 6 người nên còn sơ bộ. Chạy lại trong thư
 
 ## 3. Chặn một cửa
 
-**Đây là khán đài tự dựng, không có số đo người thật.** Kết quả chỉ dùng để thử phần mềm, không dùng làm số liệu cho sân ESPRIT.
+**Đây là khán đài tự dựng, không có số đo thực tế.** Kết quả chỉ dùng để thử phần mềm, không dùng làm số liệu cho sân ESPRIT.
 
 Khán đài giả định có 480 ghế kín chỗ: 10 hàng, 4 cầu thang rộng 1,2 m, 4 cửa rộng 1,2 m, hành lang sâu 5 m. Cửa 1 bị chặn. Hai phương án dùng cùng bộ seed nên so được từng cặp.
 
@@ -76,13 +93,12 @@ Kết quả này mới đúng cho một khán đài giả định, một cửa b
 
 ## 4. Thời gian chạy
 
-Một lượt 2.000 người mất khoảng 28 phút trên máy phát triển, xem [mục Hạ tầng](kien-truc.md#5-hạ-tầng). Hai phương án, mỗi phương án 10 lượt, cần khoảng 9 giờ công máy.
+Một lượt 2.000 người mất khoảng 28 phút trên máy của nhóm, xem [mục Hạ tầng](kien-truc.md#5-hạ-tầng). Hai phương án, mỗi phương án 10 lượt, cần khoảng 9 giờ công máy.
 
 ## 5. Chưa kiểm chứng
 
-- Các lượt không dùng để chỉnh thông số (KB-02 đến KB-04).
-- Mới có 3 seed cho KB-01, chưa đủ 10.
+- KB-02 đến KB-04 mới đạt lần đầu với thông số và mặt bằng hiện tại. Sửa số hàng ghế hoặc tốc độ thì phải chạy lại.
 - Số người ra theo từng giây, nhóm chưa đếm từ video.
-- Tốc độ đi 1,2 m/s và giảm một nửa trên cầu thang là giả định, khác số đo thật (1,55 m/s trên đường phẳng, [Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)).
+- Tốc độ đi 1,2 m/s và giảm một nửa trên cầu thang là giả định, khác số đo thực tế (1,55 m/s trên đường phẳng, [Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)).
 - Thời gian phản ứng 5 đến 70 giây chưa đối chiếu với bài gốc. Các ca so với HERMES để bằng 0.
 - Khoảng cách hàng và số hàng ghế của khán đài ESPRIT.

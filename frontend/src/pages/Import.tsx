@@ -65,7 +65,7 @@ export function Import({ standId, onSaved }: { standId: string; onSaved: () => v
     {error && <p className="error" role="alert">{error}</p>}
     {data && file && <div className="mapping">
       <div>
-        <h3>Phần nào trong bản vẽ là gì?</h3>
+        <h3>Gán layer của bản vẽ</h3>
         <p className="note">Hệ thống đoán theo tên layer. Sửa lại nếu chưa đúng.</p>
         {PARTS.map(([part, name]) => <label key={part} className="pick">{name}
           <select value={data.mapping[part] ?? ''} disabled={busy}

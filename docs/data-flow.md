@@ -46,13 +46,13 @@ Phiếu phải được người có quyền duyệt trước khi dùng. Ngườ
 
 ## Vì sao tin được kết quả
 
-Trước khi dùng cho cả khán đài, mô hình phải tái hiện được một lần thoát của **300 người thật** ở ESPRIT arena.
+Trước khi dùng cho cả khán đài, mô hình phải tái hiện được một lần thoát của **300 người tham gia thực nghiệm** ở ESPRIT arena.
 
 ![Kiểm chứng mô hình](hinh/kiem-chung-mo-hinh.png)
 
-- **188 và 179 giây** là hai lần chạy thật với 300 người ([HERMES, trang 12](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=15)). Nhóm còn phải đếm từ video để có số người ra theo từng giây.
-- **192 giây** là trung bình 3 lượt chạy thử, chậm hơn 2% và 7%. Mô hình đã được chỉnh theo chính thí nghiệm này nên chưa đủ để kết luận mô hình đúng. Cần thử thêm với các lượt 150, 100 và 75 người (107, 79 và 64 giây).
-- Sân Tottenham không có số đo người thật để so, nên so với mốc 8 phút trong thiết kế.
+- **188 và 179 giây** là hai lượt thực nghiệm với 300 người ([HERMES, trang 12](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=15)). Nhóm còn phải đếm từ video để có số người ra theo từng giây.
+- **194,5 giây** là trung bình 10 lượt mô phỏng, chậm hơn 3,5% và 8,7%. Mô hình được hiệu chỉnh theo chính thực nghiệm này nên chưa đủ để kết luận mô hình đúng. Ba ca độc lập 150, 100 và 75 người lệch 5,4% đến 9,2%, xem [kiểm chứng](kiem-chung.md#kiểm-chứng-độc-lập).
+- Sân Tottenham không có số đo thực tế để so, nên so với mốc 8 phút trong thiết kế.
 
 ## Dữ liệu lấy từ đâu
 
@@ -65,4 +65,4 @@ Trước khi dùng cho cả khán đài, mô hình phải tái hiện được m
 | Khu xe lăn, lối không bậc | Hồ sơ không ghi chỗ xe lăn ở khu này, phải hỏi sân |
 | Tỷ lệ và tốc độ từng nhóm | Các bài báo khoa học, sẽ dẫn nguồn trong tài liệu riêng |
 
-Xem thêm: [kiến trúc](kien-truc.md), [kết quả kiểm chứng](kiem-chung.md), [phần đã có và còn thiếu](../README.md#hiện-trạng).
+Xem thêm: [bản kỹ thuật](ky-thuat.md), [kiến trúc](kien-truc.md), [kết quả kiểm chứng](kiem-chung.md), [phần đã có và còn thiếu](../README.md#hiện-trạng).

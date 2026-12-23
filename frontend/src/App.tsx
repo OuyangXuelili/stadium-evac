@@ -97,7 +97,7 @@ export default function App() {
   if (me === undefined) return <main role="status">{error || 'Đang tải…'}</main>
   if (!me) return <main tabIndex={-1} className="login">
     <h1>Sơ tán khán đài</h1>
-    <p>Thử trước việc thoát người và chuẩn bị phiếu cho nhân viên.</p>
+    <p>Mô phỏng sơ tán và chuẩn bị phiếu cho nhân viên.</p>
     {error && <p role="alert" className="error">{error}</p>}
     <Form className="stack" button="Đăng nhập" save={async (v) => open(await call<Me>('/auth/login', Object.fromEntries(v)))}><Credentials /></Form>
   </main>

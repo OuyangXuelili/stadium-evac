@@ -1,8 +1,8 @@
-"""So với người thật ở ESPRIT arena, KB-01 đến KB-04: uv run python -m scripts.validate_esprit [số lượt] [kịch bản...]
+"""So với thực tế ở ESPRIT arena, KB-01 đến KB-04: uv run python -m scripts.validate_esprit [số lượt] [kịch bản...]
 
 Mặt bằng ở docs/kich-ban.md. Số hàng, số ghế đếm từ ảnh; bề rộng theo Hình 6 luận văn Lund.
 KB-01 đã dùng để chỉnh mô hình. KB-02, 03, 04 thì chưa, nên không được sửa thông số theo ba ca này.
-Đạt khi trung bình lệch không quá 10% so với từng lần đo thật và mọi lượt còn 0 người.
+Đạt khi trung bình lệch không quá 10% so với từng lần đo thực tế và mọi lượt còn 0 người.
 """
 import sys
 import tempfile
@@ -16,7 +16,7 @@ from shapely import box, unary_union
 from evac.simulate import run
 from evac.stand import Stand
 
-# kịch bản: (cứ mấy ghế ngồi một người, các lần đo thật tính bằng giây)
+# kịch bản: (cứ mấy ghế ngồi một người, các lần đo thực tế tính bằng giây)
 CASES = {"KB-01": (1, (188, 179)), "KB-02": (2, (107,)), "KB-03": (3, (79,)), "KB-04": (4, (64,))}
 ROWS, LEFT, RIGHT_ROWS, RIGHT = 18, 14, 12, 4
 PITCH, CLEAR, SEAT = 0.8, 0.6, 0.5  # khoang cach hang va ghe la gia dinh
@@ -60,6 +60,6 @@ if __name__ == "__main__":
     for case, t in times.items():
         real = CASES[case][1]
         off = [fmean(t) / m - 1 for m in real]
-        print(f"{case}: trung bình {fmean(t):.1f}, độ lệch chuẩn {stdev(t) if len(t) > 1 else 0:.1f}, thật {real},",
+        print(f"{case}: trung bình {fmean(t):.1f}, độ lệch chuẩn {stdev(t) if len(t) > 1 else 0:.1f}, thực tế {real},",
               "lệch", ", ".join(f"{o:+.1%}" for o in off), "->", "đạt" if max(map(abs, off)) <= .1 else "KHÔNG ĐẠT")
     print("Tổng số người kẹt:", left)

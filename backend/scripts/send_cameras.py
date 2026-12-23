@@ -1,9 +1,9 @@
-"""Đóng vai camera: gửi số người đã ra ở từng lối lên web, để thử chế độ trực tiếp.
+"""Giả lập camera: gửi số người đã ra ở từng lối lên web, để thử chế độ trực tiếp.
 
     uv run python -m scripts.send_cameras <mã kịch bản> [--nhanh 10] [--cham 3=0.6] [--may http://127.0.0.1:8001]
 
 Số gửi đi lấy từ camera giả lập của lượt chạy đầu tiên. --cham 3=0.6 cho lối 3 ra chậm còn 60%, để xem
-web có báo lệch không. Tài khoản đọc từ biến môi trường EVAC_USER và EVAC_PASSWORD. Camera thật chỉ cần gửi đúng dạng này.
+web có báo lệch không. Tài khoản đọc từ biến môi trường EVAC_USER và EVAC_PASSWORD. Camera thực tế chỉ cần gửi đúng dạng này.
 """
 import argparse
 import os

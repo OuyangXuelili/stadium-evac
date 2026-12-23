@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống
 
-Bản thiết kế đề xuất, cập nhật 22/12/2026, chờ duyệt. Tài liệu này mô tả hệ thống **sẽ xây**. Phần nào đã có nằm ở [hiện trạng](../README.md#hiện-trạng).
+Bản thiết kế đề xuất, cập nhật 22/12/2026, chờ duyệt. Tài liệu này mô tả hệ thống **sẽ xây**. Phần nào đã có nằm ở [hiện trạng](../README.md#hiện-trạng). Kiến trúc đang chạy, định dạng dữ liệu và API nằm ở [bản kỹ thuật](ky-thuat.md).
 
 ## 1. Nhìn nhanh
 
@@ -39,7 +39,7 @@ Vé và cổng quét nối vào qua file `.csv` trước, sau đó qua API của
 
 Một lượt chỉ dùng được một nhân CPU. Mỗi phương án phải chạy ít nhất 10 lượt, nên cách nhanh nhất là **chạy nhiều lượt cùng lúc**, mỗi lượt đủ cả khu.
 
-Đo trên mặt bằng Tottenham, một seed, máy phát triển đang chạy cả việc khác:
+Đo trên mặt bằng Tottenham, một seed, máy của nhóm đang chạy cả việc khác:
 
 | Cách chạy | Số người | Máy chạy | Thời gian thoát |
 |---|---|---|---|
@@ -84,7 +84,7 @@ erDiagram
 
 | Quy mô | Máy | Thời gian |
 |---|---|---|
-| 300 người, 10 lượt | 4 nhân, RAM 8 GB (máy phát triển) | khoảng 30 phút, suy từ số đo 3 lượt song song mất 9,5 phút |
+| 300 người, 10 lượt | 4 nhân, RAM 8 GB (máy của nhóm) | khoảng 30 phút, suy từ số đo 3 lượt song song mất 9,5 phút |
 | 1.400 người, 2 phương án, mỗi phương án 10 lượt | 4 nhân, RAM 8 GB | khoảng 3 giờ, ước tính |
 | Như trên | 8 nhân, RAM 16 GB | khoảng 2 giờ, ước tính |
 | Như trên | 20 nhân trở lên, RAM 32 GB | khoảng 40 phút, ước tính |

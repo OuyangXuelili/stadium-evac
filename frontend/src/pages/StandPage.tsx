@@ -40,7 +40,7 @@ export function StandPage({ data, me, reload }: { data: Product; me: Me; reload:
       : <p className="note">Chưa có kịch bản. {me.role === 'engineer' && <>Bắt đầu bằng việc <a href="#/khan-gia">chốt số khán giả</a>.</>}</p>}</Load>
 
     {(facts.notes?.length || facts.source) && <>
-      <h2>Mặt bằng này còn gì chưa chắc</h2>
+      <h2>Các điểm chưa xác định của mặt bằng</h2>
       <ul className="notes">{facts.notes?.map((n) => <li key={n}>{n}</li>)}</ul>
       {facts.source && <p className="note">Nguồn: {facts.url ? <a href={facts.url} target="_blank" rel="noreferrer">{facts.source}</a> : facts.source}</p>}
     </>}
