@@ -1,0 +1,167 @@
+{
+ "ten": "Khán đài sân vận động",
+ "nhom": {
+  "adult": {
+   "ten": "Người lớn",
+   "ty_le": {
+    "gia_tri": 0.53,
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do": {
+    "gia_tri": [
+     1.05,
+     0.23
+    ],
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do_bac": {
+    "len": {
+     "gia_tri": 0.77,
+     "nguon": "Tài liệu: SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    },
+    "xuong": {
+     "gia_tri": 0.71,
+     "nguon": "Tài liệu: SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    }
+   }
+  },
+  "young": {
+   "ten": "Người trẻ",
+   "ty_le": {
+    "gia_tri": 0.29,
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do": {
+    "gia_tri": [
+     1.32,
+     0.51
+    ],
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do_bac": {
+    "len": {
+     "gia_tri": 0.77,
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    },
+    "xuong": {
+     "gia_tri": 0.71,
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    }
+   }
+  },
+  "older": {
+   "ten": "Người già",
+   "ty_le": {
+    "gia_tri": 0.12,
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do": {
+    "gia_tri": [
+     0.92,
+     0.3
+    ],
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do_bac": {
+    "len": {
+     "gia_tri": 0.55,
+     "nguon": "Tài liệu: SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    },
+    "xuong": {
+     "gia_tri": 0.5,
+     "nguon": "Tài liệu: SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    }
+   }
+  },
+  "child": {
+   "ten": "Trẻ em",
+   "ty_le": {
+    "gia_tri": 0.06,
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do": {
+    "gia_tri": [
+     1.15,
+     0.23
+    ],
+    "nguon": "Tài liệu: Chin và cộng sự, trang 12, đếm ở một sân Canada, https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13"
+   },
+   "toc_do_bac": {
+    "len": {
+     "gia_tri": 0.77,
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    },
+    "xuong": {
+     "gia_tri": 0.71,
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    }
+   }
+  },
+  "assisted": {
+   "ten": "Cần người đi kèm",
+   "ty_le_rieng": {
+    "gia_tri": 0.01,
+    "nguon": "Tài liệu: Maulik và cộng sự 2011, tỷ lệ trong dân số chứ không phải khán giả, https://pubmed.ncbi.nlm.nih.gov/21236634/"
+   },
+   "toc_do": {
+    "gia_tri": [
+     1.3,
+     0.15
+    ],
+    "nguon": "Tài liệu: Zhao và cộng sự 2024, đo ở học sinh, https://doi.org/10.3390/buildings14123737"
+   },
+   "nhan_tre": {
+    "gia_tri": [
+     5.6,
+     10.2
+    ],
+    "nguon": "Tài liệu: Zhao và cộng sự 2024, đo ở học sinh, https://doi.org/10.3390/buildings14123737"
+   },
+   "toc_do_bac": {
+    "len": {
+     "gia_tri": 0.77,
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    },
+    "xuong": {
+     "gia_tri": 0.71,
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+    }
+   }
+  }
+ },
+ "toc_do_trong_khoang": {
+  "gia_tri": [
+   0.5,
+   2.0
+  ],
+  "nguon": "Giả định: cắt hai đầu của phân bố"
+ },
+ "toc_do_chung": {
+  "gia_tri": [
+   1.2,
+   0.15,
+   0.8,
+   1.6
+  ],
+  "nguon": "Giả định: trung bình, độ lệch, thấp nhất, cao nhất (m/s), chỉ dùng khi không chia nhóm"
+ },
+ "he_so_tren_bac": {
+  "gia_tri": 0.5,
+  "nguon": "Giả định: trên bậc đi bằng nửa tốc độ đường phẳng. Chỉ dùng khi không chia nhóm"
+ },
+ "phan_ung": {
+  "gia_tri": {
+   "trung_vi": 26.0,
+   "do_lech": 0.61,
+   "khoang": [
+    5.0,
+    70.0
+   ]
+  },
+  "nguon": "Giả định, lấy theo Aucoin, FEMTC 2018 (một sân vận động); cần đọc kỹ bài gốc trước khi trích dẫn"
+ },
+ "moc": {
+  "gia_tri": 480,
+  "nguon": "Tài liệu: thuyết minh thiết kế sân, phần 3, trang 82. Mốc của từng khán đài nhập trên web được ưu tiên hơn số này"
+ }
+}

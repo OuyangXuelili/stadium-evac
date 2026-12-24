@@ -63,7 +63,7 @@ def conclude(times: list[float], total: int, stuck: int, limit: float | None, ac
     over = bool(limit) and within < len(times)
     checks = [
         {"name": "Mọi người ra hết", "ok": not stuck if times or stuck else None,
-         "found": f"{stuck} lượt còn người kẹt" if stuck else f"{len(times)} trong {total} lượt ra hết"}]
+         "found": f"{stuck} lượt có người không ra được" if stuck else f"{len(times)} trong {total} lượt ra hết"}]
     if limit:
         checks += [
             {"name": f"Mọi lượt trong {limit:g} giây", "ok": not over if times else None,

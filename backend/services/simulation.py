@@ -3,7 +3,6 @@ import json
 import uuid
 from datetime import UTC
 from functools import lru_cache
-from importlib.metadata import version
 from pathlib import Path
 from statistics import fmean
 from typing import Annotated, Literal
@@ -11,16 +10,19 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, ValidationError, model_validator
 from evac.drawing import ROLES, UNITS, DrawingError, convert, guess, read, stand_from
+from evac.engine import VERSION
 from evac.stand import Stand
 from evac.viewer import ring
 from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
 from evac import cameras
 from evac.hotspots import combine
 from db import Option, Run
+from .situation import Incident, Priority
 from .acceptance import MAX_RUNS, MIN_RUNS, conclude
 
-CORE = version("jupedsim") + "/" + hashlib.sha256(b"".join(
-    p.read_bytes() for p in sorted((Path(__file__).parents[1] / "evac").glob("*.py"))
+# lõi gồm cả file thông số: đổi một con số cũng là lõi khác
+CORE = VERSION + "/" + hashlib.sha256(b"".join(
+    p.read_bytes() for p in sorted((Path(__file__).parents[1] / "evac").rglob("*")) if p.suffix in (".py", ".json")
 )).hexdigest()
 
 MAX_PEOPLE = 5000
@@ -151,8 +153,10 @@ class Situation(BaseModel):
 
 class OptionRequest(Situation):
     people: int | None = Field(None, ge=1)  # bỏ trống = kín ghế
-    mode: Literal["nearest", "plan", "reroute"] = "nearest"
+    mode: Literal["nearest", "plan", "reroute", "led"] = "nearest"
+    incident: Incident | None = None  # vật rơi khi cháy, lấy từ kịch bản
     plan: dict[str, str] | None = None  # bỏ trống khi mode = plan: dùng đề xuất của hệ thống
+    priority: Priority | None = None  # ai được ra trước; bỏ trống = không ưu tiên ai
     # số lượt chạy; mọi phương án đều dùng seed 1..n để so sánh từng cặp
     repeats: int = Field(3, ge=1, le=MAX_RUNS)
 
@@ -161,11 +165,12 @@ def view(option: Option, limit: float | None = None) -> dict:
     created = option.created
     if created.tzinfo is None:  # SQLite không giữ múi giờ
         created = created.replace(tzinfo=UTC)
-    runs = [{c.name: getattr(r, c.name) for c in Run.__table__.columns if c.name != "option_id"}
+    created = created.astimezone(UTC)  # PostgreSQL trả giờ theo múi giờ của máy
+    runs = [{c.name: getattr(r, c.name) for c in Run.__table__.columns if c.name not in ("option_id", "owner", "beat", "later")}
             for r in option.runs]
     request = {k: v for k, v in option.request.items() if k != "spec"}
     result = stats(runs)
-    return {"id": option.id, "created": created, "request": request, "people": option.people,
+    return {"id": option.id, "created": created, "request": request, "people": option.people, "input_hash": option.input_hash,
             "runs": runs, "stats": result, "verdict": verdict(runs, result, limit)}
 
 
@@ -177,22 +182,38 @@ def stats(runs: list[dict]) -> dict | None:
     if not done:
         return None
 
+    fallen = [d["incident"] for d in done if d.get("incident")]
+
     def spread(times):
         return {"mean": fmean(times), "min": min(times), "max": max(times)}
 
-    groups = {}
-    for name in (good[0].get("groups") or {}) if good else {}:
-        each = [d["groups"][name] for d in good]
-        groups[name] = {"people": each[0]["people"], "total_time": spread([g["total_time"] for g in each]),
-                        "t95": fmean(g["t95"] for g in each)}
+    def split(kind):
+        """Kết quả tách theo groups (nhóm người), areas (khu), classes (hạng vé), ranks (mức ưu tiên)."""
+        # có vật rơi thì lượt nào cũng có thể còn người bị trúng hoặc cô lập: vẫn tính người ra được, ghi rõ còn bao nhiêu
+        pool = done if fallen else good
+        if not pool or not all(d.get(kind) for d in pool):
+            return {}
+        result = {}
+        for name, first in pool[0][kind].items():
+            each = [d[kind][name] for d in pool]
+            if any(e["total_time"] is None for e in each):
+                continue
+            result[name] = {"people": first["people"], "total_time": spread([e["total_time"] for e in each]),
+                            "t95": fmean(e["t95"] for e in each), "remaining": fmean(e["remaining"] for e in each)}
+            if first.get("limit"):  # khu có thời hạn riêng: đạt khi ai cũng ra và lượt chậm nhất vẫn trong thời hạn
+                result[name] |= {"limit": first["limit"], "within": all(
+                    not e["remaining"] and e["total_time"] <= first["limit"] for e in each)}
+        return result
     pairs = [d["pairs"] for d in good if d.get("pairs")]
     spots = [d["hotspots"] for d in done if d.get("hotspots") is not None]
     return {
         "hotspots": combine(spots) if spots else None,
+        "incident": {"runs": len(fallen), **{k: fmean(f[k] for f in fallen) for k in ("hit", "cut_off", "rerouted", "last_out")},
+                     "last_max": max(f["last_out"] for f in fallen)} if fallen else None,
         "count": len(good),
         "stuck": len(done) - len(good),
         "total_time": spread([d["total_time"] for d in good]) if good else None,
-        "groups": groups,
+        **{kind: split(kind) for kind in ("groups", "areas", "classes", "ranks")},
         "pairs": {"count": pairs[0]["count"], "max_gap": max(p["max_gap"] for p in pairs),
                   "apart": max(p["apart"] for p in pairs)} if pairs else None,
         **{k: fmean(d[k] for d in good) if good and all(d.get(k) is not None for d in good) else None
@@ -251,6 +272,8 @@ def build_option(body: OptionRequest, scenario, audience: list[dict] | None = No
     seats = len(stand.seats)
     if body.people and body.people > seats:
         raise HTTPException(422, f"Khán đài chỉ có {seats} chỗ")
+    if body.mode == "led" and not body.incident:
+        raise HTTPException(422, "LED đổi hướng chỉ chạy trong kịch bản có vật rơi")
     if stand.tunnels and body.mode == "reroute":
         raise HTTPException(422, "Khán đài này không đổi lối ra được sau khi đã vào lối bậc")
     request = body.model_dump(exclude={"repeats", "spec"}) | {"plan": None}

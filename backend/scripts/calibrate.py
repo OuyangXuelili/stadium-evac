@@ -2,8 +2,9 @@
 import itertools
 from concurrent.futures import ProcessPoolExecutor
 
-import jupedsim as jps
 from shapely import box, union_all
+
+from evac.engine import Crowd
 
 WIDTH = 1.2
 PEOPLE = 130
@@ -14,22 +15,20 @@ def flow(job) -> tuple:
     length = 6.0 if stairs else 1.5
     hall = box(-4, 0, 4, 8)
     neck = box(-WIDTH / 2, -length, WIDTH / 2, 0.1)
-    sim = jps.Simulation(model=jps.CollisionFreeSpeedModelV2(), geometry=union_all([hall, neck]), dt=0.05)
-    stage = sim.add_exit_stage(box(-WIDTH / 2, -length, WIDTH / 2, -length + 0.4))
-    journey = sim.add_journey(jps.JourneyDescription([stage]))
+    crowd = Crowd(union_all([hall, neck]), dt=0.05)
+    route = crowd.exit_route(box(-WIDTH / 2, -length, WIDTH / 2, -length + 0.4))
     spots = [(-3.5 + 0.55 * i, 0.6 + 0.55 * j) for j in range(13) for i in range(13)][:PEOPLE]
     for p in spots:
-        sim.add_agent(jps.CollisionFreeSpeedModelV2AgentParameters(
-            position=p, journey_id=journey, stage_id=stage, radius=radius, desired_speed=1.2, time_gap=gap))
+        crowd.add(*p, route, radius, gap, speed=1.2)
     slow, times = set(), {}
-    while sim.agent_count() > 20 and sim.elapsed_time() < 240:
+    while crowd.count > 20 and crowd.time < 240:
         if stairs:
-            now = set(sim.agents_in_polygon(neck))
+            now = crowd.inside(neck)
             for a in now - slow:
-                sim.agent(a).model.desired_speed = 0.6
+                crowd.set_speed(a, 0.6)
             slow = now
-        sim.iterate(2)
-        times.setdefault(PEOPLE - sim.agent_count(), sim.elapsed_time())
+        crowd.step(2)
+        times.setdefault(PEOPLE - crowd.count, crowd.time)
     # bo 20 nguoi dau va 20 nguoi cuoi, chi lay doan dong deu
     start = min(n for n in times if n >= 20)
     end = max(times)

@@ -1,5 +1,4 @@
 import os
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
@@ -7,32 +6,31 @@ from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Requ
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, Json, ValidationError
-from sqlalchemy import delete, update
+from sqlalchemy import delete
 
 from services import auth
 from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
-from services.workflow import Name, Reading, RunInput, ScenarioInput, Workflow, check
+from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, Workflow, check
 from services import headcount as counting
-from services import jobs
+from services import dataset, queue
 from db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
-
-
-# mỗi lượt dùng một nhân thật; chừa lại một nhân cho web và việc khác
-WORKERS = max(1, (os.cpu_count() or 4) // 2 - 1)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     migrate()
     with session() as s:
-        s.execute(update(Run).where(Run.status.in_(["queued", "running"]))
-                  .values(status="failed", error="Máy chủ khởi động lại khi đang chạy"))
+        dataset.prepare(s)
         s.commit()
-    app.state.pool = ProcessPoolExecutor(int(os.getenv("EVAC_WORKERS") or WORKERS), initializer=jobs.start_worker)
+    # EVAC_WORKERS=0: web không tự chạy mô phỏng, để worker.py lo
+    runner = None if os.getenv("EVAC_WORKERS") == "0" else queue.Runner()
+    if runner:
+        runner.start()
     try:
         yield
     finally:
-        app.state.pool.shutdown(wait=False, cancel_futures=True)
+        if runner:
+            runner.stop()
 
 
 app = FastAPI(title="Mô phỏng sơ tán khán đài", lifespan=lifespan)
@@ -57,7 +55,7 @@ def workflow(request: Request):
         token = request.cookies.get("session", "")
         csrf = None if request.method == "GET" else request.headers.get("x-csrf-token", "")
         actor = auth.authenticate(s, token, csrf)
-        yield Workflow(s, actor)
+        yield Workflow(s, actor, request.headers.get("x-stand"))
         s.commit()
 
 
@@ -140,29 +138,44 @@ HeadcountName = Annotated[str, Form(min_length=1, max_length=120)]
 
 
 @api.post("/headcounts")
-def create_headcount(w: Service, name: HeadcountName, source: Annotated[Literal["full", "files", "sample"], Form()],
+def create_headcount(w: Service, name: HeadcountName, source: Annotated[Literal["full", "files", "sample", "mix"], Form()],
                      tickets: Annotated[UploadFile | None, File()] = None,
                      gate: Annotated[UploadFile | None, File()] = None,
-                     camera: Annotated[UploadFile | None, File()] = None):
+                     camera: Annotated[UploadFile | None, File()] = None,
+                     groups: Annotated[Json[dict[str, int]] | None, Form()] = None, fill: Annotated[bool, Form()] = False):
+    """source=mix: groups là số người từng nhóm, fill=true thì ghế còn lại chia theo tỷ lệ nhóm tuổi."""
     auth.require(w.actor, "engineer")
+    if source == "mix" and not groups:
+        raise HTTPException(422, "Cần số người từng nhóm")
     files = None
     if source == "sample":
-        files = counting.sample(product_layout(w))
+        files = sample_files(w)
     elif source == "files":
         if not tickets:
             raise HTTPException(422, "Cần file vé")
-        files = {k: f.file.read(counting.MAX_CSV + 1) for k, f in
-                 (("tickets", tickets), ("gate", gate), ("camera", camera)) if f}
-    return w.create_headcount(name.strip(), source, files)
+        files = uploaded(tickets, gate, camera)
+    return w.create_headcount(name.strip(), source, files, groups, fill)
 
 
-def product_layout(w):
-    return stand_of(w.product_stand()[1].spec)
+def uploaded(tickets, gate, camera):
+    return {k: f.file.read(counting.MAX_CSV + 1) for k, f in
+            (("tickets", tickets), ("gate", gate), ("camera", camera)) if f}
+
+
+@api.post("/headcounts/check")
+def check_files(w: Service, tickets: Annotated[UploadFile, File()], gate: Annotated[UploadFile | None, File()] = None,
+                camera: Annotated[UploadFile | None, File()] = None):
+    return w.check_files(uploaded(tickets, gate, camera))
+
+
+def sample_files(w, wrong_camera=False):
+    version = w.product_stand()[1]
+    return counting.sample(stand_of(version.spec), wrong_camera, dataset.classes(w.s, version.id))
 
 
 @api.get("/headcounts/sample/{kind}.csv")
 def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-wrong"]):
-    data = counting.sample(product_layout(w), wrong_camera=kind == "camera-wrong")[kind.split("-")[0]]
+    data = sample_files(w, kind == "camera-wrong")[kind.split("-")[0]]
     name = {"tickets": "ve", "gate": "quet-cong", "camera": "camera", "camera-wrong": "camera-lech-10"}[kind]
     return Response(data, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
@@ -242,30 +255,35 @@ def get_scenario(w: Service, key: str):
     return w.scenario_page(key)
 
 
+@api.get("/scenarios/{key}/engine-input")
+def engine_input(w: Service, key: str, order: str | None = None, head_start: float | None = None):
+    """Đúng gói dữ liệu engine sẽ nhận, để đối chiếu hoặc chạy bằng engine khác. order: thứ tự ưu tiên, dấu / là cùng đợt, dấu phẩy là đợt sau.
+    Ví dụ order=nguy_hiem/khuyet_tat,vip&head_start=30"""
+    auth.require(w.actor, "engineer")
+    wanted = {"order": [level.split("/") for level in order.split(",")], "head_start": head_start} if order else None
+    packed = w.engine_input(key, wanted)
+    return packed.model_dump() | {"sha256": packed.fingerprint()}
+
+
 @api.post("/scenarios/{key}/runs", status_code=202)
 def run(w: Service, key: str, body: RunInput):
-    result = w.run(key, body)
-    submit_runs(w, result["id"], [(r["id"], r["seed"]) for r in result["runs"]])
-    return result
+    return w.run(key, body)
 
 
-def submit_runs(w, option_id, runs):
-    request = w.job(w.find(Option, option_id))
-    w.s.expire_on_commit = False
-    w.s.commit()
-    for run_id, seed in runs:
-        app.state.pool.submit(jobs.execute, w.org, run_id, request, seed)
+@api.get("/queue")
+def queue_state(w: Service):
+    return queue.state(w.s, w.org)
 
 
 @api.post("/options/{key}/retry", status_code=202)
 def retry(w: Service, key: str):
-    submit_runs(w, key, [(r.id, r.seed) for r in w.retry(key)])
+    w.retry(key)
     return w.describe(w.find(Option, key))
 
 
 @api.post("/options/{key}/extend", status_code=202)
 def extend(w: Service, key: str):
-    submit_runs(w, key, [(r.id, r.seed) for r in w.extend(key)])
+    w.extend(key)
     return w.describe(w.find(Option, key))
 
 
@@ -287,6 +305,21 @@ def receive(w: Service, key: str, body: Reading):
 @api.get("/scenarios/{key}/live")
 def live(w: Service, key: str):
     return w.live(key)
+
+
+@api.post("/scenarios/{key}/leds")
+def propose_leds(w: Service, key: str, body: Report):
+    return w.led_propose(key, body)
+
+
+@api.post("/scenarios/{key}/leds/confirm")
+def confirm_leds(w: Service, key: str):
+    return w.led_confirm(key)
+
+
+@api.get("/scenarios/{key}/leds")
+def led_order(w: Service, key: str):
+    return w.led_order(key)
 
 
 @api.get("/approvals")

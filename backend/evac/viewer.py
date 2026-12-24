@@ -55,12 +55,17 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     left_at = sorted(last)
     d = data[data.stuck == 1]
     ends = traj.data.sort_values("frame").groupby("id").last()
-    stuck_at = [(float(ends.x[a]), float(ends.y[a])) for a in notes["stuck"]]
+    stuck_at = [(float(ends.x[a]), float(ends.y[a])) for a in notes["stuck"] if a not in notes.get("hit", [])]
     when, door_of = cameras.crossings(stand, traj.data.frame, traj.data.id, traj.data.x, traj.data.y, fps)
     crossed = {}
     for a, t in when.items():
         crossed.setdefault(door_of[a], []).append(t)
+    held = set(notes["stuck"])
+    incident = notes.get("incident")
+    if incident:  # người cuối cùng thật sự ra được, không tính người bị trúng hoặc bị cô lập
+        incident["last_out"] = max((float(t) for a, t in last.items() if a not in held), default=0.0)
     return {
+        "incident": incident,
         "hotspots": hotspots.find(stand, d.frame, d.x, d.y, d.stuck, fps, stuck_at, crossed),
         "cameras": cameras.readings(stand, when, door_of, seed=len(when)),
         "groups": _by_group(last, notes),

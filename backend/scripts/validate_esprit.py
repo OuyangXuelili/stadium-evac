@@ -1,7 +1,7 @@
 """So với thực tế ở ESPRIT arena, KB-01 đến KB-04: uv run python -m scripts.validate_esprit [số lượt] [kịch bản...]
 
-Mặt bằng ở docs/kich-ban.md. Số hàng, số ghế đếm từ ảnh; bề rộng theo Hình 6 luận văn Lund.
-KB-01 đã dùng để chỉnh mô hình. KB-02, 03, 04 thì chưa, nên không được sửa thông số theo ba ca này.
+Mặt bằng ở docs/kich-ban.md. Số hàng, số ghế đếm từ bản vẽ; bề rộng theo Hình 6 luận văn Lund.
+Chỉ KB-01 được dùng để chỉnh khoảng cách giữa người với người. Không sửa thông số cho vừa KB-02, 03, 04.
 Đạt khi trung bình lệch không quá 10% so với từng lần đo thực tế và mọi lượt còn 0 người.
 """
 import sys
@@ -11,14 +11,22 @@ from dataclasses import replace
 from pathlib import Path
 from statistics import fmean, stdev
 
+import numpy as np
 from shapely import box, unary_union
 
+from evac.audience import PARAMS
 from evac.simulate import run
 from evac.stand import Stand
 
 # kịch bản: (cứ mấy ghế ngồi một người, các lần đo thực tế tính bằng giây)
 CASES = {"KB-01": (1, (188, 179)), "KB-02": (2, (107,)), "KB-03": (3, (79,)), "KB-04": (4, (64,))}
-ROWS, LEFT, RIGHT_ROWS, RIGHT = 18, 14, 12, 4
+ROWS, LEFT, RIGHT_ROWS, RIGHT = 19, 14, 10, 4  # suy ra: đếm trên bản vẽ HERMES, trang 13: 306 ghế cho 300 người
+PEOPLE = 300
+# Mọi người đi như người lớn trong thong_so/khan_dai.json, cùng bộ số dùng cho khán đài thật.
+# Tốc độ tự do của chính người tham gia (1,55 m/s ở hành lang, Burghardt 2013, trang 42; 1,02 m/s xuống bậc, quỹ đạo TU14)
+# làm KB-02, 03, 04 nhanh hơn thực tế 14 đến 17%, xem docs/kiem-chung.md.
+ADULT = PARAMS["nhom"]["adult"]
+WALK, STEPS = [*ADULT["toc_do"], *PARAMS["toc_do_trong_khoang"]], ADULT["toc_do_bac"]["xuong"] / ADULT["toc_do"][0]
 PITCH, CLEAR, SEAT = 0.8, 0.6, 0.5  # khoang cach hang va ghe la gia dinh
 
 
@@ -42,10 +50,15 @@ def esprit():
 def trial(job):
     case, seed = job
     stand = esprit()
-    # nguồn không ghi ghế nào bỏ trống; giả định đếm lần lượt theo từng hàng
-    stand = replace(stand, seats=stand.seats[::CASES[case][0]])
+    # nguồn không ghi ghế nào bỏ trống; giả định đếm lần lượt theo từng hàng, rồi bỏ ngẫu nhiên phần dư
+    each = CASES[case][0]
+    seats = stand.seats[::each]
+    keep = sorted(np.random.default_rng(1000 + seed).choice(len(seats), PEOPLE // each, replace=False))
+    stand = replace(stand, seats=[seats[i] for i in keep])
+    params = PARAMS | {"toc_do_chung": WALK, "he_so_tren_bac": STEPS}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        return case, seed, run(stand, ["1"], Path(tmp) / "v.sqlite", seed=seed, react=False, limit=500, stall=30)
+        return case, seed, run(stand, ["1"], Path(tmp) / "v.sqlite", seed=seed, react=False, limit=500, stall=30,
+                               params=params, way="xuong")
 
 
 if __name__ == "__main__":

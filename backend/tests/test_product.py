@@ -27,7 +27,7 @@ def product(client, tmp_path_factory):  # noqa: F811
         m.add_line((left, -7), (right, -7), dxfattribs={"layer": "CUA"})
     doc.saveas(folder / "a.dxf")
     config = folder / "a.json"
-    config.write_text(json.dumps({"venue": "Sân thử", "name": "Khán đài thử", "drawing": "a.dxf",
+    config.write_text(json.dumps({"venue": "Sân thử", "name": folder.name, "drawing": "a.dxf",
                                   "facts": {"limit": 300, "notes": []}}), encoding="utf-8")
     assert load(config)["new_version"] and not load(config)["new_version"]
     login(client, "engineer")
@@ -133,3 +133,50 @@ def test_full_house(client, product):  # noqa: F811
     head = client.post("headcounts", data={"name": "Kín ghế", "source": "full"}).json()
     assert head["total"] == head["simulated"] == 90 and "people" not in head
     assert client.post("headcounts", data={"name": "Mẫu", "source": "sample"}).json()["total"] == 83
+
+
+def test_fallen_debris_and_leds(client, product):  # noqa: F811
+    head = client.post("headcounts", data={"name": "Vật rơi", "source": "full"}).json()
+    url, body = f"stand-versions/{product['version_id']}/scenarios", {"name": "Vật rơi lối 2", "headcount_id": head["id"]}
+    assert client.post(url, json=body | {"incident": {"aisle": 9, "row_from": 1, "row_to": 1}}).status_code == 422
+    plain = client.post(url, json=body).json()
+    assert client.post(f"scenarios/{plain['id']}/runs", json={"mode": "led", "repeats": 1}).status_code == 422
+    fallen = {"aisle": 2, "row_from": 2, "row_to": 2, "at": 15}
+    key = client.post(url, json=body | {"incident": fallen}).json()["id"]
+    assert client.get(f"scenarios/{key}").json()["scenario"]["incident"] == fallen
+    done = wait(client, client.post(f"scenarios/{key}/runs", json={"mode": "led", "repeats": 1}).json()["id"])
+    run = done["runs"][0]
+    seen = run["summary"]["incident"]
+    assert run["status"] == "done" and seen["led"] and seen["lit"] >= 30 and seen["leds"]
+    assert run["remaining"] == seen["hit"] + seen["cut_off"]
+
+    # vòng ngược: bản sao số đề xuất hướng đèn, người trực xác nhận, bộ điều khiển đèn mới đọc được
+    here = {"run_id": run["id"], "at": 10, "aisle": 2, "row_from": 2, "row_to": 2}
+    assert client.post(f"scenarios/{key}/leds/confirm").status_code == 409
+    order = client.post(f"scenarios/{key}/leds", json=here).json()
+    assert order["status"] == "proposed" and client.get(f"scenarios/{key}/leds").json() is None
+    assert client.post(f"scenarios/{key}/leds/confirm").status_code == 200
+    sent = client.get(f"scenarios/{key}/leds").json()
+    assert all(lamp["to"] != 2 for lamp in sent["leds"] if lamp["shut"]) and sent["power"]["count"] == len(sent["leds"])
+
+
+def test_library_is_prepared_once(client, product):  # noqa: F811
+    from types import SimpleNamespace
+
+    from sqlalchemy import select, update
+
+    from db import Headcount, Run, User, session
+    from scripts.library import LEVELS, order, situations
+    from services.workflow import Workflow
+    with session() as s:
+        user = s.scalar(select(User).where(User.email == "engineer@example.org"))
+        w = Workflow(s, SimpleNamespace(organization_id="initial", user_id=user.id, role="engineer"), product["stand"]["id"])
+        first = [(level, shut, x.id, x.people) for level, shut, x in situations(w)]
+        assert first == [(level, shut, x.id, x.people) for level, shut, x in situations(w)]
+        seats = len(product["layout"]["seats"])
+        assert len(first) == len(LEVELS) * (1 + len(product["layout"]["exits"]))
+        assert {level: n for level, _, _, n in first} == {level: seats * level // 100 for level in LEVELS}
+        scenario = next(x for _, _, x in situations(w))
+        assert order(w, scenario, "nearest", 2) == 2 and order(w, scenario, "nearest", 2) == 0
+        assert s.scalars(select(Run.later).where(Run.later)).all() == [True, True]
+        s.rollback()  # không để hàng đợi của các bài khác chạy theo

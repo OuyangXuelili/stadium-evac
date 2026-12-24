@@ -6,11 +6,11 @@ bên trái, bên phải lối bậc ("2-trai-duoi") và không để hai dòng n
 """
 from collections import Counter
 
-from .audience import aisle_of
+from .audience import PARAMS, aisle_of
 from .rerouting import FLOW_PER_METRE, walk_distance
 from .stand import Stand
 
-WALK_SPEED = 1.2
+WALK_SPEED = PARAMS["toc_do_chung"][0]
 
 
 def zone_of(stand: Stand, x: float, y: float) -> str:

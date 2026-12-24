@@ -1,21 +1,21 @@
 """Khán giả: đánh số ghế, 6 nhóm, chia tỷ lệ và ghép cặp người đi kèm.
 
-Tốc độ (m/s, đường phẳng) và tỷ lệ bốn nhóm tuổi: Chin và cộng sự, đếm ở một sân Canada.
-Nhóm cần người đi kèm: Zhao và cộng sự, 2024, đo ở học sinh. Nguồn đầy đủ: docs/bang-chung.md
+Tốc độ, tỷ lệ và nguồn của từng số nằm trong thong_so/khan_dai.json.
 """
 from dataclasses import dataclass
 
 import numpy as np
 
+from .params import load
 from .stand import Stand
 
-SPEEDS = {"adult": (1.05, 0.23), "young": (1.32, 0.51), "older": (0.92, 0.30),
-          "child": (1.15, 0.23), "assisted": (1.30, 0.15)}
-SPEED_RANGE = (0.5, 2.0)  # giả định: cắt hai đầu của phân bố
+PARAMS = load("khan_dai")
+SPEEDS = {g: tuple(v["toc_do"]) for g, v in PARAMS["nhom"].items()}
+SPEED_RANGE = tuple(PARAMS["toc_do_trong_khoang"])
 GROUPS = (*SPEEDS, "wheelchair")
-SHARES = {"adult": 0.53, "young": 0.29, "older": 0.12, "child": 0.06}
-ASSISTED = 0.01  # tỷ lệ trong dân số, không phải khán giả
-NOTICE_DELAY = (5.6, 10.2)  # giây, nhóm cần người đi kèm nhận ra báo động chậm hơn
+SHARES = {g: v["ty_le"] for g, v in PARAMS["nhom"].items() if "ty_le" in v}
+ASSISTED = PARAMS["nhom"]["assisted"]["ty_le_rieng"]
+NOTICE_DELAY = tuple(PARAMS["nhom"]["assisted"]["nhan_tre"])  # giây, nhận ra báo động chậm hơn
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,7 @@ class Person:
     seat: int  # vị trí trong Stand.seats
     group: str
     mate: int | None = None  # ghế của người đi cùng
+    delay: float = 0.0  # giây được báo chậm hơn đợt đầu
 
 
 def aisle_of(stand: Stand, x: float) -> int:

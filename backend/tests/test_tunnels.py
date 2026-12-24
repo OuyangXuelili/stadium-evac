@@ -6,7 +6,7 @@ from itertools import count
 import numpy as np
 import pytest
 
-from evac.audience import draw_speeds, Person, by_share, seat_labels, split
+from evac.audience import aisle_of, draw_speeds, Person, by_share, seat_labels, split
 from evac.drawing import build_drawing
 from evac.simulate import run
 from evac.viewer import analyse
@@ -71,6 +71,25 @@ def test_groups_and_pairs(stand, tmp_path):
     assert sum(g["people"] for g in detail["groups"].values()) == 90
     assert max(g["total_time"] for g in detail["groups"].values()) <= result.total_time
     assert detail["pairs"]["count"] == len(needy) and detail["pairs"]["apart"] == 0
+
+
+def test_pairs_in_a_crowd(tmp_path):
+    """Đông người, nhiều cặp: đợi nhau không được làm tắc cả lối.
+
+    Không đòi các cặp luôn đi sát nhau: lúc đông mô hình chưa giữ được, khoảng một nửa số cặp có lúc cách quá 5 m."""
+    crowded = build_drawing(tunnel_spec(rows=8))
+    people = [Person(i, "adult", None) for i in range(len(crowded.seats))]
+    spots = {seat: i for i, seat in enumerate(crowded.seats)}
+    for (x, y), i in list(spots.items()):
+        j = spots.get((x + 0.5, y))
+        same = j is not None and aisle_of(crowded, x) == aisle_of(crowded, x + 0.5)  # hai lối khác nhau thì không đi cùng
+        if same and i % 3 == 0 and people[i].mate is None and people[j].mate is None:
+            people[i], people[j] = Person(i, "child", j), Person(j, "adult", i)
+    result, detail = simulate(crowded, tmp_path, ["1", "2", "3"], audience=people)
+    assert detail["pairs"]["count"] > 20
+    assert result.remaining == 0
+    alone, _ = simulate(crowded, tmp_path, ["1", "2", "3"], audience=[replace(p, mate=None) for p in people])
+    assert result.total_time < 1.15 * alone.total_time
 
 
 def test_group_speeds():
