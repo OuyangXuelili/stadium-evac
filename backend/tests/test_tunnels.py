@@ -8,6 +8,7 @@ import pytest
 
 from evac.audience import aisle_of, draw_speeds, Person, by_share, seat_labels, split
 from evac.drawing import build_drawing
+from evac.engine import Crowd
 from evac.simulate import run
 from evac.viewer import analyse
 from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
@@ -76,7 +77,7 @@ def test_groups_and_pairs(stand, tmp_path):
 def test_pairs_in_a_crowd(tmp_path):
     """Đông người, nhiều cặp: đợi nhau không được làm tắc cả lối.
 
-    Không đòi các cặp luôn đi sát nhau: lúc đông mô hình chưa giữ được, khoảng một nửa số cặp có lúc cách quá 5 m."""
+    Vẫn có cặp bị tách, nhưng phải dưới một phần tư. Trước khi người đi sau biết nép người lách theo thì là 21 trên 64 cặp."""
     crowded = build_drawing(tunnel_spec(rows=8))
     people = [Person(i, "adult", None) for i in range(len(crowded.seats))]
     spots = {seat: i for i, seat in enumerate(crowded.seats)}
@@ -87,6 +88,7 @@ def test_pairs_in_a_crowd(tmp_path):
             people[i], people[j] = Person(i, "child", j), Person(j, "adult", i)
     result, detail = simulate(crowded, tmp_path, ["1", "2", "3"], audience=people)
     assert detail["pairs"]["count"] > 20
+    assert detail["pairs"]["apart"] < detail["pairs"]["count"] / 4
     assert result.remaining == 0
     alone, _ = simulate(crowded, tmp_path, ["1", "2", "3"], audience=[replace(p, mate=None) for p in people])
     assert result.total_time < 1.15 * alone.total_time
@@ -110,3 +112,18 @@ def test_two_people_never_block_each_other_forever(stand, tmp_path, monkeypatch)
     assert go().remaining == 0
     monkeypatch.setattr("evac.simulate.JAM_TIME", 1e9)
     assert go().remaining == 2  # bỏ quy tắc lách thì kẹt mãi
+
+
+def test_next_in_line_slips_past_people_who_cannot_move(stand, tmp_path, monkeypatch):
+    """Người đứng đầu đã nép mà vẫn vướng thì tới lượt người ngay sau lách: từng làm 305 trong 912 người đứng im dù phía trước trống."""
+    behind, *still = (9.0, 1.9), (8.7, 1.4), (9.3, 1.4)  # hai người đứng yên chắn lối rộng 1,2 m
+    three = replace(stand, seats=[behind, *still])
+    speed = Crowd.set_speed
+    first = {}
+
+    def pinned(self, a, base, *rest):
+        first.setdefault(id(self), a)
+        speed(self, a, base if a == first[id(self)] else 0.0, *rest)
+    monkeypatch.setattr(Crowd, "set_speed", pinned)
+    result = run(three, ["2"], tmp_path / f"{next(names)}.sqlite", react=False, stall=60)
+    assert result.evacuated == 1 and result.remaining == 2

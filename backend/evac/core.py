@@ -28,6 +28,8 @@ PAIR_WAIT = 0.3  # lúc chờ thì đi bằng 30% tốc độ, không dừng h�
 PAIR_MOUTH = 1.2  # mét, giả định: người kia còn trong hàng ghế thì đợi ngay ở miệng hàng, không nép
 PAIR_FAR = 3.5  # mét, giả định: xa hơn mức này thì đứng lại hẳn, miễn là người kia đang tiến tới
 PAIR_IDLE = 30.0  # giây, giả định: người kia đứng yên quá mức này thì lại nhích lên, để không ai chặn đường của ai mãi
+PAIR_CLING = 0.8  # mét, giả định: cách xa hơn mức này thì người đi sau nép người lách theo, để không bị chen vào giữa
+PAIR_REACH = 1.1  # mét tính từ giữa lối, giả định: chỉ nép khi đã tới miệng hàng ghế hoặc đang trên lối
 PAIR_CLEAR = 1.0  # mét, giả định: có người ngay sau lưng trong khoảng này thì không đứng đợi, đi tiếp rồi đợi ở chỗ thoáng
 # Hai người đứng hai bên miệng hàng ghế có thể nhường nhau mãi, khóa cả lối bậc dù phía trước trống.
 # Người thật sẽ xoay vai lách qua: ai đứng yên quá lâu mà phía trước không còn ai thì thu người lại
@@ -159,7 +161,8 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
 
     def leads(a):  # không còn ai cùng đoạn ở ngay phía trước
         mine = togo(a, crowd.place(a))
-        return not any(b != a and b not in seated and path[b][step[b]] == path[a][step[a]] and togo(b, crowd.place(b)) < mine
+        given_up = {b for b in slim if crowd.time - still[b][1] >= jam}  # đã lách mà vẫn vướng: tới lượt người kế bên lách
+        return not any(b != a and b not in seated and b not in given_up and path[b][step[b]] == path[a][step[a]] and togo(b, crowd.place(b)) < mine
                        for b in crowd.near(a, AHEAD))
 
     def blocks(a, mate):  # đứng lại ở đây thì chắn người ngay phía sau
@@ -232,6 +235,10 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
                 if a not in here or b not in here:
                     continue
                 gap, split = math.dist(here[a], here[b]), (a in entering) != (b in entering)  # split: một người đã vào lối
+                if gap > PAIR_CLING and not (a in entering and b in entering):
+                    last = (a if a in entering else b) if split else max(a, b, key=lambda one: togo(one, here[one]))
+                    if along(last, here[last])[1] < PAIR_REACH:
+                        beside.add(last)
                 if gap > (PAIR_MOUTH if split else PAIR_GAP):
                     ahead = min(a, b, key=lambda one: togo(one, here[one]))
                     if split:
