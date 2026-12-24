@@ -10,7 +10,7 @@ export function Counters({ run, now, name }: { run: Run; now: number; name: stri
   if (!c) return null
   const at = (xs: number[]) => xs[Math.min(xs.length, Math.floor(now / c.step)) - 1] ?? 0
   return <div className="scroll" tabIndex={0} role="region" aria-label={`Camera, ${name}`}><table className="counters">
-    <thead><tr><th>Camera</th>{Object.keys(c.seen).map((d) => <th key={d} className="num">D{d}</th>)}<th className="num">Cộng</th></tr></thead>
+    <thead><tr><th>Camera</th>{Object.keys(c.seen).map((d) => <th key={d} className="num">{d.startsWith('XL') ? d : 'D' + d}</th>)}<th className="num">Cộng</th></tr></thead>
     <tbody>{([['Camera đếm', c.seen], ['Người đã qua', c.real]] as const).map(([label, rows]) => <tr key={label}><th scope="row">{label}</th>
       {Object.entries(rows).map(([d, xs]) => <td key={d} className="num">{vi(at(xs))}</td>)}
       <td className="num">{vi(Object.values(rows).reduce((n, xs) => n + at(xs), 0))}</td></tr>)}</tbody>
@@ -37,7 +37,7 @@ export function CameraList({ plan }: { plan: CameraPlan }) {
     <p>{plan.count} camera đếm người ở miệng hầm và {plan.view} camera bao quát, tổng {plan.count + plan.view}. Camera bao quát thấy {vi(plan.covered * 100, 1)}% số ghế.</p>
     <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách camera"><table>
       <thead><tr><th>Camera</th><th>Việc</th><th className="num">Ngang (m)</th><th className="num">Dọc (m)</th><th className="num">Cao (m)</th><th>Nhìn thấy</th></tr></thead>
-      <tbody>{plan.cameras.map((c) => <tr key={c.id}><th scope="row">{c.id}</th><td>{c.kind === 'count' ? `Đếm người ra lối ${c.door}` : 'Thấy chỗ ùn trên ghế'}</td>
+      <tbody>{plan.cameras.map((c) => <tr key={c.id}><th scope="row">{c.id}</th><td>{c.kind === 'count' ? c.door?.startsWith('XL') ? 'Đếm xe lăn ra lối phẳng' : `Đếm người ra lối ${c.door}` : 'Thấy chỗ ùn trên ghế'}</td>
         <td className="num">{vi(c.at[0], 1)}</td><td className="num">{vi(c.at[1], 1)}</td><td className="num">{vi(c.height, 1)}</td>
         <td>{c.kind === 'count' ? `hầm rộng ${vi(c.width!, 2)} m` : `${vi(c.seats!)} ghế, xa tới ${vi(c.reach, 1)} m`}</td></tr>)}</tbody>
     </table></div>
@@ -100,7 +100,7 @@ export function Live({ scenario, run, onTime }: { scenario: string; run?: Run; o
   }, [on, scenario])
   const c = run?.summary?.cameras
   if (!c) return null
-  const rows = reading ? Object.entries(c.real).map(([door, xs]) => {
+  const rows = reading ? Object.entries(c.real).filter(([door]) => !door.startsWith('XL') || door in reading.out).map(([door, xs]) => {
     const due = xs[Math.min(xs.length, Math.floor(reading.at / c.step)) - 1] ?? 0
     const gap = (reading.out[door] ?? 0) - due
     return { door, seen: reading.out[door] ?? 0, due, gap, late: gap < -Math.max(5, due * 0.1) }

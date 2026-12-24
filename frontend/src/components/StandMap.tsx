@@ -88,6 +88,7 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
         {layout.aisles.map((a, i) => (
           <path key={i} className="stair" d={path(a)} />
         ))}
+        {layout.bays.map((b, i) => <path key={'bay' + i} className="bay" d={path([[b.left, b.rear], [b.right, b.rear], [b.right, b.rear + b.depth], [b.left, b.rear + b.depth]])}><title>{`Khoang xe lăn ${b.places} chỗ`}</title></path>)}
         {fallen && <path className="fallen" d={fallen.map(path).join(' ')} />}
         {onPick && <rect className="pick" width={width} height={height} onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect()

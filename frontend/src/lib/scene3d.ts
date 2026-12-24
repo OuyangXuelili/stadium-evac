@@ -3,8 +3,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Camera, Frames, Hotspot, Layout, Point } from './api'
-import { vi } from './api'
+import type { Camera, Frames, Group, Hotspot, Layout, Point } from './api'
+import { GROUPS, vi } from './api'
 import { exitColor, zoneAt } from './scale'
 
 /** Độ cao mặt sàn tại một điểm của mặt bằng, mét. */
@@ -101,6 +101,24 @@ export function blockSigns(layout: Layout, height: Height) {
 }
 
 /** Khung khán đài: bậc, lối bậc, cầu thang, hành lang, lối ra, ghế. code: tên khu ghi trước số lối. ground: cao độ đáy khối. */
+/** Mỗi chỗ là một xe lăn và người đi cùng, trong mô phỏng tính là một khối. */
+export const chairPlaces = (layout: Layout) => layout.bays.reduce((n, b) => n + b.places, 0)
+const CHAIR = (Object.keys(GROUPS) as Group[]).indexOf('wheelchair')
+
+/** Tấm đánh dấu một khoang xe lăn, nằm theo độ dốc. */
+export function bayPlate(b: { left: number; right: number; near: number; far: number; places: number }, height: Height, note: string, lift = 0.1) {
+  const group = new THREE.Group()
+  const mid = (b.near + b.far) / 2
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(b.right - b.left, 0.1, b.far - b.near),
+    new THREE.MeshBasicMaterial({ color: css('--focus'), transparent: true, opacity: 0.45, depthWrite: false }))
+  plate.position.set((b.left + b.right) / 2, height(0, mid) + lift, -mid)
+  plate.rotation.x = -Math.atan(height(0, 1))
+  const text = sign(`Xe lăn ${b.places} chỗ${note}`, getComputedStyle(document.documentElement).getPropertyValue('--focus').trim(), 760)
+  text.position.copy(plate.position).add(new THREE.Vector3(0, 2.6, 0))
+  group.add(plate, text)
+  return group
+}
+
 export function standBody(layout: Layout, blocked: string[], slope: number, ground: number, code = '') {
   const group = new THREE.Group()
   const height = terrain(layout, slope)
@@ -184,7 +202,7 @@ export function standBody(layout: Layout, blocked: string[], slope: number, grou
     seats.setMatrixAt(i, at.matrix)
   })
   const body = mergeGeometries([new THREE.CapsuleGeometry(0.17, 0.75, 3, 8).translate(0, 0.72, 0), new THREE.SphereGeometry(0.13, 8, 6).translate(0, 1.5, 0)])
-  const crowd = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }), layout.seats.length)
+  const crowd = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }), layout.seats.length + chairPlaces(layout))
   crowd.frustumCulled = false
   crowd.count = 0
   group.add(seats, crowd)
@@ -217,7 +235,8 @@ export function placePeople(crowd: THREE.InstancedMesh, people: Frames['frames']
   for (let i = 0; i < crowd.count; i++) {
     const [x, y, state, kind] = people[i]
     at.position.set(x, height(x, y) + (state === 2 ? 0.05 : 0), -y)
-    at.scale.set(1, state === 2 ? 0.72 : 1, 1)
+    const wide = kind === CHAIR ? 2.4 : 1 // một khối gồm xe lăn và người đi cùng
+    at.scale.set(wide, state === 2 ? 0.72 : 1, wide)
     at.updateMatrix()
     crowd.setMatrixAt(i, at.matrix)
     crowd.setColorAt(i, group == null || kind === group ? tones[state] : faint)

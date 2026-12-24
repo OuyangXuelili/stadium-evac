@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { isFire } from '../lib/api'
 import type { CameraPlan, Frames, Hotspot, Incident, Layout, Plan } from '../lib/api'
 import { exitColor, zoneAt } from '../lib/scale'
-import { blockOf, blockSigns, css, free, openStage, overlay, pitchSide, placePeople, sign, standBody } from '../lib/scene3d'
+import { bayPlate, blockOf, blockSigns, chairPlaces, css, free, openStage, overlay, pitchSide, placePeople, sign, standBody } from '../lib/scene3d'
 import type { Height } from '../lib/scene3d'
 
 type Props = {
@@ -51,6 +51,7 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   const { group, height, seats, crowd } = standBody(layout, blocked, slope, ground)
   const signs = blockSigns(layout, height)
   scene.add(group, signs.group)
+  for (const b of layout.bays) scene.add(bayPlate({ ...b, near: b.rear, far: b.rear + b.depth }, height, ', vị trí đề xuất'))
   if (slope < 0) scene.add(pitchSide(x0, x1, y1, ground))
   if (layout.wells.length) {
     // hàng 1 sát sân: sân cỏ nằm phía dưới, trước hàng 1
@@ -199,7 +200,7 @@ export default function Stand3D({ layout, blocked, slope, people, plan, cameras,
     const s = stage.current
     if (!s) return
     const list = people ?? []
-    placePeople(s.crowd, list, s.height, layout.seats.length, group)
+    placePeople(s.crowd, list, s.height, layout.seats.length + chairPlaces(layout), group)
     const left: Record<string, number> = {}
     // y <= 0 là đã vào hầm hoặc hành lang; trong lòng cầu thang cũng là đã rời khối
     const inside = (x: number, y: number) => layout.wells.some((w) => Math.abs(x - w.x) <= w.width / 2 && y > w.wall && y <= w.back)

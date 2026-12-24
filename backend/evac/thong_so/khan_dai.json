@@ -129,6 +129,23 @@
    }
   }
  },
+ "xe_lan": {
+  "toc_do": {
+   "gia_tri": [
+    1.08,
+    0.46
+   ],
+   "nguon": "Tài liệu: SFPE Europe số 19, bảng 3, xe lăn điện. Xe đẩy tay 1,17 m/s, lấy số chậm hơn"
+  },
+  "dien_tich": {
+   "gia_tri": 0.73,
+   "nguon": "Tài liệu: Geoerg và cộng sự, 2022, mét vuông một xe lăn chiếm"
+  },
+  "gian_cach": {
+   "gia_tri": 3.0,
+   "nguon": "Giả định: nhân viên cho từng xe vào lối, cách nhau 3 giây"
+  }
+ },
  "toc_do_trong_khoang": {
   "gia_tri": [
    0.5,

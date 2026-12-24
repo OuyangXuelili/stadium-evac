@@ -33,6 +33,7 @@ class Stand:
     tunnels: bool = False
     # cầu thang đi xuống nằm giữa hàng ghế, xem stairwell.py; khi có thì tunnels cũng đúng và depth = 0
     wells: tuple = ()
+    bays: tuple = ()  # khoang xe lăn, xem wheelchair.py
 
     @cached_property
     def lanes(self) -> list[float]:

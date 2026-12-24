@@ -49,12 +49,13 @@ export function GroupBehaviour({ runs, picked, onPick }: { runs: { name: string;
   const groups = (Object.keys(GROUPS) as Group[]).filter((g) => runs.some((r) => r.option.stats?.groups[g]))
   if (!runs.some((r) => groups.some((g) => r.option.stats?.groups[g]?.speed != null))) return null
   const shown = picked ? [picked] : groups
+  const chairs = runs.map((r) => r.option.stats?.chairs).find(Boolean)
   return <section>
     <h2>Hành vi từng nhóm người</h2>
     <div role="group" aria-label="Nhóm người" className="doors groups">
       <button type="button" aria-pressed={!picked} onClick={() => onPick(null)}>Mọi nhóm</button>
       {groups.map((g) => <button key={g} type="button" aria-pressed={picked === g} onClick={() => onPick(picked === g ? null : g)}>{GROUPS[g]}</button>)}
-      <button type="button" disabled>{GROUPS.wheelchair}: chưa mô phỏng</button>
+      {!groups.includes('wheelchair') && <button type="button" disabled>{GROUPS.wheelchair}: {chairs?.waiting ? `${chairs.waiting} chờ nhân viên tại khoang` : 'khu này chưa có khoang'}</button>}
     </div>
     <div className="scroll" tabIndex={0} role="region" aria-label="Hành vi từng nhóm"><table>
       <thead><tr><th>Nhóm</th><th>Tình huống</th><th>Số người</th><th>Tốc độ</th><th>Một nửa đứng dậy trước</th><th>Đổi lối</th><th>Cách người đi cùng quá 5 m</th><th>Người cuối ra</th></tr></thead>
@@ -66,7 +67,7 @@ export function GroupBehaviour({ runs, picked, onPick }: { runs: { name: string;
             <td>{!s.paired ? 'Đi một mình' : `${vi(s.apart ?? 0, 1)} trong ${vi(s.paired)} người có cặp`}</td><td>{clock(s.total_time.mean)}</td></>
             : <td colSpan={6}>Chưa có số</td>}</tr>
       }))}</tbody></table></div>
-    <p className="note">Tốc độ là tốc độ trên đường phẳng khi không ai cản; hai người đi cùng thì theo người chậm hơn. Nguồn từng số ở docs/doi-tuong.md. Người dùng xe lăn chưa được mô phỏng, xem phiếu hỗ trợ.</p>
+    <p className="note">Tốc độ là tốc độ trên đường phẳng khi không ai cản; hai người đi cùng thì theo người chậm hơn. Nguồn từng số ở docs/doi-tuong.md. {chairs ? `Xe lăn và người đi cùng tính là một khối, đi lối phẳng riêng, nhân viên cho vào lối cách nhau 3 giây. Vị trí khoang là đề xuất, chưa phải hiện trạng của sân.${chairs.waiting ? ` ${chairs.waiting} xe ở lại khoang chờ nhân viên vì lối không bậc bị đóng, không tính là đã ra.` : ''}` : 'Khu này chưa có khoang xe lăn nên người dùng xe lăn chưa được mô phỏng, xem phiếu hỗ trợ.'}</p>
   </section>
 }
 

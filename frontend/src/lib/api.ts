@@ -37,6 +37,8 @@ export type Layout = {
   tunnels: boolean
   /** Cầu thang đi xuống nằm giữa hàng ghế; khi có thì trục y đi từ sát sân lên */
   wells: Well[]
+  /** Khoang xe lăn có trong mô phỏng: hai mép, mép sau, chiều sâu, số chỗ, lối ra đi cùng vạch */
+  bays: { left: number; right: number; rear: number; depth: number; places: number; door: string }[]
 }
 /** x: trục. mouth, wall, back, landing: miệng, hết phần mở hai bên, đáy, hết chỗ rẽ phía trên */
 export type Well = { x: number; aisle: number; width: number; side: number; mouth: number; wall: number; back: number; landing: number }
@@ -156,6 +158,8 @@ export type Stats = {
   classes: Partial<Record<SeatClass, Slice>>
   ranks: Record<string, Slice>
   pairs: { count: number; max_gap: number; apart: number } | null
+  /** Chỗ xe lăn, và bao nhiêu xe phải chờ nhân viên vì lối không bậc bị đóng */
+  chairs?: { places: number; waiting: number } | null
 }
 export type Verdict = {
   state: 'running' | 'stuck' | 'failed' | 'over' | 'few' | 'ok' | 'done' | 'unsure' | 'noted'

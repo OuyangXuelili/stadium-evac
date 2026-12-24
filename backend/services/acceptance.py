@@ -57,14 +57,15 @@ def assess(times: list[float], limit: float | None) -> dict | None:
 
 
 def conclude(times: list[float], total: int, stuck: int, limit: float | None, active: bool = False,
-             hotspots: list[dict] = (), pairs: dict | None = None) -> dict:
+             hotspots: list[dict] = (), pairs: dict | None = None, chairs: dict | None = None) -> dict:
     """Một kết luận cho mỗi phương án, kèm từng tiêu chí đã xét."""
     fit = assess(times, limit)
     within = sum(x <= limit for x in times) if limit else None
     over = bool(limit) and within < len(times)
     checks = [
         {"name": "Mọi người ra hết", "ok": not stuck if times or stuck else None,
-         "found": f"{stuck} lượt có người không ra được" if stuck else f"{len(times)} trong {total} lượt ra hết"}]
+         "found": (f"{stuck} lượt có người không ra được" if stuck else f"{len(times)} trong {total} lượt ra hết")
+                  + (", chưa kể xe lăn chờ nhân viên" if chairs and chairs["waiting"] else "")}]
     if limit:
         checks += [
             {"name": f"Mọi lượt trong {limit:g} giây", "ok": not over if times else None,
@@ -80,6 +81,8 @@ def conclude(times: list[float], total: int, stuck: int, limit: float | None, ac
         notes.append(f"Có {len(dead)} điểm chết: {', '.join(h['label'].lower() for h in dead[:3])}{' và chỗ khác' if len(dead) > 3 else ''}")
     if pairs and pairs["apart"]:
         notes.append(f"Có lượt {pairs['apart']} trong {pairs['count']} cặp đi cùng nhau cách nhau quá 5 m")
+    if chairs and chairs["waiting"]:
+        notes.append(f"{chairs['waiting']} trong {chairs['places']} xe lăn phải chờ nhân viên tại khoang vì lối không bậc bị đóng, chưa tính là đã ra")
     if active:
         state = "running"
     elif stuck:

@@ -11,10 +11,12 @@ from evac.drawing import stand_from
 from evac.zones import crossing, exit_choices
 from services import dataset, headcount as counting
 from services.engine_input import EngineInput
+from services.simulation import Drawing
 from services.situation import Incident, Priority, lane_of, narrow, rank
 
 from .test_api import client, engineer, login, wait  # noqa: F401
 from .test_tunnels import tunnel_spec
+from .test_wheelchair import bay_spec
 
 # 3 loi bac, moi loi 30 ghe: khoi 1 la VIP co cua rieng, hang 1 khoi 3 la xe lan co loi phang
 AREAS = [{"name": "VIP", "class": "vip", "blocks": [1], "doors": ["1"], "time_limit": 360},
@@ -24,8 +26,8 @@ AREAS = [{"name": "VIP", "class": "vip", "blocks": [1], "doors": ["1"], "time_li
 FIRE = {"aisle": 2, "row_from": 2, "row_to": 2, "at": 120}
 
 
-@pytest.fixture(scope="module")
-def version(client):  # noqa: F811
+def add_version(spec, areas=None):
+    """Nap mot mat bang va dat lam khan dai dang dung, tra ve (ma ban, ma khan dai truoc do)."""
     from time import time
     with db.session() as s:
         venue = db.Venue(organization_id="initial", name="Sân")
@@ -34,15 +36,21 @@ def version(client):  # noqa: F811
         stand = db.Stand(organization_id="initial", venue_id=venue.id, name="Chia khu " + uuid4().hex[:4])
         s.add(stand)
         s.flush()
-        v = db.StandVersion(organization_id="initial", stand_id=stand.id, spec=json.loads(json.dumps(tunnel_spec())),
+        v = db.StandVersion(organization_id="initial", stand_id=stand.id, spec=json.loads(json.dumps(spec)),
                             created=time(), confirmed_at=time())
         s.add(v)
         s.flush()
-        dataset.fill_seats(s, v, AREAS)
+        dataset.fill_seats(s, v, areas)
         stand.current_id = v.id
-        s.get(db.Organization, "initial").stand_id = stand.id
+        org = s.get(db.Organization, "initial")
+        before, org.stand_id = org.stand_id, stand.id
         s.commit()
-        return v.id
+        return v.id, before
+
+
+@pytest.fixture(scope="module")
+def version(client):  # noqa: F811
+    return add_version(tunnel_spec(), AREAS)[0]
 
 
 def crowd(client, **groups):  # noqa: F811
@@ -226,3 +234,22 @@ def test_fire_area_before_and_after(client, version):  # noqa: F811
     assert all(len(p) == 4 for p in first) and Counter(p[3] for p in first)[GROUPS.index("child")] == groups["child"]["people"]
     for wrong in ({"row_to": 99}, {"right": left - 1}, {"right": 999}, {"kind": "smoke"}, {"at": 0}, {"see": 0}):
         assert scenario(client, version, head, incident=fire | wrong).status_code == 422
+
+
+def test_wheelchair_bay_runs_from_the_web(client, version):  # noqa: F811
+    """KB-08, KB-09: khoang xe lan chay chung voi khan gia; loi khong bac bi dong thi xe cho nhan vien tai khoang."""
+    made, before = add_version(Drawing(**bay_spec()).model_dump(mode="json"))
+    try:
+        head = crowd(client, assisted=1, child=2)
+        for blocked, waits in (([], 0), (["1"], 4)):
+            key = scenario(client, made, head, blocked=blocked).json()["id"]
+            page = client.get(f"scenarios/{key}").json()
+            assert page["layout"]["bays"][0]["places"] == 4 and len(page["layout"]["seats"]) == head["total"]
+            done = wait(client, client.post(f"scenarios/{key}/runs", json={"mode": "nearest", "repeats": 1}).json()["id"])
+            assert done["stats"]["chairs"] == {"places": 4, "waiting": waits} and done["stats"]["stuck"] == 0
+            assert (done["stats"]["groups"].get("wheelchair") or {}).get("people", 0) == 4 - waits
+            assert sum(a["people"] for a in done["stats"]["areas"].values()) == head["total"]
+    finally:
+        with db.session() as s:
+            s.get(db.Organization, "initial").stand_id = before
+            s.commit()

@@ -83,6 +83,20 @@ Point = tuple[float, float]
 Ring = Annotated[list[Point], Field(min_length=3, max_length=2000)]
 
 
+class Bay(BaseModel):
+    """Khoang xe lăn, mỗi chỗ gồm người dùng xe lăn và người đi cùng. Xem evac/wheelchair.py."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    left: float
+    right: float
+    rear: float = Field(ge=0)
+    depth: float = Field(gt=0, le=20)
+    lane: float
+    lane_width: float
+    wall: float
+    places: int = Field(ge=1, le=50)
+    door: str
+
+
 class Drawing(BaseModel):
     """Mặt bằng đọc từ bản vẽ, đơn vị mét. Xem evac/drawing.py."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -92,10 +106,14 @@ class Drawing(BaseModel):
     aisles: list[tuple[float, float, float]] = Field(min_length=1, max_length=40)
     seats: list[Point] = Field(min_length=1, max_length=MAX_PEOPLE)
     doors: list[Point] = Field(min_length=1, max_length=24)
+    # không có khoang thì không ghi ra, để mô tả của các mặt bằng đã lưu giữ nguyên
+    bays: list[Bay] = Field([], max_length=10, exclude_if=lambda v: not v)
 
     @model_validator(mode="after")
     def check(self):
-        self.build()
+        built = self.build()
+        if self.bays:  # ghế nhường chỗ cho khoang: bỏ hẳn khỏi mô tả, để số thứ tự ghế ở web và ở lõi luôn là một
+            self.seats = built.seats
         return self
 
     def build(self) -> Stand:
@@ -256,6 +274,7 @@ def stats(runs: list[dict]) -> dict | None:
         "hotspots": combine(spots) if spots else None,
         "incident": {"runs": len(fallen), **{k: fmean(f[k] for f in fallen) for k in ("hit", "cut_off", "rerouted", "last_out")},
                      "last_max": max(f["last_out"] for f in fallen)} if fallen else None,
+        "chairs": next((d["chairs"] for d in done if d.get("chairs")), None),  # chỗ xe lăn, và bao nhiêu xe phải chờ nhân viên
         "count": len(good),
         "stuck": len(done) - len(good),
         "total_time": spread([d["total_time"] for d in good]) if good else None,
@@ -273,7 +292,7 @@ def verdict(runs: list[dict], result: dict | None, limit: float | None) -> dict:
              if r["status"] == "done" and r["summary"] and not r["summary"].get("remaining")]
     return conclude(times, len(runs), result["stuck"] if result else 0, limit,
                     active=any(r["status"] in ("queued", "running") for r in runs),
-                    hotspots=(result or {}).get("hotspots") or [], pairs=(result or {}).get("pairs"))
+                    hotspots=(result or {}).get("hotspots") or [], pairs=(result or {}).get("pairs"), chairs=(result or {}).get("chairs"))
 
 
 def layout(body: Situation) -> dict:
@@ -292,6 +311,7 @@ def describe_layout(stand: Stand, opened: list[str], seats: list[int] | None = N
         "seats": stand.seats if here is None else here,
         "tunnels": stand.tunnels,
         "wells": [asdict(w) for w in stand.wells],
+        "bays": list(stand.bays),
         "zones": zone_sizes(stand, here),
         "usual": nearest_plan(stand, opened),
         "choices": exit_choices(stand, opened),

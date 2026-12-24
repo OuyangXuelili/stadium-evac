@@ -121,10 +121,15 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
             speeds[i] = speeds[j] = min(speeds[i], speeds[j])
             reactions[i] = reactions[j] = max(reactions[i], reactions[j])
     reactions = reactions + [p.tre for p in who]
+    for i, p in enumerate(who):
+        speeds[i] = speeds[i] if p.toc_do is None else p.toc_do
+        reactions[i] = reactions[i] if p.khoi_hanh is None else p.khoi_hanh
 
-    base, target, seated, path, ids = {}, {}, {}, {}, []
+    base, target, seated, path, wide, ids = {}, {}, {}, {}, {}, []  # wide: thân to, không thu nhỏ được khi lách
     for p, speed, reaction in zip(who, speeds, reactions):
-        a = crowd.add(*p.cho, entry(*p.vao), radius, time_gap, wall)
+        a = crowd.add(*p.cho, entry(*p.vao), p.than or radius, time_gap, wall)
+        if p.than:
+            wide[a] = p.than
         base[a], target[a], path[a] = float(speed), p.dich, tuple(p.duong)
         ids.append(a)
         seated[a] = float(reaction)
@@ -148,6 +153,10 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
 
     def pace(a):
         crowd.set_speed(a, base[a], slow.get(a, 1), holding.get(a, 1))
+
+    def squeeze(a, thin):
+        """Thu người lại để lách, hoặc trở về bình thường."""
+        crowd.set_body(a, wide.get(a) or (min(radius, SLIM_RADIUS) if thin else radius), SLIM_PUSH if thin else PUSH)
 
     def along(a, position):
         """(còn bao xa dọc trục, lệch trục bao nhiêu) so với đoạn đang đi."""
@@ -262,7 +271,7 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
                         beside.add(ahead)
             turned = {a for a in waiting.keys() | holding.keys() if waiting.get(a) != holding.get(a)} & here.keys()
             for a in (beside ^ aside) & here.keys() - slim:  # đứng đợi thì nép vào cho người khác đi qua
-                crowd.set_body(a, *((min(radius, SLIM_RADIUS), SLIM_PUSH) if a in beside else (radius, PUSH)))
+                squeeze(a, a in beside)
             aside = beside
             changed |= turned
             holding = waiting
@@ -281,11 +290,11 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
                     if a in slim:
                         slim.remove(a)
                         if a not in aside:
-                            crowd.set_body(a, radius, PUSH)
+                            squeeze(a, False)
                 elif a not in slim and crowd.time - since >= jam and leads(a):
                     slim.add(a)
                     still[a] = here_now, crowd.time
-                    crowd.set_body(a, min(radius, SLIM_RADIUS), SLIM_PUSH)
+                    squeeze(a, True)
 
         if change_goal and crowd.time >= next_check:
             next_check += REROUTE_EVERY

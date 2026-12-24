@@ -143,7 +143,7 @@ class Guide:
 
     def __call__(self, people: dict[int, tuple], time: float) -> dict[int, tuple]:
         """{người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
-        now = {a: (p, int(g)) for a, (p, g, *_) in people.items()}
+        now = {a: (p, int(g)) for a, (p, g, *_) in people.items() if g in self.stand.exits}  # xe lăn đi lối phẳng riêng
         out = {}
         if self.inc.led and self.signs is None and time >= self.at + self.inc.delay:
             self.signs, self.lit = self.choose(now), time

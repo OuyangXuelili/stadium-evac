@@ -15,6 +15,7 @@ from shapely import LineString, MultiPoint, Point, Polygon, STRtree, affinity, b
 
 from . import stairwell
 from .stand import Stand, StandSpec, build_stand
+from .wheelchair import with_bays
 
 ROLES = {"concourse": "hành lang", "aisles": "lối đi", "seats": "ghế", "doors": "cửa", "obstacles": "vật cản"}
 WORDS = {
@@ -274,4 +275,9 @@ def stand_from(spec: dict) -> Stand:
     """Mặt bằng từ bản vẽ, từ mô tả cầu thang giữa hàng ghế hoặc từ các kích thước nhập tay."""
     if "stairs" in spec:
         return build_wells(spec)
+    if spec.get("bays"):
+        try:
+            return with_bays(build_drawing(spec), spec["bays"])
+        except ValueError as e:
+            raise DrawingError(str(e)) from e
     return build_drawing(spec) if "concourse" in spec else build_stand(StandSpec(**spec))

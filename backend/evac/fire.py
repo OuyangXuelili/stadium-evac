@@ -90,6 +90,8 @@ class Escape:
             return {a: way for a, way in found.items() if way}
         out, lanes = {}, self.stand.lanes
         for a, ((x, y), goal, *_) in people.items():
+            if goal not in self.stand.exits:  # xe lăn đi lối phẳng riêng
+                continue
             if y <= 0 or self.area.distance(Point(x, y)) > self.fire.see:
                 continue
             row, ways = self.ways(x, y)

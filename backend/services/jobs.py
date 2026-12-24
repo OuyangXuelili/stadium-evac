@@ -21,6 +21,7 @@ from evac.audience import Person
 from evac.simulate import run as simulate
 from evac.drawing import stand_from
 from evac.viewer import analyse
+from evac.wheelchair import waiting
 
 from db import DATA, Option, Run, engine, session
 
@@ -36,10 +37,11 @@ class Canceled(Exception):
 
 
 def by_mark(db: Path, notes: dict, marks: list[dict], fps: float, limits: dict | None = None) -> dict:
-    """Kết quả theo khu, hạng vé, mức ưu tiên. Lõi ghi notes["group"] đúng thứ tự khán giả, nên ghép được với marks."""
+    """Kết quả theo khu, hạng vé, mức ưu tiên. Lõi ghi notes["group"] đúng thứ tự khán giả, nên ghép được với marks.
+    Các khối xe lăn đứng sau khán giả và không thuộc khu vé nào, kết quả của họ nằm ở nhóm wheelchair."""
     with closing(sqlite3.connect(db)) as c:
         last = {a: f / fps for a, f in c.execute("SELECT id, MAX(frame) FROM trajectory_data GROUP BY id")}
-    agents, stuck = [int(a) for a in notes["group"]], set(notes["stuck"])
+    agents, stuck = [int(a) for a, g in notes["group"].items() if g != "wheelchair"], set(notes["stuck"])
     if len(agents) != len(marks):
         raise ValueError("Số người trong kết quả không khớp danh sách khán giả")
     result = {}
@@ -137,6 +139,7 @@ def _execute(org: str, run_id: str, owner: str, request: dict, seed: int, db: Pa
         **marks,
         "incident": detail["incident"],
         "pairs": detail["pairs"],
+        "chairs": {"places": sum(b["places"] for b in stand.bays), "waiting": waiting(stand, opened)} if stand.bays else None,
         "hotspots": detail["hotspots"],
         "cameras": detail["cameras"],
     })

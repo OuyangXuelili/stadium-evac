@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Frames, TierArea } from '../lib/api'
 import { vi } from '../lib/api'
-import { css, openStage, overlay, paint, pitchSide, placePeople, putArea, sign, standBody } from '../lib/scene3d'
+import { bayPlate, chairPlaces, css, openStage, overlay, paint, pitchSide, placePeople, putArea, standBody } from '../lib/scene3d'
 
 type People = Frames['frames'][number]
 const VIEWS = { back: 'Từ hành lang', pitch: 'Từ sân cỏ', top: 'Từ trên' }
@@ -59,15 +59,10 @@ function build(box: HTMLElement, areas: TierArea[]): { stage: Stage; dispose: ()
     const tint = css(a.layout.wells.length ? '--seat-vip' : '--seat')
     a.layout.seats.forEach((_, i) => seats.setColorAt(i, tint))
     for (const b of a.facts.bays ?? []) {
-      const mid = (b.near + b.far) / 2
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(b.right - b.left, 0.1, b.far - b.near),
-        new THREE.MeshBasicMaterial({ color: css('--focus'), transparent: true, opacity: 0.45, depthWrite: false }))
-      plate.position.set(place.x + (b.left + b.right) / 2, base + height(0, mid) + 1.9, -(place.y + mid))
-      plate.rotation.x = -Math.atan(height(0, 1))
-      const text = sign(`Xe lăn ${b.places} chỗ, đề xuất`, getComputedStyle(document.documentElement).getPropertyValue('--focus').trim(), 760)
-      text.scale.multiplyScalar(1.25)
-      text.position.copy(plate.position).add(new THREE.Vector3(0, 2.6, 0))
-      bays.add(plate, text)
+      const plate = bayPlate(b, height, ', đề xuất', 1.9)
+      plate.position.set(place.x, base, -place.y)
+      plate.traverse((o) => { if (o instanceof THREE.Sprite) o.scale.multiplyScalar(1.25) })
+      bays.add(plate)
     }
     for (const k of a.facts.links ?? []) {
       const hall = new THREE.Mesh(new THREE.BoxGeometry(k.right - k.left, 0.2, k.far - k.near), new THREE.MeshLambertMaterial({ color: css('--link') }))
@@ -77,7 +72,7 @@ function build(box: HTMLElement, areas: TierArea[]): { stage: Stage; dispose: ()
     const title = banner(ink)
     title.sprite.position.set((l + r) / 2, 7, -(near + far) / 2 - 6)
     view.scene.add(group, title.sprite)
-    return { group, height, crowd, title, spots, cameras, label: place.label ?? a.name, seats: a.layout.seats.length }
+    return { group, height, crowd, title, spots, cameras, label: place.label ?? a.name, seats: a.layout.seats.length + chairPlaces(a.layout) }
   })
   view.scene.add(bays, pitchSide(left, right, far, ground))
 

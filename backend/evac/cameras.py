@@ -38,7 +38,7 @@ def view_range(stand: Stand) -> float:
 
 
 def _gates(stand: Stand) -> dict[str, tuple[float, float, float]]:
-    """{lối: (giữa, bề rộng, y)} tại vạch đếm."""
+    """{lối: (giữa, bề rộng, y)} tại vạch đếm. Lối phẳng của khoang xe lăn n mang mã XLn, để số của lối bậc không lệch."""
     if not stand.tunnels:
         return {d: ((b := e.bounds)[0] / 2 + b[2] / 2, b[2] - b[0], -stand.depth) for d, e in stand.exits.items()}
     if stand.wells:
@@ -46,7 +46,13 @@ def _gates(stand: Stand) -> dict[str, tuple[float, float, float]]:
     x0, _, x1, _ = stand.walkable.bounds
     cut = stand.walkable.intersection(LineString([(x0 - 1, -COUNT_LINE), (x1 + 1, -COUNT_LINE)]))
     spans = sorted((g.bounds[0], g.bounds[2]) for g in getattr(cut, "geoms", [cut]))
-    return {str(i + 1): ((a + b) / 2, b - a, -COUNT_LINE) for i, (a, b) in enumerate(spans)}
+    lanes = {f"XL{n}": b["lane"] + b["lane_width"] / 2 for n, b in enumerate(stand.bays, 1)}
+    found, stairs = {}, 0
+    for a, b in spans:
+        code = next((name for name, x in lanes.items() if a <= x <= b), None)
+        stairs += code is None
+        found[code or str(stairs)] = (a + b) / 2, b - a, -COUNT_LINE
+    return found
 
 
 def _seen(points: np.ndarray, x: float, y: float, heading: float, reach: float) -> np.ndarray:
@@ -61,7 +67,7 @@ def place(stand: Stand) -> dict:
     for door, (x, width, y) in _gates(stand).items():
         n = math.ceil(width / COUNTER_WIDTH)
         for k in range(n):
-            cameras.append({"id": f"D{door}" + (f".{k + 1}" if n > 1 else ""), "kind": "count", "door": door,
+            cameras.append({"id": (door if door.startswith("XL") else f"D{door}") + (f".{k + 1}" if n > 1 else ""), "kind": "count", "door": door,
                             "at": [round(x - width / 2 + width * (k + 0.5) / n, 2), round(y, 2)],
                             "height": COUNTER_HEIGHT, "heading": None, "reach": COUNTER_WIDTH / 2,
                             "width": round(width, 2)})

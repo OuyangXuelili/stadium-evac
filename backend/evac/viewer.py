@@ -49,8 +49,9 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         if smooth.max() > peak:
             peak, peak_door = float(smooth.max()), name
 
-    # mỗi người ra cửa nào: cửa gần vị trí cuối cùng nhất
-    last_x = traj.data.sort_values("frame").groupby("id").x.last()
+    # mỗi người ra cửa nào: cửa gần vị trí cuối cùng nhất. Xe lăn đi lối phẳng riêng, đếm ở nhóm wheelchair
+    walk = traj.data[~traj.data.id.isin([int(a) for a, g in notes["group"].items() if g == "wheelchair"])]
+    last_x = walk.sort_values("frame").groupby("id").x.last()
     used = {n: 0 for n in open_exits}
     for x in last_x:
         used[min(open_exits, key=lambda n: abs(stand.exits[n].centroid.x - x))] += 1

@@ -49,6 +49,9 @@ class Nguoi:
     nhom: str | None = None
     di_cung: int | None = None  # vị trí của người đi cùng trong danh sách nguoi
     tre: float = 0.0  # giây cộng thêm trước khi đi, ví dụ đi xuống cầu thang trong nhà
+    than: float | None = None  # bán kính thân nếu khác người đi bộ, ví dụ xe lăn
+    toc_do: float | None = None  # m/s đã biết trước, không rút theo nhóm
+    khoi_hanh: float | None = None  # giây bắt đầu đi đã biết trước, không rút theo phản ứng chung
 
 
 @dataclass(frozen=True)
