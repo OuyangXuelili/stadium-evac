@@ -68,7 +68,7 @@ class Place:
     moc: float | None = None
     gia_lap: bool = False
     nguon: dict = field(default_factory=dict)  # nguồn của mặt bằng, số người, thông số
-    ve: dict = field(default_factory=dict)  # đường bao từng khu, chỉ để vẽ hình; lõi không đọc
+    ve: dict = field(default_factory=dict)  # phần kèm theo để vẽ hình và chạy cả tầng (tier.py); lõi không đọc
 
     @property
     def area(self) -> Polygon:
