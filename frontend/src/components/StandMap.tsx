@@ -14,7 +14,7 @@ type Props = {
   /** Tô ghế theo lối ra được chỉ */
   plan?: Plan
   /** Khoảng lối bậc bị vật rơi chặn */
-  fallen?: Point[]
+  fallen?: Point[][]
   /** Chỉ tô nhóm người này, số thứ tự theo GROUPS */
   group?: number
   /** Bấm vào một điểm của khán đài, tọa độ mét */
@@ -88,7 +88,7 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
         {layout.aisles.map((a, i) => (
           <path key={i} className="stair" d={path(a)} />
         ))}
-        {fallen && <path className="fallen" d={path(fallen)} />}
+        {fallen && <path className="fallen" d={fallen.map(path).join(' ')} />}
         {onPick && <rect className="pick" width={width} height={height} onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect()
           onPick(x0 - PAD + ((e.clientX - box.left) / box.width) * width, y1 + PAD - ((e.clientY - box.top) / box.height) * height)

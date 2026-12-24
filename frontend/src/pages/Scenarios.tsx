@@ -74,13 +74,14 @@ export function Scenarios({ items, heads, product, me }: { items: ScenarioRow[];
             <label>còn mở (m) <input type="number" min={0.8} max={Math.floor(wide(partly.door) * 100 - 1) / 100} step={0.01} required value={partly.width || ''} onChange={(e) => setNarrowed({ ...partly, width: e.target.valueAsNumber || 0 })} /></label>
             <label>phía mở <select value={partly.side} onChange={(e) => setNarrowed({ ...partly, side: e.target.value as Narrowed['side'] })}><option value="trai">trái</option><option value="phai">phải</option></select></label>
           </div>}
-          {product.layout.tunnels && !product.layout.wells.length ? <div className="fire">
+          {product.layout.tunnels ? <div className="fire">
             <label className="check"><input type="checkbox" checked={!!fire} onChange={() => {
               setFallen(null)
               setFire(fire ? null : fireAround((sides[0] + sides[1]) / 2, middle, { kind: 'fire', left: 0, right: 4, row_from: 1, row_to: 4, at: 60, see: 10 }, sides, product.rows))
             }} />Cháy, chọn vùng trên mặt bằng</label>
             {fire && <FireFields value={fire} rows={product.rows} bounds={sides} onChange={setFire} />}
-          </div> : <p className="note">Khu này chưa thử được vùng cháy và vật rơi, vì cầu thang nằm giữa hàng ghế.</p>}
+            {product.layout.wells.length > 0 && <p className="note">Khu này chưa thử được vật rơi có đèn LED, vì cầu thang nằm giữa hàng ghế.</p>}
+          </div> : <p className="note">Vùng cháy và vật rơi chỉ thử được ở khán đài mà mỗi lối bậc có hầm hoặc cầu thang riêng.</p>}
           {product.layout.tunnels && !product.layout.wells.length && <div className="fire">
             <label className="check"><input type="checkbox" checked={!!fallen} onChange={() => {
               setFire(null)

@@ -68,7 +68,8 @@ class Live(Scenarios):
         stand = stand_of(self.scene(data["scenario"], data["version"])[0])
         with readable():
             guide = Guide(stand, Incident(aisle=body.aisle, row_from=body.row_from, row_to=body.row_to,
-                                          at=max(1, body.at)).for_engine(led=True), None)
+                                          at=max(1, body.at)).for_engine(led=True), None,
+                          [d for d in stand.exits if d not in data["scenario"].blocked])
         with gzip.open(path, "rt", encoding="utf-8") as f:
             film = json.load(f)
         frame = film["frames"][min(len(film["frames"]) - 1, int(body.at * film["fps"]))]

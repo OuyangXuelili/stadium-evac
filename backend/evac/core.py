@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 from shapely import Point, Polygon
 
-from .engine import PUSH, Crowd
+from .engine import PUSH, Crowd, overlaps
 from .place import Place, check, length
 
 # Chỉnh theo thí nghiệm 300 người ở ESPRIT arena (validate.py). Lưu lượng qua lối hẹp cao
@@ -182,7 +182,7 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
         g = params["nhom"].get(group) or {}
         return g["toc_do_bac"][way] / g["toc_do"][0] if way and "toc_do_bac" in g else params["he_so_tren_bac"]
 
-    first = {p.duong[0] for p in who} if not incident else set(place.doan)
+    first = {p.duong[0] for p in who} if not incident else {n for n, s in place.doan.items() if s.vung}
     zones = {n: crowd.zone(Polygon(s.vung)) for n, s in place.doan.items() if s.vung and (n in first or n in factor)}
     total, switched = len(base), set()
     entering = set(base)  # chưa vào tới đoạn đầu tiên
@@ -203,14 +203,15 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
                     holding.pop(a, None)
                     entering.discard(a)
                 rest = place.area.difference(incident.area)
-                ways = [g for g in getattr(rest, "geoms", [rest]) if any(g.intersects(Polygon(place.dich[d].vung)) for d in goals)]
+                exits = [e for e in (Polygon(place.dich[d].vung) for d in goals) if not overlaps(e, incident.area)]
+                ways = [g for g in getattr(rest, "geoms", [rest]) if any(g.intersects(e) for e in exits)]
                 cut_off = {a for a, p in crowd.places().items() if not any(g.distance(Point(p)) < 0.02 for g in ways)}
                 for a in cut_off:
                     base[a] = 0.0
                     pace(a)
                 left, last_exit = crowd.count, crowd.time
             next_guide += REROUTE_EVERY
-            for a, (spot, route, goal) in incident({a: (p, target[a]) for a, p in crowd.places().items() if a not in cut_off}, crowd.time).items():
+            for a, (spot, route, goal) in incident({a: (p, target[a], path[a][step[a]:]) for a, p in crowd.places().items() if a not in cut_off}, crowd.time).items():
                 path[a], target[a], step[a] = tuple(route), goal, 0
                 entering.add(a)
                 switched.add(a)

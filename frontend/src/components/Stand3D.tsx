@@ -110,11 +110,13 @@ function hazard(inc: Incident, phase: Phase, height: Height, showLeds: boolean) 
   const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   if (isFire(inc)) {
     // tấm đỏ trong suốt nằm theo độ dốc, chỉ cho biết vùng không đi qua được, không phải hình ngọn lửa
-    const [h0, h1] = [height((l + r) / 2, b), height((l + r) / 2, t)]
+    const [h0, h1] = [b, t].map((y) => Math.max(height(l, y), height(r, y))) // giữa vùng có thể là lòng cầu thang, thấp hơn hàng ghế
     const on = phase !== 'before'
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(r - l, on ? 1.1 : 0.08, Math.hypot(t - b, h1 - h0)), new THREE.MeshBasicMaterial({ color: css('--heat'), transparent: true, opacity: on ? 0.6 : 0.3, depthWrite: false }))
+    const [deep, thick] = [Math.hypot(t - b, h1 - h0) / (t - b), on ? 1.1 : 0.08]
+    const shape = new THREE.Shape(inc.area.map(([x, y]) => new THREE.Vector2(x - (l + r) / 2, (y - (b + t) / 2) * deep)))
+    const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2), new THREE.MeshBasicMaterial({ color: css('--heat'), transparent: true, opacity: on ? 0.6 : 0.3, depthWrite: false }))
     plate.position.set((l + r) / 2, (h0 + h1) / 2 + (on ? 0.6 : 0.15), -(b + t) / 2)
-    plate.rotation.x = Math.atan2(h1 - h0, t - b)
+    plate.rotation.x = Math.atan2(h1 - h0, t - b) - Math.PI / 2
     const text = sign(on ? 'Vùng cháy' : 'Sẽ cháy', `#${css('--heat').getHexString()}`, 380)
     text.position.set((l + r) / 2, Math.max(h0, h1) + 2.6, -(b + t) / 2)
     group.add(plate, text)

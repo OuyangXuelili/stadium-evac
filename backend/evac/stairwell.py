@@ -115,6 +115,18 @@ def floor(spec: dict, wells) -> Polygon:
     return unary_union(parts)
 
 
+def passages(wells, top: float) -> list[Polygon]:
+    """Từng lối đi của khán đài: lối bậc trên và dưới, hai lối phụ, lòng cầu thang, chỗ rẽ."""
+    out = []
+    for w in wells:
+        half = w.aisle / 2
+        out += [box(w.x - half, 0, w.x + half, w.mouth), box(w.x - half, w.landing, w.x + half, top),
+                box(w.x - w.width / 2, w.wall, w.x + w.width / 2, w.back),
+                box(w.x - w.outer, w.mouth, w.x + w.outer, w.wall), box(w.x - w.outer, w.back + 0.2, w.x + w.outer, w.landing),
+                *(box(w.beside(s) - w.side / 2, w.wall, w.beside(s) + w.side / 2, w.back + 0.2) for s in (-1, 1))]
+    return out
+
+
 def goal_of(w: Well) -> Polygon:
     return box(w.x - w.width / 2, w.back - GOAL, w.x + w.width / 2, w.back)
 

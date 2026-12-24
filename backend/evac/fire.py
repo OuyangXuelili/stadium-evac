@@ -7,9 +7,12 @@ Muốn thay bằng mô hình cháy khác thì viết một lớp có cùng at, a
 Nhận: vùng cháy trên mặt bằng, lúc bắt đầu chặn. Trả: ai phải đổi sang lối nào, và vùng bị chặn để vẽ."""
 from dataclasses import asdict, dataclass
 
-from shapely import Point, Polygon, box
+from shapely import Point, Polygon, box, unary_union
 
+from .detour import Detour
 from .hotspots import row_levels
+from .place import Place
+from .stairwell import passages
 from .stand import Stand
 
 # Mét, giả định có căn cứ: tới gần chừng này thì biết lối đã bị cháy chặn. Engineers Australia, Tenability Criteria 2014, trang 15:
@@ -34,27 +37,35 @@ def aisles_hit(stand: Stand, fire: Fire) -> list[int]:
 
 def fire_area(stand: Stand, fire: Fire) -> Polygon:
     """Vùng không đi qua được nữa."""
-    if not stand.tunnels or stand.wells:
-        raise ValueError("Vùng cháy hiện chỉ dùng cho khán đài có hầm riêng ở từng lối bậc")
+    if not stand.tunnels:
+        raise ValueError("Vùng cháy hiện chỉ dùng cho khán đài có hầm riêng hoặc cầu thang riêng ở từng lối bậc")
     levels = row_levels(stand)
     if not 1 <= fire.row_from <= fire.row_to <= len(levels):
         raise ValueError(f"Hàng ghế phải từ 1 đến {len(levels)}")
     low, _, high, _ = stand.walkable.bounds
     if not low <= fire.left < fire.right <= high:
         raise ValueError(f"Vùng cháy phải nằm trong khán đài, từ {low:.1f} đến {high:.1f} m")
-    hit = [stand.aisles[i - 1].bounds for i in aisles_hit(stand, fire)]
     half = (levels[1] - levels[0]) / 2 if len(levels) > 1 else 0.4
-    return box(min([fire.left, *(b[0] - 0.01 for b in hit)]), levels[fire.row_from - 1] - half,
-               max([fire.right, *(b[2] + 0.01 for b in hit)]), levels[fire.row_to - 1] + half)
+    bottom, top = levels[fire.row_from - 1] - half, levels[fire.row_to - 1] + half
+    if stand.wells:
+        # Không lấy hình chữ nhật bao ngoài: chỗ rẽ nằm trên đầu cầu thang, cháy ở đó không chặn lòng cầu thang bên dưới
+        chosen, band = box(fire.left, bottom, fire.right, top), box(low, bottom, high, top)
+        lost = [p.buffer(0.01, join_style="mitre").intersection(band) for p in passages(stand.wells, stand.aisles[0].bounds[3]) if p.intersection(chosen).area > 1e-6]
+        return unary_union([chosen, *lost])
+    hit = [stand.aisles[i - 1].bounds for i in aisles_hit(stand, fire)]
+    return box(min([fire.left, *(b[0] - 0.01 for b in hit)]), bottom, max([fire.right, *(b[2] + 0.01 for b in hit)]), top)
 
 
 class Escape:
     """Lõi hỏi hàm này mỗi 2 giây sau khi cháy: ai đổi sang lối nào."""
 
-    def __init__(self, stand: Stand, fire: Fire):
+    def __init__(self, stand: Stand, fire: Fire, place: Place | None = None):
+        """place: mặt bằng đã đổi sang định dạng chung, để biết lối nào đang đóng. Bắt buộc với khán đài có cầu thang giữa hàng ghế."""
         self.stand, self.fire, self.at, self.area = stand, fire, fire.at, fire_area(stand, fire)
         self.left, self.low, self.right, self.high = self.area.bounds
         self.levels, self.hit = [float(v) for v in row_levels(stand)], set(aisles_hit(stand, fire))
+        self.shut = set(place.chan) if place else set()
+        self.detour = Detour(place, self.area, self.levels) if stand.wells else None
 
     def ways(self, x: float, y: float) -> tuple[float, list[int]]:
         """Hàng ghế để đi ngang, và các lối bậc tới được từ đó mà không phải qua vùng cháy."""
@@ -65,15 +76,20 @@ class Escape:
 
         def free(i):
             lane = self.stand.lanes[i - 1]
-            if i in self.hit and row > self.low:
+            if str(i) in self.shut or i in self.hit and row > self.low:
                 return False
             return not (self.low < row < self.high and min(x, lane) < self.right and max(x, lane) > self.left)
         return row, [i for i in range(1, len(self.stand.lanes) + 1) if free(i)]
 
-    def __call__(self, people: dict[int, tuple[tuple[float, float], str]], time: float) -> dict[int, tuple]:
-        """{người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
+    def __call__(self, people: dict[int, tuple], time: float) -> dict[int, tuple]:
+        """people: {người: (chỗ đứng, đích, các đoạn còn phải đi)}.
+        Trả {người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
+        if self.detour:
+            near = {a: (p, parts) for a, (p, _, parts) in people.items() if self.area.distance(Point(p)) <= self.fire.see}
+            found = {a: self.detour.find(*p) for a, (p, parts) in near.items() if self.detour.cut(*p, parts)}
+            return {a: way for a, way in found.items() if way}
         out, lanes = {}, self.stand.lanes
-        for a, ((x, y), goal) in people.items():
+        for a, ((x, y), goal, *_) in people.items():
             if y <= 0 or self.area.distance(Point(x, y)) > self.fire.see:
                 continue
             row, ways = self.ways(x, y)

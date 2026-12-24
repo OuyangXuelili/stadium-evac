@@ -36,17 +36,18 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
     if unknown := set((plan or {}).values()) - set(open_exits):
         raise ValueError(f"Phieu phan luong dung cua khong mo: {sorted(unknown)}")
     rng = np.random.default_rng(seed)
-    guide = None
-    if isinstance(incident, Fire):
-        guide = Escape(stand, incident)
-    elif incident:
-        guide = Guide(stand, incident, np.random.default_rng(seed + 10_000))
     seats = stand.seats
     if audience is not None:
         if reroute and stand.tunnels:
             raise ValueError("Khán đài có hầm riêng không đổi cửa được sau khi vào lối bậc")
     elif people is not None and people < len(seats):
         seats = [seats[i] for i in sorted(rng.choice(len(seats), people, replace=False))]
+    place = to_place(stand, open_exits, audience, seats, plan, params, way)
+    guide = None
+    if isinstance(incident, Fire):
+        guide = Escape(stand, incident, place)
+    elif incident:
+        guide = Guide(stand, incident, np.random.default_rng(seed + 10_000), open_exits)
     doors = {d: (stand.exits[d].centroid.x, -stand.depth) for d in open_exits}
     widths = door_widths(stand)
 
@@ -56,7 +57,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         return choose_doors(inside, doors, widths, WALK_SPEED, can_switch=lambda p: p[1] <= 0, rng=rng)
 
     return run_place(
-        to_place(stand, open_exits, audience, seats, plan, params, way), out, rng, limit=limit, radius=radius, time_gap=time_gap,
+        place, out, rng, limit=limit, radius=radius, time_gap=time_gap,
         react=react, stall=stall, wall=wall, dt=dt, scale=scale, jam=JAM_TIME,
         change_goal=change if reroute else None, on_progress=on_progress,
         incident=guide)

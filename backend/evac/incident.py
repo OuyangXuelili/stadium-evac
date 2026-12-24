@@ -75,7 +75,9 @@ def power(count: int) -> dict:
 class Guide:
     """Ai phải đi vòng, vòng sang lối nào. Lõi hỏi hàm này mỗi 2 giây sau khi vật rơi."""
 
-    def __init__(self, stand: Stand, inc: Incident, rng):
+    def __init__(self, stand: Stand, inc: Incident, rng, open_exits: list[str] | None = None):
+        """open_exits: các lối đang mở, bỏ trống là mở hết. Không bao giờ chỉ người sang lối đang đóng."""
+        self.open = {int(d) for d in (stand.exits if open_exits is None else open_exits)}
         self.stand, self.inc, self.at = stand, inc, inc.at
         self.area = fallen_area(stand, inc)
         self.levels = [float(v) for v in row_levels(stand)]
@@ -94,7 +96,7 @@ class Guide:
         return any(a.bounds[0] <= x <= a.bounds[2] for a in self.stand.aisles)
 
     def usable(self, y: float) -> list[int]:
-        return [i for i in range(1, len(self.stand.lanes) + 1) if i != self.inc.aisle or not self.above(y)]
+        return [i for i in range(1, len(self.stand.lanes) + 1) if i in self.open and (i != self.inc.aisle or not self.above(y))]
 
     def beside(self, x: float, y: float) -> list[int]:
         """Lối bậc còn dùng được kề bên trái và kề bên phải."""
@@ -139,9 +141,9 @@ class Guide:
                 best = cost, dict(zip(keys, pick))
         return best[1] if best else {}
 
-    def __call__(self, people: dict[int, tuple[tuple[float, float], str]], time: float) -> dict[int, tuple]:
+    def __call__(self, people: dict[int, tuple], time: float) -> dict[int, tuple]:
         """{người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
-        now = {a: (p, int(g)) for a, (p, g) in people.items()}
+        now = {a: (p, int(g)) for a, (p, g, *_) in people.items()}
         out = {}
         if self.inc.led and self.signs is None and time >= self.at + self.inc.delay:
             self.signs, self.lit = self.choose(now), time

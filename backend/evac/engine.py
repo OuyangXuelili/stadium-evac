@@ -42,11 +42,16 @@ class _Writer(jps.SqliteTrajectoryWriter):
             super().write_iteration_state(self.real(simulation))
 
 
+def overlaps(a, b) -> bool:
+    """Hai vùng có phần chung, không tính chạm nhau ở mép."""
+    return a.intersection(b).area > 1e-6
+
+
 class Crowd:
     """Một đám đông đang đi trên một mặt bằng. Đường đi (route) là cặp số do exit_route, row_route trả về."""
 
     def __init__(self, area, dt: float, scale: float = 1, out=None, every: int = 1):
-        self.k, self.floor, self.points = scale, area, []
+        self.k, self.floor, self.points, self.exits = scale, area, [], []
         self.writer = _Writer(area, scale, output_file=out, every_nth_frame=every) if out else None
         self.sim = jps.Simulation(
             model=jps.CollisionFreeSpeedModelV2(), geometry=enlarge(area, scale), dt=dt,
@@ -57,6 +62,7 @@ class Crowd:
         """Đi tới cửa ra. via: các điểm (x, y, cách bao nhiêu mét thì tính là đã qua) phải qua lần lượt."""
         k = self.k
         stage = self.sim.add_exit_stage(enlarge(area, k))
+        self.exits.append(area)
         self.points += [(x, y) for x, y, _ in via]
         chain = [self.sim.add_waypoint_stage((x * k, y * k), reach * k) for x, y, reach in via] + [stage]
         journey = jps.JourneyDescription(chain)
@@ -78,13 +84,15 @@ class Crowd:
 
         JuPedSim không cho điểm dẫn đường hay phần sàn nào nằm rời ra ngoài, nên mỗi phần như vậy được nối
         với sàn chính bằng một khe cụt 2 cm. Người rộng hơn khe nhiều nên không ai lọt qua được."""
-        rest = self.floor.difference(area)
+        # Cửa ra nằm trong vùng thì tách rời, không ai ra được nữa. Chỉ chạm mép thì cửa vẫn dùng được
+        lost = [e for e in {e.wkb: e for e in self.exits}.values() if overlaps(e, area)]
+        rest = self.floor.difference(shapely.unary_union([area, *(e.buffer(0.05) for e in lost)]))
         parts = sorted(getattr(rest, "geoms", [rest]), key=lambda g: -g.area)
         main, bits = parts[0], parts[1:]
         # điểm nằm đúng trên mép cũng bị coi là ở ngoài nên phải nằm hẳn bên trong 2 cm
         inner = shapely.unary_union([g.buffer(-0.02) for g in parts])
         loose = [shapely.Point(p) for p in self.points]
-        loose = bits + [p.buffer(0.02) for p in loose if not inner.covers(p)]
+        loose = bits + lost + [p.buffer(0.02) for p in loose if not inner.covers(p)]
         slits = loose + [shapely.shortest_line(g, main).buffer(0.01, cap_style="square") for g in loose if g.distance(main) > 0]
         self.sim.switch_geometry(enlarge(shapely.unary_union([main, *slits]), self.k))
 

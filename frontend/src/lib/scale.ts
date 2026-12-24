@@ -20,14 +20,33 @@ export function zoneAt({ aisles, zones }: Layout, x: number, y: number) {
   const full = `${i + 1}-${side}-${level}`
   return full in zones ? full : `${i + 1}-${level}`
 }
-/** Vùng bị vật rơi hoặc cháy chặn, để xem trước khi chạy. Cùng cách tính với evac/incident.py và evac/fire.py. */
-export function fallenArea({ aisles, seats }: Layout, f: Omit<Fallen, 'at'> | FireArea): Point[] {
+const rect = (l: number, b: number, r: number, t: number): Point[] => [[l, b], [r, b], [r, t], [l, t]]
+
+/** Từng lối đi của khu có cầu thang giữa hàng ghế, [trái, dưới, phải, trên]. Cùng cách tính với passages() ở evac/stairwell.py. */
+function passages({ aisles, wells }: Layout) {
+  const top = Math.max(...aisles[0].map((p) => p[1]))
+  return wells.flatMap((w) => {
+    const inner = w.width / 2 + 0.165
+    const outer = inner + w.side
+    return [[w.x - w.aisle / 2, 0, w.x + w.aisle / 2, w.mouth], [w.x - w.aisle / 2, w.landing, w.x + w.aisle / 2, top],
+      [w.x - w.width / 2, w.wall, w.x + w.width / 2, w.back], [w.x - outer, w.mouth, w.x + outer, w.wall], [w.x - outer, w.back + 0.2, w.x + outer, w.landing],
+      [w.x - outer, w.wall, w.x - inner, w.back + 0.2], [w.x + inner, w.wall, w.x + outer, w.back + 0.2]]
+  })
+}
+
+/** Vùng bị vật rơi hoặc cháy chặn, để xem trước khi chạy, gồm một hay nhiều mảnh. Cùng cách tính với evac/incident.py và evac/fire.py. */
+export function fallenArea(layout: Layout, f: Omit<Fallen, 'at'> | FireArea): Point[][] {
+  const { aisles, seats } = layout
   const ys = [...new Set(seats.map((p) => p[1]))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2)
   const span = (a: Point[]) => [Math.min(...a.map((p) => p[0])), Math.max(...a.map((p) => p[0]))]
   const xs = 'aisle' in f ? span(aisles[f.aisle - 1]) : [f.left, f.right, ...aisles.map(span).filter(([l, r]) => l < f.right && r > f.left).flat()]
   const half = ys.length > 1 ? (ys[1] - ys[0]) / 2 : 0.4
   const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), ys[f.row_from - 1] - half, ys[Math.min(f.row_to, ys.length) - 1] + half]
-  return [[l, b], [r, b], [r, t], [l, t]]
+  if ('left' in f && layout.wells.length) {
+    const hit = passages(layout).filter(([x0, y0, x1, y1]) => x0 < f.right && x1 > f.left && y0 < t && y1 > b)
+    return [rect(f.left, b, f.right, t), ...hit.map(([x0, y0, x1, y1]) => rect(x0, Math.max(y0, b), x1, Math.min(y1, t)))]
+  }
+  return [rect(l, b, r, t)]
 }
 
 /** Vùng cháy cỡ w × số hàng quanh một điểm, không ra ngoài khán đài. */
