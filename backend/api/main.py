@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, Json, ValidationError
 from sqlalchemy import delete
 
+from api import feeds
 from services import auth
 from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
 from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, Workflow, check
@@ -142,6 +143,7 @@ def create_headcount(w: Service, name: HeadcountName, source: Annotated[Literal[
                      tickets: Annotated[UploadFile | None, File()] = None,
                      gate: Annotated[UploadFile | None, File()] = None,
                      camera: Annotated[UploadFile | None, File()] = None,
+                     events: Annotated[UploadFile | None, File()] = None,
                      groups: Annotated[Json[dict[str, int]] | None, Form()] = None, fill: Annotated[bool, Form()] = False):
     """source=mix: groups là số người từng nhóm, fill=true thì ghế còn lại chia theo tỷ lệ nhóm tuổi."""
     auth.require(w.actor, "engineer")
@@ -153,19 +155,19 @@ def create_headcount(w: Service, name: HeadcountName, source: Annotated[Literal[
     elif source == "files":
         if not tickets:
             raise HTTPException(422, "Cần file vé")
-        files = uploaded(tickets, gate, camera)
+        files = uploaded(tickets, gate, camera, events)
     return w.create_headcount(name.strip(), source, files, groups, fill)
 
 
-def uploaded(tickets, gate, camera):
+def uploaded(tickets, gate, camera, events):
     return {k: f.file.read(counting.MAX_CSV + 1) for k, f in
-            (("tickets", tickets), ("gate", gate), ("camera", camera)) if f}
+            (("tickets", tickets), ("gate", gate), ("camera", camera), ("events", events)) if f}
 
 
 @api.post("/headcounts/check")
 def check_files(w: Service, tickets: Annotated[UploadFile, File()], gate: Annotated[UploadFile | None, File()] = None,
-                camera: Annotated[UploadFile | None, File()] = None):
-    return w.check_files(uploaded(tickets, gate, camera))
+                camera: Annotated[UploadFile | None, File()] = None, events: Annotated[UploadFile | None, File()] = None):
+    return w.check_files(uploaded(tickets, gate, camera, events))
 
 
 def sample_files(w, wrong_camera=False):
@@ -174,10 +176,28 @@ def sample_files(w, wrong_camera=False):
 
 
 @api.get("/headcounts/sample/{kind}.csv")
-def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-wrong"]):
+def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-wrong", "events"]):
     data = sample_files(w, kind == "camera-wrong")[kind.split("-")[0]]
-    name = {"tickets": "ve", "gate": "quet-cong", "camera": "camera", "camera-wrong": "camera-lech-10"}[kind]
+    name = {"tickets": "ve", "gate": "quet-cong", "camera": "camera", "camera-wrong": "camera-lech-10", "events": "su-kien"}[kind]
     return Response(data, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+
+
+Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class Moment(BaseModel):
+    at: Clock
+    name: str = Field(min_length=1, max_length=120)
+
+
+@api.get("/headcounts/{key}/at/{at}")
+def count_at(w: Service, key: str, at: Clock):
+    return w.count_at(key, counting.minute(at))
+
+
+@api.post("/headcounts/{key}/snapshot")
+def snapshot(w: Service, key: str, body: Moment):
+    return w.snapshot(key, counting.minute(body.at), body.name.strip())
 
 
 class Choice(BaseModel):
@@ -260,9 +280,19 @@ def engine_input(w: Service, key: str, order: str | None = None, head_start: flo
     """Đúng gói dữ liệu engine sẽ nhận, để đối chiếu hoặc chạy bằng engine khác. order: thứ tự ưu tiên, dấu / là cùng đợt, dấu phẩy là đợt sau.
     Ví dụ order=nguy_hiem/khuyet_tat,vip&head_start=30"""
     auth.require(w.actor, "engineer")
-    wanted = {"order": [level.split("/") for level in order.split(",")], "head_start": head_start} if order else None
-    packed = w.engine_input(key, wanted)
+    packed = w.engine_input(key, levels(order, head_start))
     return packed.model_dump() | {"sha256": packed.fingerprint()}
+
+
+def levels(order: str | None, head_start: float | None):
+    return {"order": [level.split("/") for level in order.split(",")], "head_start": head_start} if order else None
+
+
+@api.get("/scenarios/{key}/guests.csv")
+def guests_csv(w: Service, key: str, order: str | None = None, head_start: float | None = None):
+    """Danh sách khách lúc sự cố kèm mức ra và lối đề xuất. order viết như ở engine-input."""
+    return Response(w.guests_csv(key, levels(order, head_start)), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="danh-sach-khach.csv"'})
 
 
 @api.post("/scenarios/{key}/runs", status_code=202)
@@ -332,6 +362,11 @@ def option(w: Service, key: str):
     return w.describe(w.find(Option, key))
 
 
+@api.get("/options/{key}/runs.csv")
+def runs_csv(w: Service, key: str):
+    return Response(w.runs_csv(key), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="ket-qua-tung-luot.csv"'})
+
+
 @api.post("/options/{key}/cancel")
 def cancel(w: Service, key: str):
     return w.cancel(key)
@@ -371,4 +406,5 @@ def frames(w: Service, key: str):
     return Response(path.read_bytes(), media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
+api.include_router(feeds.router(Service))
 app.include_router(api)

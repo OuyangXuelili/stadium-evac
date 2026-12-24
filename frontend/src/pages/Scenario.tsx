@@ -49,6 +49,7 @@ function Launch({ data, rows, onStarted }: { data: ScenarioPage; rows: number; o
             <td>{zoneName(z, rows)}</td><td className="num">{vi(n)}</td>
             <td><select aria-label={`Lối ra cho ${zoneName(z, rows)}`} value={plan[z]} onChange={(e) => setEdits({ ...edits, [z]: e.target.value })}>
               {layout.choices[z].map((d) => <option key={d}>{d}</option>)}</select></td></tr>)}</tbody></table>}
+        {data.headcount && <p className="note"><a href={`/api/v1/scenarios/${scenario.id}/guests.csv${priority ? `?order=${priority.order.map((l) => l.join('/')).join(',')}&head_start=${priority.head_start}` : ''}`}>Tải danh sách khách</a>: ghế, nhóm, mức ra, lối đề xuất của từng người.</p>}
         <OrderFields fire={!!scenario.incident} vip={data.areas.some((a) => a.seat_class === 'vip')} value={priority} onChange={setPriority} />
         <label><span>Số lượt mỗi cách đi</span><input type="number" min={1} max={65} value={repeats || ''} onChange={(e) => setRepeats(e.target.valueAsNumber || 0)} /></label>
         <p className="note">Mỗi lượt đổi tốc độ và thời gian phản ứng của khán giả. Cần ít nhất 10 lượt. Nếu kết quả còn dao động, trang sẽ báo cần chạy thêm bao nhiêu.
@@ -78,6 +79,7 @@ function History({ options, engineer, reload }: { options: Option[]; engineer: b
         <span>{isActive(o) ? <>Xong {done} trong {o.runs.length} lượt<progress aria-label="Số người đã ra, gộp mọi lượt" max={o.people * o.runs.length} value={out} /></>
           : <span className={tone(o.verdict)}>{verdictText(o.verdict, o.stats)}</span>}
           {failed.length > 0 && <small className="bad">{failed.length} lượt lỗi: {failed[0].error}</small>}</span>
+        {done > 0 && <a href={`/api/v1/options/${o.id}/runs.csv`}>Tải CSV</a>}
         {engineer && isActive(o) && <button onClick={() => act(o, 'cancel')}>Hủy</button>}
         {engineer && !isActive(o) && failed.length > 0 && !o.stale && !o.old_core && <button onClick={() => act(o, 'retry')}>Chạy lại lượt lỗi</button>}
       </li>

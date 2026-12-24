@@ -1,6 +1,7 @@
 import gzip
 import json
 import uuid
+from collections import Counter
 from contextlib import contextmanager
 from time import time
 
@@ -16,6 +17,7 @@ from evac.zones import usual_exit, zone_of
 from . import dataset, engine_input, headcount as counting
 from .acceptance import MAX_RUNS
 from .auth import audit, require
+from .export import guests_csv, runs_csv
 from .situation import Incident, Narrowed, Priority, door_plan, narrow
 from .simulation import CORE, MIN_RUNS, AnySpec, OptionRequest, Situation, build_option, cameras_of, describe_layout, stand_of, view
 
@@ -149,6 +151,7 @@ class Workflow:
         walking = len(counting.walkers(dataset.people(self.s, item.id))) if groups.get("wheelchair") and ready else sum(groups.values())
         return result | {"total": sum(groups.values()) if ready else None,
                          "simulated": walking if ready else None,
+                         "events": item.source in ("files", "sample", "api") and dataset.event_span(self.s, item.id),
                          "stale": current is not None and item.version_id != current}
 
     def create_headcount(self, name, source, files=None, counts=None, fill=False):
@@ -168,17 +171,20 @@ class Workflow:
             dataset.save_audience(self.s, item, people, "share")
         else:
             found = counting.count(built, files["tickets"], files.get("gate"), files.get("camera"),
-                                   dataset.classes(self.s, version.id))
-            for key in ("sold", "scanned", "camera", "chosen", "notes"):
-                setattr(item, key, found[key])
-            self.s.add(item)
-            self.s.flush()
-            dataset.save_import(self.s, item, found)
-            if item.chosen:
-                self.settle(item, built)
+                                   dataset.classes(self.s, version.id), files.get("events"))
+            self.save_count(item, found, built)
         self.s.flush()
         audit(self.s, self.actor, "headcount", item.id)
         return self.headcount(item)
+
+    def save_count(self, item, found, built):
+        for key in ("sold", "scanned", "camera", "chosen", "notes"):
+            setattr(item, key, found[key])
+        self.s.add(item)
+        self.s.flush()
+        dataset.save_import(self.s, item, found)
+        if item.chosen:
+            self.settle(item, built)
 
     def settle(self, item, built):
         tickets = dataset.tickets(self.s, item.id)
@@ -194,10 +200,39 @@ class Workflow:
         _, version = self.product_stand()
         try:
             found = counting.count(stand_of(version.spec), files["tickets"], files.get("gate"), files.get("camera"),
-                                   dataset.classes(self.s, version.id))
+                                   dataset.classes(self.s, version.id), files.get("events"))
         except counting.Rejected as e:
             return {"ok": False, "issues": e.issues}
         return {"ok": True, "issues": []} | {k: found[k] for k in ("sold", "scanned", "camera", "gap", "chosen", "notes")}
+
+    def count_at(self, key, at):
+        """Ai đang ở đâu tại phút at, theo khu và nhóm tuổi."""
+        item = self.find(Headcount, key)
+        check(dataset.event_span(self.s, item.id), "Lần chốt này không có file sự kiện")
+        return {"at": counting.clock(at), "rows": dataset.count_at(self.s, item.id, at)}
+
+    def snapshot(self, key, at, name):
+        """Lần chốt mới chỉ gồm người đang ngồi ở ghế tại phút at. Kịch bản dùng nó như mọi lần chốt khác."""
+        require(self.actor, "engineer")
+        item, rows = self.find(Headcount, key), self.count_at(key, at)["rows"]
+        people, away = dataset.seated(self.s, item.id, at), Counter()
+        for r in rows:
+            away[r["status"]] += r["people"]
+        if not people:
+            raise HTTPException(422, f"Lúc {counting.clock(at)} chưa có ai ngồi ở ghế")
+        notes = [f"Lúc {counting.clock(at)}: {len(people)} người ở ghế, {away['roi_ghe']} người đã rời ghế, "
+                 f"{away['da_vao']} người vào sân nhưng chưa ngồi. Chỉ người ở ghế được đưa vào mô phỏng"]
+        if alone := sum(p["group"] in ("child", "assisted") and p["mate"] is None for p in people):
+            notes.append(f"{alone} trẻ em hoặc người cần đi kèm đang ngồi mà không có người đi cùng ở ghế")
+        new = Headcount(organization_id=self.org, version_id=item.version_id, author_id=self.actor.user_id, name=name,
+                        source="events", created=time(), sold=item.sold, scanned=item.scanned, chosen="tickets",
+                        notes=notes, groups=counting.group_sizes(people), at=at, origin_id=item.id)
+        self.s.add(new)
+        self.s.flush()
+        dataset.save_audience(self.s, new, people, "ticket")
+        self.s.flush()
+        audit(self.s, self.actor, "snapshot", new.id)
+        return self.headcount(new)
 
     def choose(self, key, source, reason):
         item = self.find(Headcount, key)
@@ -391,6 +426,25 @@ class Workflow:
                 crowd and dataset.seats(self.s, version.id), dataset.areas(self.s, version.id),
                 scenario.narrowed, scenario.incident, Priority(**priority) if priority else None)
 
+    def guests(self, key, priority=None):
+        """Từng người trong kịch bản: ghế, nhóm, mức ra và lối đề xuất. Lấy đúng gói dữ liệu engine nhận nên số người luôn khớp."""
+        packed, data = self.engine_input(key, priority), self.scenario(key)
+        check(packed.audience, "Kịch bản chỉ đặt số người, chưa có danh sách từng ghế. Hãy chọn một lần chốt khán giả")
+        scenario, version = data["scenario"], data["version"]
+        built, classes = stand_of(packed.spec), {a.name: a.seat_class for a in packed.areas}
+        labels, plan = seat_labels(built), self.suggest(scenario, version, self.audience(scenario))
+        rows = []
+        for wait, group in ((False, packed.audience), (True, packed.waiting)):
+            for p in group:
+                rows.append({"khu": p.area, "hang_ve": classes[p.area], "ghe": labels[p.seat], "nhom": p.group,
+                             "di_cung_ghe": labels[p.mate] if p.mate is not None else "", "muc_ra": p.rank + 1,
+                             "loi_de_xuat": "" if wait else plan[zone_of(built, *built.seats[p.seat])], "nhan_vien_dua": "co" if wait else ""})
+        return sorted(rows, key=lambda r: (r["muc_ra"], r["khu"], r["ghe"]))
+
+    def guests_csv(self, key, priority=None):
+        require(self.actor, "engineer")
+        return guests_csv(self.guests(key, priority))
+
     @staticmethod
     def old_core(option):
         """Có lượt chạy bằng lõi khác bản hiện tại: không trộn thêm lượt mới vào, phải chạy lại từ đầu."""
@@ -507,6 +561,12 @@ class Workflow:
         if scenario:
             result["context"] = scenario.name
         return dict(result, approval=approval, scenario_id=option.scenario_id, stale=stale, old_core=self.old_core(option))
+
+    def runs_csv(self, key):
+        option = self.find(Option, key)
+        data = self.scenario(option.scenario_id)
+        facts = self.find(Stand, data["version"].stand_id).facts or {}
+        return runs_csv(self.describe(option), facts.get("limit"))
 
     def options(self, scenario_id=None, sheets=False):
         query = self.query(Option).order_by(Option.created.desc())

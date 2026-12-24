@@ -1,8 +1,13 @@
-"""Các hàm chỉ đọc để agent tra số liệu (việc 08/01). Chưa nối mô hình ngôn ngữ nào.
+"""Các hàm để agent tra số liệu và soạn kịch bản nháp. Không hàm nào ghi vào database. Chưa nối mô hình ngôn ngữ nào.
 
 Agent chỉ được nói số có trong kết quả trả về ở đây. Không có số thì hàm trả about = "chưa có" kèm lý do, agent nói lại đúng
 như vậy, không tự ước lượng. Hàm nào cũng đi qua Workflow nên theo đúng quyền và đúng khu của người đang hỏi.
 """
+from collections import Counter
+
+from fastapi import HTTPException
+
+from . import headcount as counting
 from .workflow import Workflow
 
 MODES = {"nearest": "khán giả tự đi", "plan": "theo phiếu", "led": "LED đổi hướng"}
@@ -110,4 +115,77 @@ def crowding(w: Workflow, scenario: str, mode: str = "nearest", top: int = 5) ->
         for h in sorted(spots, key=lambda h: -h["wait"])[:max(1, min(top, 20))]], "evidence": {"option": option["id"]}}
 
 
-TOOLS = {f.__name__: f for f in (stand, scenarios, result, compare, crowding)}
+def head(w: Workflow, name: str) -> dict | None:
+    return next((h for h in w.headcounts() if name in (h["id"], h["name"])), None)
+
+
+def audience(w: Workflow, name: str | None = None) -> dict:
+    """Số khán giả đã chốt theo nhóm. Không nêu tên thì lấy lần chốt mới nhất."""
+    found = head(w, name) if name else next(iter(w.headcounts()), None)
+    if not found:
+        return missing(f"Không có lần chốt khán giả tên “{name}”" if name else "Chưa chốt khán giả lần nào")
+    if found["total"] is None:
+        return missing("Vé và camera lệch nhau, kỹ sư chưa chọn số để chốt")
+    return {"about": found["name"], "people": found["total"], "simulated": found["simulated"], "sold": found["sold"], "scanned": found["scanned"],
+            "camera": found["camera"], "groups": {PEOPLE[g]: n for g, n in found["groups"].items()}, "old_layout": found["stale"],
+            "warnings": found["notes"], "evidence": {"headcount": found["id"]}}
+
+
+def audience_at(w: Workflow, name: str, at: str) -> dict:
+    """Ai đang ở đâu lúc xảy ra sự cố, theo file sự kiện. at: giờ:phút, ví dụ 19:45."""
+    found = head(w, name)
+    if not found:
+        return missing(f"Không có lần chốt khán giả tên “{name}”")
+    if not found["events"]:
+        return missing("Lần chốt này không có file sự kiện nên không biết ai ở ghế theo giờ")
+    if not counting.CLOCK.fullmatch(at):
+        return missing(f"“{at}” không phải giờ:phút")
+    when = counting.minute(at)
+    first, last = found["events"]
+    rows, where, groups = w.count_at(found["id"], when)["rows"], Counter(), Counter()
+    for r in rows:
+        where[r["status"]] += r["people"]
+        if r["status"] == "trong_ghe":
+            groups[PEOPLE[r["person_group"]]] += r["people"]
+    return {"about": f"{found['name']} lúc {at}", "in_seat": where["trong_ghe"], "left_seat": where["roi_ghe"], "inside_not_seated": where["da_vao"],
+            "not_arrived": where["chua_vao"], "in_seat_groups": dict(groups), "evidence": {"headcount": found["id"]},
+            "warnings": [] if first <= when <= last else [f"Ngoài khoảng có dữ liệu, từ {counting.clock(first)} đến {counting.clock(last)}"]}
+
+
+def exits(w: Workflow, scenario: str) -> dict:
+    """Phiếu đề xuất của kịch bản đưa bao nhiêu người ra mỗi lối. Đây là đề xuất, chưa phải kết quả mô phỏng."""
+    found = pick(w, scenario)
+    if not found:
+        return missing(f"Không có kịch bản tên “{scenario}”")
+    rows = w.guests(found["id"])
+    return {"about": f"{found['name']}, phiếu đề xuất", "people": sum(not r["nhan_vien_dua"] for r in rows),
+            "by_exit": dict(sorted(Counter(r["loi_de_xuat"] for r in rows if not r["nhan_vien_dua"]).items())),
+            "need_staff": sum(bool(r["nhan_vien_dua"]) for r in rows), "blocked_exits": found["blocked"], "evidence": {"scenario": found["id"]}}
+
+
+def draft(w: Workflow, name: str, audience: str, blocked: list[str]) -> dict:
+    """Soạn kịch bản nháp. Không lưu, không chạy: người dùng xem rồi tự bấm tạo."""
+    found, layout = head(w, audience), w.product()["layout"]
+    if not found or found["total"] is None or found["stale"]:
+        return missing(f"Không có lần chốt khán giả “{audience}” dùng được trên mặt bằng hiện tại")
+    if wrong := [d for d in blocked if d not in layout["exits"]]:
+        return missing(f"Không có lối {', '.join(wrong)}. Các lối: {', '.join(layout['exits'])}")
+    if len(set(blocked)) == len(layout["exits"]):
+        return missing("Phải còn ít nhất một lối mở")
+    return {"about": "bản nháp, chưa lưu", "needs_confirmation": True, "people": found["simulated"],
+            "scenario": {"name": name, "headcount_id": found["id"], "blocked": sorted(set(blocked))}}
+
+
+def call(w: Workflow, tool: str, arguments: dict) -> dict:
+    """Cửa duy nhất agent đi qua. Gọi sai hay không đủ quyền thì trả lý do, không làm hỏng cuộc trò chuyện."""
+    if tool not in TOOLS:
+        return missing(f"Không có hàm {tool}")
+    try:
+        return TOOLS[tool](w, **arguments)
+    except TypeError:
+        return missing(f"Gọi {tool} thiếu hoặc sai tham số")
+    except HTTPException as e:
+        return missing(str(e.detail))
+
+
+TOOLS = {f.__name__: f for f in (stand, scenarios, result, compare, crowding, audience, audience_at, exits, draft)}

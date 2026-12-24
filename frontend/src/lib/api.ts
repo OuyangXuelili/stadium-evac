@@ -53,7 +53,7 @@ export type Group = 'adult' | 'young' | 'older' | 'child' | 'assisted' | 'wheelc
 export type Headcount = {
   id: string
   name: string
-  source: 'full' | 'files' | 'sample' | 'mix'
+  source: 'full' | 'files' | 'sample' | 'mix' | 'events'
   created: number
   sold: number | null
   scanned: number | null
@@ -64,6 +64,9 @@ export type Headcount = {
   groups: Partial<Record<Group, number>> | null
   total: number | null
   simulated: number | null
+  /** Phút đầu và phút cuối có người vào, rời ghế. */
+  events: [number, number] | null | false
+  at: number | null
   stale: boolean
 }
 type Spread = { mean: number; min: number; max: number }
@@ -97,8 +100,10 @@ export type Narrowed = { door: string; width: number; side: 'trai' | 'phai' }
 export type Tier = 'nguy_hiem' | 'khuyet_tat' | 'vip'
 /** Các đợt ra; ai không thuộc đợt nào thì ra cuối. head_start: mỗi đợt sau được báo chậm hơn chừng này giây. */
 export type Priority = { order: Tier[][]; head_start: number }
+/** Số người theo khu, nhóm và chỗ đang đứng tại một giờ. */
+export type AtRow = { area: string; seat_class: SeatClass; status: 'trong_ghe' | 'roi_ghe' | 'da_vao' | 'chua_vao'; person_group: Group; people: number }
 /** Một dòng sai trong file nhập */
-export type Issue = { file: 'tickets' | 'gate' | 'camera'; line: number; message: string }
+export type Issue = { file: 'tickets' | 'gate' | 'camera' | 'events'; line: number; message: string }
 /** Vật rơi chặn một khoảng lối bậc. Hàng 1 gần lối ra nhất, at là giây sau hiệu lệnh. */
 export type Fallen = { aisle: number; row_from: number; row_to: number; at: number }
 export type Lamp = { id: string; aisle: number; side: 'trai' | 'phai' | 'ham'; at: Point; to: number; shut: boolean }

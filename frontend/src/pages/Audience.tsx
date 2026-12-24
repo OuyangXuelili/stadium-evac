@@ -1,13 +1,16 @@
 import { useState } from 'react'
 import { call, GROUPS, vi } from '../lib/api'
-import type { Group, Headcount, Issue, Me } from '../lib/api'
+import type { AtRow, Group, Headcount, Issue, Me } from '../lib/api'
 import { Form } from '../lib/Load'
 
 const SOURCES = { full: 'Kín ghế', files: 'Từ vé và camera', mix: 'Đặt số từng nhóm', sample: 'Dữ liệu giả lập' }
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+const PLACES = { trong_ghe: 'Ở ghế', roi_ghe: 'Đã rời ghế', da_vao: 'Vào sân, chưa ngồi', chua_vao: 'Chưa vào' }
 const FILES: [string, string, string, boolean][] = [
   ['tickets', 'File vé', 'Ghế, loại vé, cần hỗ trợ gì', true],
   ['gate', 'File quét cổng', 'Ai đã vào sân', false],
   ['camera', 'File camera', 'Số người vào, ra ở từng lối', false],
+  ['events', 'File sự kiện', 'Giờ quét vé, quét mặt, vào ghế, rời ghế', false],
 ]
 
 /** Kiểm file trước khi chốt: hiện mọi dòng sai để sửa một lần. */
@@ -43,6 +46,33 @@ function Choose({ item, reload }: { item: Headcount; reload: () => void }) {
   </div>
 }
 
+/** Đổi giờ sự cố thì danh sách khách đổi theo. */
+function AtTime({ item, me, reload }: { item: Headcount; me: Me; reload: () => void }) {
+  const [first, last] = item.events as [number, number]
+  const [at, setAt] = useState(clock(last))
+  const [found, setFound] = useState<{ at: string; rows: AtRow[] } | null>(null)
+  const states = Object.keys(PLACES) as (keyof typeof PLACES)[]
+  const count = (area: string, state: string) => found!.rows.filter((r) => (!area || r.area === area) && r.status === state).reduce((n, r) => n + r.people, 0)
+  const areas = found ? [...new Set(found.rows.map((r) => r.area))] : []
+  return <div className="choose">
+    <Form button="Xem lúc này" save={async (v) => setFound(await call(`/headcounts/${item.id}/at/${v.get('at')}`))}>
+      <label><span>Giờ xảy ra sự cố</span><input type="time" name="at" required value={at} onChange={(e) => {
+        setAt(e.target.value)
+        setFound(null)
+      }} /><small>Có dữ liệu từ {clock(first)} đến {clock(last)}</small></label>
+    </Form>
+    {found && <>
+      <div className="scroll" tabIndex={0} role="region" aria-label={`Khán giả lúc ${found.at}`}><table>
+        <thead><tr><th>Khu</th>{states.map((s) => <th key={s} className="num">{PLACES[s]}</th>)}</tr></thead>
+        <tbody>{[...areas, ...(areas.length > 1 ? [''] : [])].map((a) => <tr key={a}><td>{a === 'chung' ? 'Cả khu' : a || 'Cộng'}</td>{states.map((s) => <td key={s} className="num">{vi(count(a, s))}</td>)}</tr>)}</tbody></table></div>
+      {me.role === 'engineer' && count('', 'trong_ghe') > 0 && <Form button={`Dùng ${vi(count('', 'trong_ghe'))} người ở ghế cho kịch bản`} save={async () => {
+        await call(`/headcounts/${item.id}/snapshot`, { at: found.at, name: `${item.name}, lúc ${found.at}`.slice(0, 120) })
+        reload()
+      }}>{null}</Form>}
+    </>}
+  </div>
+}
+
 export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; reload: () => void }) {
   const [source, setSource] = useState<keyof typeof SOURCES>('full')
   const [issues, setIssues] = useState<Issue[]>([])
@@ -60,7 +90,7 @@ export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; re
         full: 'Mọi ghế có người. Chia nhóm theo tỷ lệ đếm được ở một sân vận động Canada, cộng 1% người cần đi kèm.',
         files: 'Lệch không quá 5% thì hệ thống lấy số camera. Lệch hơn thì bạn chọn nguồn và ghi lý do.',
         mix: 'Tự đặt số người từng nhóm để lập kịch bản. Trẻ em, người cần đi kèm và người dùng xe lăn luôn có một người lớn ngồi cạnh.',
-        sample: 'Hệ thống tự sinh ba file để thử khi chưa có dữ liệu của sân: bán 97% vé, 3% người mua không đến, camera đếm hụt 1%.',
+        sample: 'Hệ thống tự sinh bốn file để thử khi chưa có dữ liệu của sân: bán 97% vé, 3% người mua không đến, camera đếm hụt 1%, 8% rời ghế lúc giữa trận rồi quay lại.',
       }[source]}</p>
       <Form key={source} button="Chốt số người" save={async (v) => {
         v.set('source', source)
@@ -89,11 +119,11 @@ export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; re
           <label className="check"><input type="checkbox" name="fill" />Các ghế còn lại chia theo tỷ lệ nhóm tuổi</label></>}
       </Form>
       {issues.length > 0 && <Issues items={issues} />}
-      {source === 'files' && <p className="note">File mẫu: <a href="/api/v1/headcounts/sample/tickets.csv">vé</a>, <a href="/api/v1/headcounts/sample/gate.csv">quét cổng</a>, <a href="/api/v1/headcounts/sample/camera.csv">camera</a>, <a href="/api/v1/headcounts/sample/camera-wrong.csv">camera cố ý lệch 10%</a>.</p>}
+      {source === 'files' && <p className="note">File mẫu: <a href="/api/v1/headcounts/sample/tickets.csv">vé</a>, <a href="/api/v1/headcounts/sample/gate.csv">quét cổng</a>, <a href="/api/v1/headcounts/sample/camera.csv">camera</a>, <a href="/api/v1/headcounts/sample/camera-wrong.csv">camera cố ý lệch 10%</a>, <a href="/api/v1/headcounts/sample/events.csv">sự kiện</a>.</p>}
     </section>}
     {!items.length && <p className="note">Chưa chốt lần nào.</p>}
     {items.map((h) => <section key={h.id} className="count">
-      <div className="bar"><h2>{h.name}</h2><span className="note">{SOURCES[h.source]}, {new Date(h.created * 1000).toLocaleString('vi')}</span></div>
+      <div className="bar"><h2>{h.name}</h2><span className="note">{h.source === 'events' ? `Danh sách lúc ${clock(h.at!)}` : SOURCES[h.source]}, {new Date(h.created * 1000).toLocaleString('vi')}</span></div>
       {h.stale && <p className="bad">Chốt trên mặt bằng cũ, không dùng được nữa.</p>}
       {h.source !== 'full' && h.source !== 'mix' && <dl className="facts row">
         <div><dt>Vé đã bán</dt><dd>{h.sold == null ? '–' : vi(h.sold)}</dd></div>
@@ -105,6 +135,7 @@ export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; re
         <Groups groups={h.groups} total={h.total} />
         {h.simulated !== h.total && <p className="bad">{vi(h.total - h.simulated!)} người dùng xe lăn và đi kèm chưa mô phỏng được, vì mặt bằng chưa có khu xe lăn và lối không bậc. Họ nằm trong phiếu hỗ trợ.</p>}
       </>}
+      {h.events && !h.stale && <AtTime item={h} me={me} reload={reload} />}
       {h.notes.length > 0 && <ul className="notes">{h.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
     </section>)}
   </>
