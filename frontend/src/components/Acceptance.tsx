@@ -6,15 +6,16 @@ import { gains } from '../lib/pairs'
 /** Mỗi kịch bản một kết quả: lấy phiếu khi tự đi không đạt, hoặc khi phiếu nhanh hơn ở mọi cặp lượt. */
 function chosen(options: Option[]) {
   const self = options.find((o) => o.request.mode === 'nearest')
-  const plan = options.find((o) => o.request.mode === 'plan')
+  const plan = options.find((o) => o.request.mode !== 'nearest')
   if (!self || !plan) return { option: self ?? plan, why: '' }
   const pairs = gains(self, plan)
+  const by = plan.request.mode === 'led' ? 'LED' : 'Phiếu'
   const failed = (o: Option) => o.verdict.state === 'over' || o.verdict.state === 'stuck'
   if (failed(self) && !failed(plan)) return { option: plan, why: 'Khán giả tự đi thì không đạt.' }
-  if (failed(self)) return { option: self, why: 'Đi theo phiếu cũng không đạt.' }
-  if (pairs.length < plan.verdict.needed) return { option: self, why: 'Chưa đủ cặp lượt để nói phiếu nhanh hơn.' }
-  if (passed(plan.verdict) && pairs.every((g) => g > 0)) return { option: plan, why: 'Phiếu nhanh hơn ở mọi cặp lượt.' }
-  return { option: self, why: 'Phiếu không nhanh hơn ở mọi cặp lượt nên không cần dùng.' }
+  if (failed(self)) return { option: self, why: `${by === 'LED' ? 'Có LED' : 'Đi theo phiếu'} cũng không đạt.` }
+  if (pairs.length < plan.verdict.needed) return { option: self, why: `Chưa đủ cặp lượt để nói ${by === 'LED' ? by : 'phiếu'} nhanh hơn.` }
+  if (passed(plan.verdict) && pairs.every((g) => g > 0)) return { option: plan, why: `${by} nhanh hơn ở mọi cặp lượt.` }
+  return { option: self, why: `${by} không nhanh hơn ở mọi cặp lượt.` }
 }
 
 export function Acceptance({ options, engineer, reload }: { options: Option[]; engineer: boolean; reload: () => void }) {

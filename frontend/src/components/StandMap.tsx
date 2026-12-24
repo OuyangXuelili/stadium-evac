@@ -11,6 +11,8 @@ type Props = {
   heat?: Heat
   /** Tô ghế theo lối ra được chỉ */
   plan?: Plan
+  /** Khoảng lối bậc bị vật rơi chặn */
+  fallen?: Point[]
   onToggleDoor?: (door: string) => void
   label: string
 }
@@ -18,7 +20,7 @@ type Props = {
 const PAD = 0.4
 
 /** Mặt bằng khán đài. Nền và cửa là SVG, người vẽ bằng canvas vì có thể tới vài nghìn chấm. */
-export function StandMap({ layout, blocked, people, heat, plan, onToggleDoor, label }: Props) {
+export function StandMap({ layout, blocked, people, heat, plan, fallen, onToggleDoor, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [x0, y0, x1, y1] = layout.bounds
   const width = x1 - x0 + 2 * PAD
@@ -78,6 +80,7 @@ export function StandMap({ layout, blocked, people, heat, plan, onToggleDoor, la
         {layout.aisles.map((a, i) => (
           <path key={i} className="stair" d={path(a)} />
         ))}
+        {fallen && <path className="fallen" d={path(fallen)} />}
         {Object.entries(layout.exits).map(([door, ring]) => {
           const shut = blocked.includes(door)
           const xs = ring.map((p) => p[0] - x0 + PAD)

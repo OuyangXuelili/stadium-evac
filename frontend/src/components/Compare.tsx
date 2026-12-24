@@ -1,9 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { call, clock, GROUPS, MODES, vi } from '../lib/api'
-import type { CameraPlan, Frames, Group, Layout, Option } from '../lib/api'
+import { call, clock, fallenText, GROUPS, MODES, vi } from '../lib/api'
+import type { CameraPlan, Frames, Group, Layout, Option, Order } from '../lib/api'
 import { gains } from '../lib/pairs'
 import { heatOf } from '../lib/heat'
 import { Lazy3D } from './Lazy3D'
+import { LedDesk, LedState } from './Leds'
 import { StandMap } from './StandMap'
 import { CameraList, Counters, DeadSpots, Live } from './Twin'
 
@@ -39,8 +40,8 @@ function download(options: Option[]) {
 const time = (x: number | null | undefined) => (x == null ? '–' : clock(x))
 
 /** options: kết quả mới nhất của từng cách đi, theo thứ tự cố định để màu không đổi. */
-export function Compare({ options, layout, limit, slope, cameras, children }: {
-  options: Option[]; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; children?: React.ReactNode
+export function Compare({ options, layout, limit, slope, cameras, rows: rowCount, engineer, children }: {
+  options: Option[]; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; rows: number; engineer: boolean; children?: React.ReactNode
 }) {
   // chiếu lượt xong có seed nhỏ nhất; bảng là trung bình mọi lượt
   const runs = options.flatMap((option) => {
@@ -56,6 +57,8 @@ export function Compare({ options, layout, limit, slope, cameras, children }: {
   const [rate, setRate] = useState(10)
   const [view, setView] = useState<'3d' | 'move' | 'heat'>('3d')
   const [showCameras, setShowCameras] = useState(true)
+  const [showLeds, setShowLeds] = useState(true)
+  const [order, setOrder] = useState<Order | null>(null)
   const [showSpots, setShowSpots] = useState(true)
   const requested = useRef(new Set<string>())
   const end = Math.max(1, ...runs.map((r) => r.summary.total_time))
@@ -96,7 +99,7 @@ export function Compare({ options, layout, limit, slope, cameras, children }: {
     ['Đứng chờ trung bình mỗi người', ({ stats: s }) => time(s.mean_wait)],
     ['Đông nhất ở chân lối bậc', ({ stats: s }) => (s.peak_density == null ? '–' : `${vi(s.peak_density, 1)} người/m²`)],
     ['Số người qua từng lối, lượt đang chiếu', ({ summary: s }) => Object.entries(s.used).map(([d, n]) => `lối ${d}: ${vi(n)}`).join(', ')],
-    ['Cặp đi cùng nhau bị tách quá 5 m', ({ stats: s }) => (s.pairs ? `${s.pairs.apart} trong ${s.pairs.count} cặp` : 'Không có cặp nào')],
+    ['Cặp đi cùng nhau bị tách quá 5 m', ({ stats: s }) => (s.pairs ? `${s.pairs.apart} trong ${s.pairs.count} cặp` : s.count ? 'Không có cặp nào' : '–')],
   ]
   const groups = (Object.keys(GROUPS) as Group[]).filter((g) => runs.some((r) => r.stats.groups[g]))
   const head = <tr><th />{runs.map(({ option, slot }) => <th key={option.id}><i className={`swatch s${slot}`} />{MODES[option.request.mode].name}</th>)}</tr>
@@ -132,6 +135,7 @@ export function Compare({ options, layout, limit, slope, cameras, children }: {
     {view === '3d' && <div className="layers" role="group" aria-label="Lớp hiển thị">
       <label><input type="checkbox" checked={showCameras} onChange={() => setShowCameras(!showCameras)} />Camera</label>
       <label><input type="checkbox" checked={showSpots} onChange={() => setShowSpots(!showSpots)} />Điểm chết</label>
+      {(order || runs.some((r) => r.summary.incident)) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
     </div>}
     {runs[0] && <Live scenario={runs[0].option.scenario_id} run={runs[0].run} onTime={(at) => {
       setPlaying(false)
@@ -142,6 +146,7 @@ export function Compare({ options, layout, limit, slope, cameras, children }: {
         const data = loaded[run.id]
         const people = data?.frames[Math.floor(now * data.fps)] ?? []
         const name = MODES[option.request.mode].name
+        const inc = order && run === runs[0].run ? { ...order, lit: order.status === 'confirmed' ? order.at : null } : summary.incident
         return <article key={run.id}>
           <h3><i className={`swatch s${slot}`} />{name}</h3>
           <p className="note">
@@ -150,9 +155,11 @@ export function Compare({ options, layout, limit, slope, cameras, children }: {
               : summary.remaining ? `Dừng sau ${clock(summary.total_time)}, còn kẹt ${summary.remaining} người`
               : `Lượt ${run.seed}: đã ra hết sau ${clock(summary.total_time)}`}
           </p>
+          {inc && view !== 'heat' && <LedState inc={inc} now={Math.min(now, end)} />}
           {view === '3d' ? <Lazy3D layout={layout} blocked={option.request.blocked} slope={slope} people={people} label={name}
-            cameras={showCameras ? cameras : undefined} spots={showSpots ? stats.hotspots?.filter((h) => h.dead) : undefined} />
-            : <StandMap layout={layout} blocked={option.request.blocked} people={people}
+            cameras={showCameras ? cameras : undefined} spots={showSpots ? stats.hotspots?.filter((h) => h.dead) : undefined}
+            incident={inc ?? undefined} showLeds={showLeds} now={now} />
+            : <StandMap layout={layout} blocked={option.request.blocked} people={people} fallen={inc && now >= inc.at ? inc.area : undefined}
               heat={heats[run.id] && { ...heats[run.id], top }} label={name} />}
           {view !== 'heat' && <Counters run={run} now={Math.min(now, end)} name={name} />}
         </article>
@@ -169,7 +176,10 @@ export function Compare({ options, layout, limit, slope, cameras, children }: {
       return f ? [{ name: MODES[option.request.mode].name, slot, fps: f.fps, counts: f.frames }] : []
     })} />
 
+    {engineer && runs[0] && layout.tunnels && <LedDesk scenario={runs[0].option.scenario_id} run={runs[0].run} now={Math.min(now, end)}
+      aisles={layout.aisles.length} rows={rowCount} order={order} onOrder={setOrder} />}
     <h2>Điểm chết của mặt bằng</h2>
+    {runs.some((r) => r.summary.incident) && <p>Do vật rơi: {fallenText(runs.find((r) => r.summary.incident)!.summary.incident).slice(2)}. Các chỗ dưới đây là do ùn.</p>}
     {runs.map(({ option, slot, stats }) => <div key={option.id}><h3><i className={`swatch s${slot}`} />{MODES[option.request.mode].name}</h3><DeadSpots spots={stats.hotspots ?? []} /></div>)}
     <p className="note">Điểm chết là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</p>
     <h2>Camera</h2>

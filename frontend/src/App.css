@@ -64,6 +64,8 @@ button:disabled { opacity: .45; cursor: default; }
 .stage canvas { touch-action: pan-y; cursor: grab; }
 .stage canvas:active { cursor: grabbing; }
 .stage .views { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 100px; background: var(--edge); }
+.stage .views.seat { top: 14px; bottom: auto; align-items: center; }
+.stage .views.seat strong { padding: 0 6px 0 14px; font-size: 14px; white-space: nowrap; }
 .stage .views button { border: 0; background: transparent; min-height: 34px; padding: 4px 14px; font-size: 14px; white-space: nowrap; }
 .stage .wait { position: absolute; inset: 0; display: grid; place-content: center; color: var(--ink2); }
 .stage.tall { aspect-ratio: auto; height: clamp(420px, 66vh, 640px); }
@@ -71,6 +73,8 @@ button:disabled { opacity: .45; cursor: default; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px 24px; margin-bottom: 16px; }
 .hero .title { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
 .hero .title .tabs { margin: 0; }
+.hero .pick { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0 0 0 auto; }
+.hero .pick select { width: auto; max-width: 100%; }
 .hero h1 { margin: 8px 0 0; }
 .hero .facts { padding: 24px; border-radius: 24px; background: var(--card); border: 1px solid var(--line); }
 .facts { margin: 0; display: grid; gap: 18px; align-content: start; }
@@ -215,3 +219,7 @@ circle.s0 { fill: var(--s0); } circle.s1 { fill: var(--s1); }
   .sheet { break-after: page; border-color: #000; max-width: none; }
   .noprint { display: none; }
 }
+
+.fallen { fill: var(--bad); }
+.fire { display: grid; gap: 12px; }
+.entry .check, .stack .fire .check { display: flex; flex-direction: row; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { clock, vi } from '../lib/api'
+import { chooseStand, clock, vi } from '../lib/api'
 import type { Me, Product, ScenarioRow } from '../lib/api'
 import { Lazy3D } from '../components/Lazy3D'
 import { StandMap } from '../components/StandMap'
@@ -17,13 +17,17 @@ export function StandPage({ data, me, reload }: { data: Product; me: Me; reload:
     <section className="hero">
       <div className="title">
         <h1>{stand.name}<small>{venue}</small></h1>
+        {data.stands.length > 1 && <label className="pick"><span>Khu</span><select value={stand.id} onChange={(e) => {
+          chooseStand(e.target.value)
+          reload()
+        }}>{data.stands.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
         <div className="tabs" role="group" aria-label="Cách xem">
           <button type="button" aria-pressed={!flat} onClick={() => setFlat(false)}>3D</button>
           <button type="button" aria-pressed={flat} onClick={() => setFlat(true)}>Mặt bằng</button>
         </div>
       </div>
       {flat ? <div className="stage tall flat"><StandMap layout={layout} blocked={[]} plan={layout.usual} label={`Mặt bằng ${stand.name}`} /></div>
-        : <Lazy3D className="tall" layout={layout} blocked={[]} slope={facts.slope ?? 0} plan={layout.usual} label={`Mô hình 3D ${stand.name}`} />}
+        : <Lazy3D className="tall" allSeats layout={layout} blocked={[]} slope={facts.slope ?? 0} plan={layout.usual} label={`Mô hình 3D ${stand.name}`} />}
       <dl className="facts">
         <div><dt>Ghế trong mô phỏng</dt><dd>{vi(layout.seats.length)}{facts.design_seats && <small>thiết kế ghi {vi(facts.design_seats)}</small>}</dd></div>
         <div><dt>Hàng ghế</dt><dd>{rows}<small>{(facts.slope ?? 0) < 0 ? 'hàng 1 cao nhất, sát lối ra' : 'hàng 1 gần lối ra nhất'}</small></dd></div>
@@ -31,11 +35,11 @@ export function StandPage({ data, me, reload }: { data: Product; me: Me; reload:
         <div><dt>Khối ghế và lối ra</dt><dd className="list">{Array.from({ length: blocks }, (_, i) => <span key={i}>Khối {i + 1}: {vi(inBlock(i + 1))} ghế{blocks === exits.length && `, ra lối ${exits[i]}`}</span>)}</dd></div>
       </dl>
     </section>
-    <p className="note">Màu ghế là lối ra của khối đó. Kéo để xoay, giữ Ctrl và lăn chuột để phóng to.{facts.slope ? ` Độ dốc ${Math.abs(facts.slope)} độ đo trên bản vẽ mặt cắt, chỉ để hiển thị, chưa tính vào thời gian.` : ''}</p>
+    <p className="note">Màu ghế là lối ra của khối đó. Kéo để xoay, giữ Ctrl và lăn chuột để phóng to, bấm vào một ghế để nhìn từ ghế đó.{facts.slope ? ` Độ dốc ${Math.abs(facts.slope)} độ đo trên bản vẽ mặt cắt, chỉ để hiển thị, chưa tính vào thời gian.` : ''}</p>
     {blocks === exits.length && <p>Mỗi khối có đường hầm riêng. Lối ra của khối bị chặn thì khán giả phải đi ngang theo hàng ghế sang khối bên cạnh.</p>}
 
     <div className="bar"><h2>Kết quả các kịch bản</h2><a href="#/kich-ban">Mở trang kịch bản</a></div>
-    <Load<ScenarioRow[]> path="/scenarios">{(items) => items.length
+    <Load<ScenarioRow[]> key={stand.id} path="/scenarios">{(items) => items.length
       ? <Board items={items.filter((s) => !s.stale)} limit={facts.limit} />
       : <p className="note">Chưa có kịch bản. {me.role === 'engineer' && <>Bắt đầu bằng việc <a href="#/khan-gia">chốt số khán giả</a>.</>}</p>}</Load>
 

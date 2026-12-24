@@ -16,7 +16,7 @@ export type Imported = {
   drawing: Drawing | null
   error: string | null
 }
-export type Mode = 'nearest' | 'plan'
+export type Mode = 'nearest' | 'plan' | 'led'
 /** Khu nào đi lối ra nào */
 export type Plan = Record<string, string>
 export type Layout = {
@@ -31,6 +31,8 @@ export type Layout = {
   /** Lối được phép chỉ cho từng khu */
   choices: Record<string, string[]>
   suggested: Plan
+  /** Mỗi lối bậc có hầm riêng */
+  tunnels: boolean
 }
 export type Facts = {
   limit?: number; limit_source?: string; design_seats?: number; source?: string; url?: string; slope?: number; notes?: string[]
@@ -38,6 +40,8 @@ export type Facts = {
 export type Product = {
   venue: string
   stand: { id: string; name: string }
+  /** Các khu đã nạp, để chọn khu cần xem */
+  stands: { id: string; name: string }[]
   version_id: string
   confirmed_at: number
   facts: Facts
@@ -49,7 +53,7 @@ export type Group = 'adult' | 'young' | 'older' | 'child' | 'assisted' | 'wheelc
 export type Headcount = {
   id: string
   name: string
-  source: 'full' | 'files' | 'sample'
+  source: 'full' | 'files' | 'sample' | 'mix'
   created: number
   sold: number | null
   scanned: number | null
@@ -72,6 +76,7 @@ export type Run = {
   summary: null | {
     total_time: number; remaining: number; half_time: number; t95?: number
     mean_wait: number; peak_density: number; used: Record<string, number>
+    incident?: Incident & { hit: number; cut_off: number; rerouted: number; last_out: number } | null
     cameras?: { step: number; miss: number; real: Record<string, number[]>; seen: Record<string, number[]>; total: number; counted: number; gap: number }
   }
   error: string | null
@@ -86,8 +91,27 @@ export type Camera = {
   id: string; kind: 'count' | 'view'; door: string | null; at: Point; height: number
   heading: number | null; reach: number; width?: number; seats?: number
 }
+export type SeatClass = 'vip' | 'thuong' | 'xe_lan'
+/** Cửa chỉ mở một phần. side là phía còn mở. */
+export type Narrowed = { door: string; width: number; side: 'trai' | 'phai' }
+export type Tier = 'nguy_hiem' | 'khuyet_tat' | 'vip'
+/** Các đợt ra; ai không thuộc đợt nào thì ra cuối. head_start: mỗi đợt sau được báo chậm hơn chừng này giây. */
+export type Priority = { order: Tier[][]; head_start: number }
+/** Một dòng sai trong file nhập */
+export type Issue = { file: 'tickets' | 'gate' | 'camera'; line: number; message: string }
+/** Vật rơi chặn một khoảng lối bậc. Hàng 1 gần lối ra nhất, at là giây sau hiệu lệnh. */
+export type Fallen = { aisle: number; row_from: number; row_to: number; at: number }
+export type Lamp = { id: string; aisle: number; side: 'trai' | 'phai' | 'ham'; at: Point; to: number; shut: boolean }
+export type Incident = Fallen & {
+  led: boolean; area: Point[]; lit: number | null; leds: Lamp[]
+  power: { count: number; watt: number; hours: number; total_watt: number; battery_wh: number } | null
+}
+export type Order = Incident & { status: 'proposed' | 'confirmed'; people: number }
 export type CameraPlan = { cameras: Camera[]; count: number; view: number; angle: number; covered: number; twice: number; blind: Point[] }
+/** Kết quả của một phần khán giả. limit: thời hạn riêng của khu, nếu có. */
+export type Slice = { people: number; total_time: Spread; t95: number; limit?: number; within?: boolean }
 export type Stats = {
+  incident?: { runs: number; hit: number; cut_off: number; rerouted: number; last_out: number; last_max: number } | null
   hotspots: Hotspot[] | null
   count: number
   stuck: number
@@ -96,7 +120,10 @@ export type Stats = {
   t95: number | null
   mean_wait: number | null
   peak_density: number | null
-  groups: Partial<Record<Group, { people: number; total_time: Spread; t95: number }>>
+  groups: Partial<Record<Group, Slice>>
+  areas: Record<string, Slice>
+  classes: Partial<Record<SeatClass, Slice>>
+  ranks: Record<string, Slice>
   pairs: { count: number; max_gap: number; apart: number } | null
 }
 export type Verdict = {
@@ -115,7 +142,7 @@ export type Option = {
   scenario_id: string
   context: string
   created: string
-  request: { blocked: string[]; mode: Mode; plan: Plan | null }
+  request: { blocked: string[]; mode: Mode; plan: Plan | null; incident?: Fallen | null; priority?: Priority | null }
   people: number
   runs: Run[]
   stats: Stats | null
@@ -126,15 +153,16 @@ export type Option = {
 }
 export type Outcome = Pick<Option, 'id' | 'stats' | 'verdict' | 'approval'>
 export type ScenarioRow = {
-  id: string; name: string; people: number; blocked: string[]; stale: boolean
+  id: string; name: string; people: number; blocked: string[]; incident: Fallen | null; narrowed: Narrowed[]; stale: boolean
   results: Partial<Record<Mode, Outcome>>
 }
 export type ScenarioPage = {
-  scenario: { id: string; name: string; people: number; blocked: string[] }
+  scenario: { id: string; name: string; people: number; blocked: string[]; incident: Fallen | null; narrowed: Narrowed[] | null }
   stale: boolean
   headcount: Headcount | null
   facts: Facts
   layout: Layout
+  areas: { name: string; seat_class: SeatClass; doors: string[]; step_free: boolean; time_limit: number | null }[]
   version: { id: string; stand_id: string }
   cameras: CameraPlan
 }
@@ -155,16 +183,24 @@ export class ServerDown extends Error {}
 let csrf = ''
 export function identify(user: Me) { csrf = user.csrf }
 
+const STAND = 'khu'
+/** Khu đang xem, nhớ riêng trên từng trình duyệt. Chưa chọn thì máy chủ dùng khu mặc định. */
+export function chooseStand(id: string) { localStorage.setItem(STAND, id) }
+
+export type Queue = { queued: number; running: number; workers: number; slots: number; same_core: boolean }
+
 export async function call<T>(path: string, body?: unknown, signal?: AbortSignal, method = 'POST'): Promise<T> {
   let response: Response
+  const stand: Record<string, string> = localStorage.getItem(STAND) ? { 'X-Stand': localStorage.getItem(STAND)! } : {}
   try {
     response = await fetch('/api/v1' + path, {
       signal,
       ...(body === undefined
-        ? {}
+        ? { headers: stand }
         : {
             method,
             headers: {
+              ...stand,
               'X-CSRF-Token': path === '/auth/login' ? 'login' : csrf,
               ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
             },
@@ -187,7 +223,19 @@ export async function call<T>(path: string, body?: unknown, signal?: AbortSignal
 export const MODES: Record<Mode, { name: string; hint: string }> = {
   nearest: { name: 'Khán giả tự đi', hint: 'Ra lối của khối mình. Lối đó bị chặn thì sang lối mở gần nhất.' },
   plan: { name: 'Theo phiếu', hint: 'Nhân viên hướng dẫn từng nửa khối đi một lối.' },
+  led: { name: 'LED đổi hướng', hint: 'Khi vật rơi, đèn LED chạy pin ở lối bậc chỉ sang lối còn thông.' },
 }
+export const CLASSES: Record<SeatClass, string> = { vip: 'Khách VIP', thuong: 'Ghế thường', xe_lan: 'Khu xe lăn' }
+const TIERS: Record<Tier, string> = { nguy_hiem: 'người ở khối có cháy', khuyet_tat: 'người khó đi lại', vip: 'khách VIP' }
+/** "Đợt 1: người ở khối có cháy và người khó đi lại. Mỗi đợt sau chậm hơn 30 giây" */
+export const orderText = (p?: Priority | null) => (p
+  ? `${p.order.map((level, i) => `Đợt ${i + 1}: ${level.map((t) => TIERS[t]).join(' và ')}`).join('. ')}. Đợt sau chậm hơn ${vi(p.head_start)} giây` : 'Mọi người ra cùng lúc')
+export const narrowText = (all?: Narrowed[] | null) => (all ?? []).map((n) => `. Cửa ${n.door} chỉ mở ${vi(n.width, 2)} m`).join('')
+/** Hai cách đi đem so trong một kịch bản: có vật rơi thì so có LED và không LED. */
+export const modesOf = (incident?: Fallen | null): Mode[] => (incident ? ['nearest', 'led'] : ['nearest', 'plan'])
+export const fallenText = (f?: Fallen | null) => (f ? `. Vật rơi chặn lối bậc ${f.aisle}, hàng ${f.row_from} đến ${f.row_to}, lúc ${clock(f.at)}` : '')
+/** Chênh lệch giây: số dương là LED nhanh hơn. */
+export const gapText = (s: number) => (Math.round(s) === 0 ? 'bằng nhau' : `${s > 0 ? 'nhanh hơn' : 'chậm hơn'} ${Math.abs(Math.round(s))} giây`)
 export const GROUPS: Record<Group, string> = {
   adult: 'Người lớn', young: 'Người trẻ', older: 'Người già', child: 'Trẻ em',
   assisted: 'Cần người đi kèm', wheelchair: 'Dùng xe lăn',
@@ -218,7 +266,7 @@ export function verdictText({ state, limit, within, count, needed, fit, notes }:
   const longest = stats?.total_time?.max
   switch (state) {
     case 'running': return 'Đang chạy'
-    case 'stuck': return `Không đạt: ${stats?.stuck} lượt còn người kẹt`
+    case 'stuck': return `Không đạt: ${stats?.stuck} lượt có người không ra được`
     case 'failed': return 'Chưa đủ kết quả: có lượt lỗi hoặc đã hủy'
     case 'over': return `Không đạt: ${count - (within ?? 0)} trong ${count} lượt vượt mốc, lâu nhất ${clock(longest ?? 0)}`
     case 'few': return `${limit ? 'Trong mốc, nhưng mới' : 'Mới'} chạy ${count} lượt. Cần ${needed} lượt để kết luận`

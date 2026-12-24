@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { CameraPlan, Frames, Hotspot, Layout, Plan, Point } from '../lib/api'
+import type { CameraPlan, Frames, Hotspot, Incident, Layout, Plan, Point } from '../lib/api'
 import { exitColor, zoneAt } from '../lib/scale'
+import { vi } from '../lib/api'
 
 type Props = {
   layout: Layout
@@ -14,6 +15,11 @@ type Props = {
   plan?: Plan
   cameras?: CameraPlan
   spots?: Hotspot[]
+  incident?: Incident
+  showLeds?: boolean
+  now?: number
+  /** Có đủ mọi ghế thì mới đánh được số hàng; trang kết quả chỉ có ghế có người */
+  allSeats?: boolean
   label: string
   className?: string
 }
@@ -37,20 +43,64 @@ function sign(text: string, color: string) {
   const canvas = document.createElement('canvas')
   canvas.width = 320
   canvas.height = 104
-  const g = canvas.getContext('2d')!
-  g.fillStyle = color
-  g.roundRect(4, 4, 312, 96, 48)
-  g.fill()
-  g.fillStyle = '#fff'
-  g.font = "700 50px 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif"
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(text, 160, 54)
+  paint(canvas, text, color)
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }))
   sprite.scale.set(4.6, 1.5, 1)
   return sprite
+}
+
+function paint(canvas: HTMLCanvasElement, text: string, color: string) {
+  const g = canvas.getContext('2d')!
+  g.clearRect(0, 0, canvas.width, canvas.height)
+  g.font = "700 50px 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif"
+  // nền ôm theo chữ, không rộng hơn khung
+  const w = Math.min(canvas.width - 8, Math.max(312, g.measureText(text).width + 70))
+  g.fillStyle = color
+  g.beginPath()
+  g.roundRect((canvas.width - w) / 2, 4, w, 96, 48)
+  g.fill()
+  g.fillStyle = '#fff'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillText(text, canvas.width / 2, 54)
+}
+
+const blockOf = (zone: string) => zone.split('-')[0]
+
+/** Nhãn tên khối ở giữa khối ghế; lúc phát lại thì ghi thêm số người còn trong khối. */
+function blockSigns(layout: Layout, height: (y: number) => number) {
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--ink2').trim()
+  const seats: Record<string, Point[]> = {}
+  for (const p of layout.seats) (seats[blockOf(zoneAt(layout, p[0], p[1]))] ??= []).push(p)
+  const group = new THREE.Group()
+  const labels = Object.entries(seats).map(([name, list]) => {
+    const [xs, ys] = [list.map((p) => p[0]), list.map((p) => p[1])]
+    const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
+    const canvas = document.createElement('canvas')
+    canvas.width = 560
+    canvas.height = 104
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }))
+    sprite.scale.set(7.54, 1.4, 1)
+    sprite.position.set(x, height(y) + 1.8, -y)
+    group.add(sprite)
+    return { name, canvas, map, text: '' }
+  })
+  /** left: số người còn trong từng khối, bỏ trống khi không phát */
+  const write = (left?: Record<string, number>) => {
+    for (const l of labels) {
+      const text = left ? `Khối ${l.name}: ${vi(left[l.name] ?? 0)} người` : `Khối ${l.name}`
+      if (text === l.text) continue
+      l.text = text
+      paint(l.canvas, text, color)
+      l.map.needsUpdate = true
+    }
+  }
+  write()
+  return { group, write }
 }
 
 type Stage = {
@@ -59,10 +109,13 @@ type Stage = {
   crowd: THREE.InstancedMesh
   height: (y: number) => number
   look: (view: View) => void
+  /** Đặt mắt ở một ghế, nhìn ra sân hoặc về phía lối ra */
+  sit: (seat: number, toward: 'pitch' | 'exit') => void
+  count: (left?: Record<string, number>) => void
   draw: () => void
 }
 
-function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout' | 'blocked' | 'slope'>) {
+function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout' | 'blocked' | 'slope'>, onPick: (seat: number | null) => void) {
   const [x0, y0, x1, y1] = layout.bounds
   const rise = Math.tan((slope * Math.PI) / 180)
   const height = (y: number) => Math.max(0, y) * rise
@@ -152,9 +205,10 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   const crowd = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }), layout.seats.length)
   crowd.frustumCulled = false
   crowd.count = 0
-  scene.add(seats, crowd)
+  const signs = blockSigns(layout, height)
+  scene.add(seats, crowd, signs.group)
 
-  const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 400)
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.2, 400)
   // Lăn chuột là cuộn trang; giữ Ctrl mới phóng to
   renderer.domElement.addEventListener('wheel', (e) => { if (!e.ctrlKey) e.stopImmediatePropagation() })
   const controls = new OrbitControls(camera, renderer.domElement)
@@ -172,6 +226,11 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   const [cx, wide] = [(x0 + x1) / 2, Math.max(x1 - x0, y1 - y0)]
   const look = (view: View) => {
     controls.reset() // bỏ phần xoay còn dở, để nút góc nhìn luôn ra đúng góc
+    controls.minDistance = 6
+    controls.maxPolarAngle = Math.PI * 0.49
+    camera.fov = 38
+    camera.updateProjectionMatrix()
+    signs.group.visible = true
     const far = (wide * 0.72) / Math.tan((camera.fov * Math.PI) / 360) / Math.min(1.5, Math.max(0.7, camera.aspect))
     const [y, target] = [(y0 + y1) / 2, height(y1) / 2]
     controls.target.set(cx, target, -y)
@@ -180,6 +239,35 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
     controls.update()
     draw()
   }
+  const sit = (seat: number, toward: 'pitch' | 'exit') => {
+    const [x, y] = layout.seats[seat]
+    controls.reset()
+    controls.minDistance = 0.1
+    controls.maxPolarAngle = Math.PI
+    camera.fov = 65
+    camera.updateProjectionMatrix()
+    signs.group.visible = false
+    const eye = new THREE.Vector3(x, height(y) + (toward === 'exit' ? 1.6 : 1.2), -y) // đứng dậy tìm lối, ngồi xem trận đấu
+    // cửa mở gần nhất theo đường chim bay, chỉ để chọn hướng nhìn
+    const doors = Object.entries(layout.exits).filter(([d]) => !blocked.includes(d)).map(([, ring]) =>
+      new THREE.Vector3(ring.reduce((n, p) => n + p[0], 0) / ring.length, 1, -ring.reduce((n, p) => n + p[1], 0) / ring.length))
+    const goal = toward === 'exit' ? doors.reduce((a, b) => (a.distanceTo(eye) <= b.distanceTo(eye) ? a : b))
+      : new THREE.Vector3(x, slope < 0 ? ground : eye.y, -(y1 + 12))
+    camera.position.copy(eye)
+    controls.target.copy(eye).add(goal.sub(eye).normalize().multiplyScalar(0.5))
+    controls.update()
+    draw()
+  }
+  // Bấm vào ghế để chọn; kéo để xoay thì không tính là bấm
+  let pressed = [0, 0]
+  const ray = new THREE.Raycaster()
+  renderer.domElement.addEventListener('pointerdown', (e) => { pressed = [e.clientX, e.clientY] })
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 5) return
+    const r = renderer.domElement.getBoundingClientRect()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera)
+    onPick(ray.intersectObject(seats)[0]?.instanceId ?? null)
+  })
   let first = true
   const watch = new ResizeObserver(([{ contentRect: { width, height: h } }]) => {
     if (!width || !h) return
@@ -191,7 +279,7 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
     draw()
   })
   watch.observe(box)
-  const stage: Stage = { scene, seats, crowd, height, look, draw }
+  const stage: Stage = { scene, seats, crowd, height, look, sit, count: signs.write, draw }
   return { stage, dispose() {
     watch.disconnect()
     cancelAnimationFrame(queued)
@@ -251,18 +339,78 @@ function overlay(layout: Layout, height: (y: number) => number, cameras?: Camera
   return group
 }
 
+/** Vật rơi và đèn LED. Mũi tên lấy màu của lối đang chỉ tới; đèn ở phía bị chặn mà chưa đổi hướng thì tắt. */
+function hazard(inc: Incident, phase: Phase, height: (y: number) => number, showLeds: boolean) {
+  const group = new THREE.Group()
+  const red = css('--bad')
+  const xs = inc.area.map((p) => p[0])
+  const ys = inc.area.map((p) => p[1])
+  const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  if (phase !== 'before') {
+    // vị trí từng thanh cố định theo thứ tự, để hình không nhảy khi vẽ lại
+    const beam = new THREE.MeshStandardMaterial({ color: '#7d5a4a', roughness: 1 })
+    const n = Math.max(4, Math.round((t - b) * 3))
+    for (let i = 0; i < n; i++) {
+      const y = b + ((i + 0.5) / n) * (t - b)
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry((r - l) * 1.05, 0.16, 0.22), beam)
+      mesh.position.set((l + r) / 2, height(y) + 0.25 + 0.18 * (i % 3), -y)
+      mesh.rotation.set(0.2 * ((i % 2) * 2 - 1), 0.55 * (((i * 7) % 5) / 2 - 1), 0.22 * (((i * 3) % 5) / 2 - 1))
+      group.add(mesh)
+    }
+    const text = sign('Vật rơi', `#${red.getHexString()}`)
+    text.scale.set(3.6, 1.17, 1)
+    text.position.set((l + r) / 2, height((b + t) / 2) + 2.6, -(b + t) / 2)
+    group.add(text)
+  }
+  if (showLeds) for (const lamp of inc.leds) {
+    const to = phase === 'lit' ? lamp.to : lamp.aisle
+    const off = phase === 'fallen' && lamp.shut
+    const [x, y] = lamp.at
+    const paint = new THREE.MeshBasicMaterial({ color: off ? css('--sit') : css(exitColor(String(to))) })
+    const side = lamp.side === 'trai' ? -0.12 : lamp.side === 'phai' ? 0.12 : 0
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.14), paint)
+    strip.position.set(x + side, height(y) + 0.35, -y)
+    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 4), paint)
+    arrow.position.set(x + side, height(y) + 1, -y)
+    // mũi tên nằm ngang: sang lối khác thì chỉ dọc hàng ghế, không thì chỉ xuống lối ra
+    if (to === lamp.aisle) arrow.rotation.x = Math.PI / 2
+    else arrow.rotation.z = to > lamp.aisle ? -Math.PI / 2 : Math.PI / 2
+    group.add(strip, arrow)
+  }
+  return group
+}
+
+type Phase = 'before' | 'fallen' | 'lit'
+
+function clear(s: Stage, group: THREE.Group) {
+  s.scene.remove(group)
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    mesh.geometry?.dispose()
+    for (const m of [mesh.material].flat()) {
+      if (m && 'map' in m) (m.map as THREE.Texture | null)?.dispose()
+      m?.dispose()
+    }
+  })
+  s.draw()
+}
+
 /** Khán đài dựng khối từ mặt bằng và độ dốc trong hồ sơ; người là vị trí thật của lượt chạy. */
-export default function Stand3D({ layout, blocked, slope, people, plan, cameras, spots, label, className = '' }: Props) {
+export default function Stand3D({ layout, blocked, slope, people, plan, cameras, spots, incident, showLeds = true, now = 0, allSeats = false, label, className = '' }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
   const [failed, setFailed] = useState(false)
+  const [seat, setSeat] = useState<number | null>(null)
   const shut = blocked.join()
 
   useEffect(() => {
     try {
-      const made = build(box.current!, { layout, blocked: shut ? shut.split(',') : [], slope })
+      const made = build(box.current!, { layout, blocked: shut ? shut.split(',') : [], slope }, setSeat)
       stage.current = made.stage
-      return made.dispose
+      return () => {
+        made.dispose()
+        setSeat(null)
+      }
     } catch { queueMicrotask(() => setFailed(true)) }
   }, [layout, shut, slope])
 
@@ -295,6 +443,13 @@ export default function Stand3D({ layout, blocked, slope, people, plan, cameras,
       s.crowd.setMatrixAt(i, at.matrix)
       s.crowd.setColorAt(i, tones[state])
     }
+    const left: Record<string, number> = {}
+    // y <= 0 là đã vào hầm hoặc hành lang
+    for (const [x, y] of list) if (y > 0) {
+      const b = blockOf(zoneAt(layout, x, y))
+      left[b] = (left[b] ?? 0) + 1
+    }
+    s.count(people && left)
     s.crowd.instanceMatrix.needsUpdate = true
     if (s.crowd.instanceColor) s.crowd.instanceColor.needsUpdate = true
     s.draw()
@@ -307,25 +462,37 @@ export default function Stand3D({ layout, blocked, slope, people, plan, cameras,
     const group = overlay(layout, s.height, cameras, spots)
     s.scene.add(group)
     s.draw()
-    return () => {
-      s.scene.remove(group)
-      group.traverse((o) => {
-        const mesh = o as THREE.Mesh
-        mesh.geometry?.dispose()
-        for (const m of [mesh.material].flat()) {
-          if (m && 'map' in m) (m.map as THREE.Texture | null)?.dispose()
-          m?.dispose()
-        }
-      })
-      s.draw()
-    }
+    return () => clear(s, group)
     // spots là mảng mới ở mỗi lần vẽ, marks cho biết nội dung có đổi không
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, shut, slope, cameras, marks])
 
+  const phase: Phase = !incident || now < incident.at ? 'before' : incident.lit != null && now >= incident.lit ? 'lit' : 'fallen'
+  const key = incident && JSON.stringify([incident.area, incident.leds])
+  useEffect(() => {
+    const s = stage.current
+    if (!s || !incident) return
+    const group = hazard(incident, phase, s.height, showLeds)
+    s.scene.add(group)
+    s.draw()
+    return () => clear(s, group)
+    // incident được dựng lại ở mỗi lần vẽ, key cho biết nội dung có đổi không
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, shut, slope, key, phase, showLeds])
+
   if (failed) return <p className="error">Trình duyệt này không mở được 3D. Hãy xem ở chế độ mặt bằng.</p>
+  const picked = seat == null ? null : layout.seats[seat]
+  const block = picked && blockOf(zoneAt(layout, picked[0], picked[1]))
+  // cùng cách đánh số hàng với evac/audience.py: tính trong từng khối, hàng 1 gần lối ra nhất
+  const row = picked && allSeats && layout.seats.filter((p) => blockOf(zoneAt(layout, p[0], p[1])) === block).map((p) => p[1])
+    .sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2).filter((y) => y <= picked[1] + 0.001).length
   return <div className={`stage ${className}`}>
     <div ref={box} className="canvas" role="img" aria-label={label} />
+    {picked && <div className="views seat" role="group" aria-label="Nhìn từ ghế đã chọn">
+      <strong>Khối {block}{row ? `, hàng ${row}` : ''}</strong>
+      <button type="button" onClick={() => stage.current?.sit(seat!, 'pitch')}>Nhìn ra sân</button>
+      <button type="button" onClick={() => stage.current?.sit(seat!, 'exit')}>Nhìn về lối ra</button>
+    </div>}
     <div className="views" role="group" aria-label="Góc nhìn">
       {(Object.keys(VIEWS) as View[]).map((v) => <button key={v} type="button" onClick={() => stage.current?.look(v)}>{VIEWS[v]}</button>)}
     </div>

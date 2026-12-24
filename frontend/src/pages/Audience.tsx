@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import { call, GROUPS, vi } from '../lib/api'
-import type { Group, Headcount, Me } from '../lib/api'
+import type { Group, Headcount, Issue, Me } from '../lib/api'
 import { Form } from '../lib/Load'
 
-const SOURCES = { full: 'Kín ghế', files: 'Từ vé và camera', sample: 'Dữ liệu giả lập' }
+const SOURCES = { full: 'Kín ghế', files: 'Từ vé và camera', mix: 'Đặt số từng nhóm', sample: 'Dữ liệu giả lập' }
 const FILES: [string, string, string, boolean][] = [
   ['tickets', 'File vé', 'Ghế, loại vé, cần hỗ trợ gì', true],
   ['gate', 'File quét cổng', 'Ai đã vào sân', false],
   ['camera', 'File camera', 'Số người vào, ra ở từng lối', false],
 ]
+
+/** Kiểm file trước khi chốt: hiện mọi dòng sai để sửa một lần. */
+function Issues({ items }: { items: Issue[] }) {
+  const names = Object.fromEntries(FILES.map(([key, name]) => [key, name]))
+  return <><p className="bad" role="alert">Có {vi(items.length)} dòng sai, chưa lưu gì. Sửa file rồi chọn lại.</p>
+    <div className="scroll" tabIndex={0} role="region" aria-label="Các dòng sai"><table>
+      <thead><tr><th>File</th><th className="num">Dòng</th><th>Sai ở đâu</th></tr></thead>
+      <tbody>{items.map((i, k) => <tr key={k}><td>{names[i.file]}</td><td className="num">{i.line}</td><td>{i.message}</td></tr>)}</tbody></table></div></>
+}
 
 function Groups({ groups, total }: { groups: Headcount['groups']; total: number }) {
   return <table className="groups"><tbody>{(Object.keys(GROUPS) as Group[]).filter((g) => groups?.[g]).map((g) => {
@@ -36,35 +45,57 @@ function Choose({ item, reload }: { item: Headcount; reload: () => void }) {
 
 export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; reload: () => void }) {
   const [source, setSource] = useState<keyof typeof SOURCES>('full')
+  const [issues, setIssues] = useState<Issue[]>([])
   return <>
     <h1>Khán giả</h1>
-    <p>Số người lấy từ vé và camera, không gõ tay. Lập phương án trước trận thì dùng trường hợp kín ghế.</p>
+    <p>Số khán giả của một trận lấy từ vé và camera. Lập phương án trước trận thì dùng kín ghế, hoặc tự đặt số từng nhóm.</p>
     {me.role === 'engineer' && <section className="panel">
       <h2>Chốt số người</h2>
       <div className="tabs" role="group" aria-label="Nguồn số liệu">{(Object.keys(SOURCES) as (keyof typeof SOURCES)[]).map((s) =>
-        <button key={s} type="button" aria-pressed={source === s} onClick={() => setSource(s)}>{SOURCES[s]}</button>)}</div>
+        <button key={s} type="button" aria-pressed={source === s} onClick={() => {
+          setSource(s)
+          setIssues([])
+        }}>{SOURCES[s]}</button>)}</div>
       <p className="note">{{
         full: 'Mọi ghế có người. Chia nhóm theo tỷ lệ đếm được ở một sân vận động Canada, cộng 1% người cần đi kèm.',
         files: 'Lệch không quá 5% thì hệ thống lấy số camera. Lệch hơn thì bạn chọn nguồn và ghi lý do.',
+        mix: 'Tự đặt số người từng nhóm để lập kịch bản. Trẻ em, người cần đi kèm và người dùng xe lăn luôn có một người lớn ngồi cạnh.',
         sample: 'Hệ thống tự sinh ba file để thử khi chưa có dữ liệu của sân: bán 97% vé, 3% người mua không đến, camera đếm hụt 1%.',
       }[source]}</p>
       <Form key={source} button="Chốt số người" save={async (v) => {
         v.set('source', source)
         for (const [key] of FILES) if (v.get(key) instanceof File && !(v.get(key) as File).size) v.delete(key)
+        setIssues([])
+        if (source === 'files') {
+          const found = await call<{ ok: boolean; issues: Issue[] }>('/headcounts/check', v)
+          setIssues(found.issues)
+          if (!found.ok) throw new Error('File còn dòng sai')
+        }
+        if (source === 'mix') {
+          v.set('groups', JSON.stringify(Object.fromEntries((Object.keys(GROUPS) as Group[]).flatMap((g) => {
+            const n = Number(v.get(g))
+            v.delete(g)
+            return n ? [[g, n]] : []
+          }))))
+          v.set('fill', String(v.get('fill') === 'on'))
+        }
         await call('/headcounts', v)
         reload()
       }}>
         <label><span>Tên</span><input type="text" name="name" required maxLength={120} defaultValue={source === 'files' ? '' : SOURCES[source]} placeholder="Ví dụ: trận 15/1" /></label>
         {source === 'files' && FILES.map(([key, name, hint, required]) =>
           <label key={key}><span>{name}{!required && ', nếu có'}</span><input type="file" name={key} accept=".csv" required={required} /><small>{hint}</small></label>)}
+        {source === 'mix' && <>{(Object.keys(GROUPS) as Group[]).map((g) => <label key={g}><span>{GROUPS[g]}</span><input type="number" name={g} min={0} placeholder="0" /></label>)}
+          <label className="check"><input type="checkbox" name="fill" />Các ghế còn lại chia theo tỷ lệ nhóm tuổi</label></>}
       </Form>
+      {issues.length > 0 && <Issues items={issues} />}
       {source === 'files' && <p className="note">File mẫu: <a href="/api/v1/headcounts/sample/tickets.csv">vé</a>, <a href="/api/v1/headcounts/sample/gate.csv">quét cổng</a>, <a href="/api/v1/headcounts/sample/camera.csv">camera</a>, <a href="/api/v1/headcounts/sample/camera-wrong.csv">camera cố ý lệch 10%</a>.</p>}
     </section>}
     {!items.length && <p className="note">Chưa chốt lần nào.</p>}
     {items.map((h) => <section key={h.id} className="count">
       <div className="bar"><h2>{h.name}</h2><span className="note">{SOURCES[h.source]}, {new Date(h.created * 1000).toLocaleString('vi')}</span></div>
       {h.stale && <p className="bad">Chốt trên mặt bằng cũ, không dùng được nữa.</p>}
-      {h.source !== 'full' && <dl className="facts row">
+      {h.source !== 'full' && h.source !== 'mix' && <dl className="facts row">
         <div><dt>Vé đã bán</dt><dd>{h.sold == null ? '–' : vi(h.sold)}</dd></div>
         <div><dt>Đã quét ở cổng</dt><dd>{h.scanned == null ? 'Không có' : vi(h.scanned)}</dd></div>
         <div><dt>Camera đếm</dt><dd>{h.camera == null ? 'Không có' : vi(h.camera)}</dd></div>
