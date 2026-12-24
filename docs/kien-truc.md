@@ -1,281 +1,181 @@
-# Kiến trúc hệ thống mô phỏng sơ tán sân vận động
+# Kiến trúc hệ thống
 
-Cập nhật: 19/12/2026. Trạng thái: bản đề xuất, chờ duyệt.
+Cập nhật 24/12/2026. [Phần A](#a-tổng-quan) dành cho mọi người, không cần biết lập trình. [Phần B](#b-kỹ-thuật) dành cho người làm phần mềm. Dữ liệu đi thế nào nằm ở [data flow](data-flow.md), máy cần dùng nằm ở [cấu hình máy](cau-hinh-may.md), việc nào đã xong nằm ở [tiến độ](workflow.md#tiến-độ-sản-phẩm).
 
-Tài liệu này mô tả kiến trúc đích. Mục 10 ghi rõ phần nào đã có trong code.
+## A. Tổng quan
 
-## 1. Mục tiêu
+### A1. Hệ thống gồm những gì
 
-Giúp ban quản lý sân trả lời: **nếu một cửa bị chặn thì nên hướng dẫn khán giả ở từng khu đi đâu, và mất bao lâu để thoát hết?**
+**Khán đài đầu tiên:** [khán đài Đông, khu phía Nam](kich-ban.md#1-mặt-bằng-chung), mặt bằng tham khảo bản vẽ, 3 lối ra, 1.454 ghế trong mô phỏng.
 
-**Khách hàng đầu tiên (dự kiến): ban quản lý sân.**
+**Ý chính:** một lượt mô phỏng kín ghế mất khoảng 12 phút, mà phải chạy ít nhất 10 lượt mới tin được. Vì vậy hệ thống chạy nhiều lượt cùng lúc, rồi gộp thành một kết quả.
 
-| Người dùng | Việc cần làm |
-|---|---|
-| Kỹ sư an toàn | Nhập bản vẽ, lập kịch bản, chạy mô phỏng, soạn phiếu phân luồng |
-| Người duyệt | Xem kết quả, duyệt hoặc trả lại phiếu |
-| Người xem | Đọc kết quả và phiếu đã duyệt |
-| Quản trị | Quản lý tài khoản và quyền trong đơn vị |
+![Kiến trúc](hinh/so-do-khoi.png)
 
-**Không làm:** thay thế thẩm định an toàn, điều khiển sơ tán theo thời gian thực, nhận diện người qua camera, mô phỏng khói và lửa.
+**Cách đọc:** bên trái là nguồn dữ liệu và người dùng. Máy chủ API ghi lượt chờ vào PostgreSQL, chương trình mô phỏng (viền xanh) tự lấy ra chạy. Nét đứt là phần chưa nối với bên ngoài: camera trực tiếp và agent. Đường đi của dữ liệu nằm ở [data flow](data-flow.md).
 
-## 2. Quy trình sử dụng
+Một yêu cầu đi qua hệ thống như sau:
+1. Ban quản lý chọn khán đài và cửa bị chặn trên trang web.
+2. Máy chủ lấy danh sách khán giả đã chốt, tạo các lượt chạy và đưa vào hàng đợi.
+3. Chương trình mô phỏng lấy từng lượt ra chạy, phân tích rồi lưu kết quả. Lượt nào dở thì chạy lại lượt đó.
+4. Máy chủ gộp các lượt, xem riêng từng nhóm khán giả và kết luận.
+5. Người có quyền xem kết quả và duyệt phiếu.
 
-```mermaid
-flowchart LR
-  A[Tạo sân] --> B[Nhập bản vẽ, sửa và xác nhận]
-  B --> C[Lập kịch bản]
-  C --> D[Chạy các phương án]
-  D --> E[So sánh, gửi duyệt]
-  E --> F[Duyệt, xuất phiếu và báo cáo]
-  E -- trả lại --> C
-```
+### A2. Các khối và lý do chọn công nghệ
 
-## 3. Các thành phần
+| Khối | Nhiệm vụ | Công nghệ | Vì sao chọn |
+|---|---|---|---|
+| Trang web | Chọn ca, xem kết quả, duyệt phiếu | React, TypeScript | Mở bằng trình duyệt, không phải cài |
+| Đếm người | Nhận số người vào, ra ở cửa hầm | File `.csv` hoặc API | Dùng số đếm có sẵn của camera. Tự đếm từ video thì chưa làm |
+| Khán giả | Chốt số người, chia 6 nhóm, ghép người đi kèm | Python | Dùng chung ngôn ngữ với phần mô phỏng |
+| Máy chủ | Phân quyền, giữ phiên bản mặt bằng, tạo lượt chạy, duyệt phiếu | FastAPI | Gọi thẳng được phần mô phỏng viết bằng Python |
+| Hàng đợi | Giữ các lượt chờ, chạy lại lượt dở | Bảng trong PostgreSQL | Tắt máy giữa chừng không mất việc, không phải nuôi thêm Redis |
+| Mô phỏng | Tính đường đi của từng người | JuPedSim | Đặt được tốc độ, kích thước, đường đi riêng cho từng người |
+| Phân tích, đánh giá | Tìm điểm chết, tính thời gian từng nhóm, gộp các lượt, so phương án | PedPy | PedPy là thư viện phân tích đi cùng JuPedSim |
+| Cơ sở dữ liệu | Khán giả, kết quả, phiếu | PostgreSQL | Nhiều người dùng và nhiều lượt cùng ghi được. SQLite chỉ cho ghi từng lượt một |
+| Kho file | Vị trí từng người theo thời gian | Thư mục `backend/data` | Đủ cho một máy. Nhiều máy thì chuyển sang kho kiểu S3 |
+| Hàm hỏi đáp | Trả số liệu đã có cho agent, chỉ đọc | Python, `services/ask.py` | Agent không tự bịa số. Chưa chọn mô hình ngôn ngữ |
 
-```mermaid
-flowchart TB
-  user([Trình duyệt]) -->|HTTPS| proxy[Reverse proxy]
-  proxy --> web[Web: React]
-  proxy --> api[API: FastAPI]
-  api --> pg[(PostgreSQL)]
-  api --> s3[(Kho file S3 hoặc MinIO)]
-  api --> redis[(Redis: hàng đợi)]
-  api --> agent[Mô-đun AI agent]
-  agent --> llm[Dịch vụ LLM bên ngoài]
-  redis --> wi[Worker đọc bản vẽ]
-  redis --> ws[Worker mô phỏng]
-  redis --> wr[Worker xuất báo cáo]
-  wi & ws & wr --> pg
-  wi & ws & wr --> s3
-```
+Vé và cổng quét nối vào qua file `.csv` trước, sau đó qua API của sân. Hai cách dùng chung một định dạng nên phần còn lại không phải sửa.
 
-| Thành phần | Trách nhiệm | Công nghệ |
+### A3. Phạm vi
+
+**Làm:** một khán đài cho ban quản lý sân. Bắt đầu với khu phía Nam khán đài Đông, mặt bằng tham khảo bản vẽ, thiết kế để mở rộng đến 15.000 người.
+
+**Không làm ở giai đoạn này:** cả sân, khói và lửa, điều khiển sơ tán trực tiếp và nhận diện khuôn mặt.
+
+## B. Kỹ thuật
+
+### B1. Kiến trúc đang chạy
+
+![Kiến trúc: trình duyệt, tiến trình API, chương trình mô phỏng, lưu trữ](hinh/kien-truc-ky-thuat.png)
+
+| Thành phần | Công nghệ | Cổng | Giữ trạng thái không | Khi bị tắt |
+|---|---|---|---|---|
+| Web | React 19, TypeScript, Vite, three.js | 5174 | Không | Mở lại là dùng tiếp |
+| API | FastAPI, uvicorn, SQLAlchemy, Alembic | 8001 | Không, phiên đăng nhập nằm trong database | Lượt đang chạy vẫn chạy tiếp |
+| `worker.py` | Python, JuPedSim, PedPy, mỗi lượt một tiến trình con | Không mở cổng | Không, tiến độ nằm trong database | Lượt dở quay lại hàng đợi, chạy lại cùng seed |
+| Database | PostgreSQL 17 trong Docker | 5434 | Có | API và worker báo lỗi tới khi database lên lại |
+| Kho file | `backend/data` trên ổ đĩa | Không | Có | Không xem lại được 3D, kết quả số vẫn còn |
+
+API và worker không gọi nhau, chỉ trao đổi qua database. Kho file đang nằm trên ổ đĩa, nên API và worker phải ở cùng một máy.
+
+### B2. Quyết định thiết kế
+
+| Quyết định thiết kế | Lý do | Điều kiện thay đổi |
 |---|---|---|
-| Web | Giao diện theo 6 bước | React, TypeScript, Vite |
-| API | Đăng nhập, phân quyền, nghiệp vụ, đưa việc vào hàng đợi | FastAPI, SQLAlchemy, Alembic |
-| Worker đọc bản vẽ | Chuyển DXF thành mặt bằng, báo chỗ không đọc được | ezdxf, Shapely |
-| Worker mô phỏng | Chạy từng lượt, phân tích kết quả | JuPedSim, PedPy |
-| Worker báo cáo | Tạo PDF | Chọn thư viện khi làm |
-| AI agent | Biến câu hỏi thành kịch bản và đề xuất | Gọi công cụ qua tầng nghiệp vụ |
+| Song song theo lượt, không chia nhỏ một lượt | JuPedSim chạy một luồng. Các lượt độc lập nên thêm nhân là nhanh thêm | Khán đài trên 5.000 người |
+| Hàng đợi nằm trong database, `worker.py` lấy lượt ra chạy | Không phải cài thêm Redis. Tắt web hay tắt máy đều không mất lượt. Lượt chạy tính bằng phút nên hỏi database mỗi giây là đủ | Khi có hàng chục máy cùng lấy việc: chuyển sang Redis và RQ |
+| PostgreSQL 17 trong Docker. Không có `backend/.env` thì dùng SQLite | Nhiều lượt cùng ghi, khóa ngoại chặn ghế và khán giả sai | Khi dữ liệu vượt một máy |
+| Phân tích trong tiến trình con | Không chuyển gần một triệu dòng qua lại giữa hai tiến trình | |
+| Polling định kỳ, không dùng WebSocket | Tiến độ chỉ đổi mỗi 2 giây | Khi camera thực tế gửi với tần suất cao hơn |
 
-API và các worker **dùng chung một mã nguồn, một image Docker**, chỉ khác lệnh khởi động. Nhóm nhỏ chưa cần microservice.
-
-### Phân lớp trong backend
-
-```mermaid
-flowchart TB
-  r[api: nhận và trả HTTP] --> s[services: nghiệp vụ, phân quyền]
-  w[workers: nhận việc từ hàng đợi] --> s
-  a[agent: công cụ cho LLM] --> s
-  s --> d[storage: PostgreSQL, kho file]
-  s --> e[evac: hình học, mô phỏng, phân tích]
-```
-
-`evac` là lõi tính toán và **không biết gì về web, cơ sở dữ liệu hay người dùng**. Nhờ vậy có thể kiểm chứng riêng và chạy từ dòng lệnh.
-
-## 4. Mô hình dữ liệu
-
-```mermaid
-erDiagram
-  ORGANIZATION ||--o{ MEMBER : "có"
-  USER ||--o{ MEMBER : "tham gia"
-  ORGANIZATION ||--o{ VENUE : "sở hữu"
-  VENUE ||--o{ STAND : "gồm"
-  STAND ||--o{ STAND_VERSION : "có phiên bản"
-  STAND_VERSION ||--o{ SCENARIO : "dùng cho"
-  SCENARIO ||--o{ OPTION : "có phương án"
-  OPTION ||--o{ RUN : "chạy nhiều lượt"
-  OPTION ||--o{ APPROVAL : "được duyệt"
-  ORGANIZATION ||--o{ AUDIT_LOG : "ghi"
-```
-
-| Bảng | Nội dung chính |
-|---|---|
-| `venue`, `stand` | Sân và từng khán đài |
-| `stand_version` | Mặt bằng, ghế, cầu thang, cửa, khu; file gốc; ai xác nhận |
-| `scenario` | Cửa bị chặn, số khán giả, tỷ lệ người đi chậm |
-| `option` | Cách phân luồng: đi cửa gần nhất, theo phiếu, tự đổi cửa |
-| `run` | Seed, trạng thái, tiến độ, kết quả, phiên bản lõi mô phỏng |
-| `approval` | Trạng thái, người duyệt, ghi chú, thời điểm |
-| `audit_log` | Ai làm gì, lúc nào, trên dữ liệu nào |
-
-Quy tắc bắt buộc:
-
-1. `stand_version` đã xác nhận thì **không sửa được**, muốn đổi phải tạo phiên bản mới.
-2. Mỗi `run` lưu đủ đầu vào, seed và phiên bản lõi để **chạy lại và đối chiếu được**.
-3. Phương án đã duyệt bị khóa. Có phiên bản khán đài mới thì phiếu cũ bị đánh dấu **lỗi thời**.
-4. Mọi bảng nghiệp vụ truy được về `organization_id`, và mọi truy vấn đều lọc theo đơn vị.
-5. Quỹ đạo và bản vẽ nằm ở kho file; PostgreSQL chỉ lưu thông tin và đường dẫn.
-
-## 5. Luồng dữ liệu chính
-
-### Nhập bản vẽ
-
-1. Người dùng tải DXF lên và chọn đơn vị đo. Giai đoạn đầu chưa nhận DWG, PDF hay ảnh.
-2. Worker đọc các lớp (layer), đề xuất đâu là tường, cầu thang, ghế, cửa.
-3. Hệ thống kiểm tra: mặt bằng liền mạch, mọi ghế đều có đường ra cửa, kích thước hợp lý.
-4. Người dùng sửa trên web rồi xác nhận. **Không có bước xác nhận thì không được mô phỏng.**
-
-Không có bản vẽ thì nhập kích thước để dựng khán đài mẫu; kết quả cùng một định dạng `stand_version`.
-
-### Chạy mô phỏng
+### B3. Trình tự một lượt chạy
 
 ```mermaid
 sequenceDiagram
   participant W as Web
   participant A as API
-  participant Q as Redis
-  participant K as Worker
-  participant D as PostgreSQL và kho file
-  W->>A: Chạy kịch bản, 2 phương án, 10 lượt
-  A->>D: Tạo 20 lượt ở trạng thái chờ
-  A->>Q: Đưa 20 việc vào hàng đợi
-  A-->>W: Mã các lượt chạy
-  K->>Q: Nhận việc
-  K->>D: Ghi tiến độ định kỳ
-  K->>D: Lưu kết quả và quỹ đạo
-  W->>A: Hỏi tiến độ
-  A-->>W: Trung bình, nhanh nhất, chậm nhất
+  participant D as Database
+  participant P as worker.py
+  W->>A: POST /scenarios/{id}/runs {mode, plan, repeats}
+  A->>A: check_plan, kiểm quyền
+  A->>D: Option + n Run (queued, seed 1..n)
+  A-->>W: 202
+  P->>D: lấy lượt chờ cũ nhất, ghi running và tên người giữ
+  loop trong lúc chạy
+    P->>D: tiến độ mỗi 2 giây, báo còn sống mỗi 10 giây
+    W->>A: GET /scenarios/{id}/comparison
+  end
+  P->>P: analyse(), ghi frames.json.gz
+  P->>D: done, summary
+  W->>A: GET comparison
+  A->>A: conclude() trên mọi lượt
+  A-->>W: verdict {state, fit.runs_needed}
+  opt chưa kết luận
+    W->>A: POST /options/{id}/extend
+    A->>D: thêm Run, seed n+1..
+  end
 ```
 
-Trạng thái một lượt: `chờ → đang chạy → xong | lỗi | đã hủy`.
+Trạng thái một lượt: `queued → running → done | failed | canceled`. Hủy thì ghi `canceled`, tiến trình chạy thấy ở lần ghi kế tiếp và tự dừng.
 
-- Mặc định 10 lượt mỗi phương án. Các phương án dùng **cùng bộ seed** để so sánh công bằng.
-- Worker chết giữa chừng: việc được đưa lại vào hàng đợi, tối đa 2 lần. Ghi kết quả theo mã lượt nên chạy lại không sinh bản trùng.
-- Lượt còn người bị kẹt thì báo rõ và **không được gộp vào trung bình**.
+Người giữ lượt im quá 60 giây thì lượt quay lại `queued` và chạy lại từ đầu với đúng seed cũ, nên kết quả không đổi. Người giữ cũ có tỉnh lại cũng không ghi đè được. Một lượt làm chết tiến trình 3 lần thì thành `failed`, thường là do thiếu RAM. Lượt tạo bằng lõi khác lõi đang mở thì báo lỗi chứ không chạy. Lượt của bộ tính sẵn (`later`) nhường các lượt vừa bấm trên web.
 
-### Duyệt phiếu
+### B4. Chạy song song và mở rộng
 
-Trạng thái: `nháp → chờ duyệt → đã duyệt | trả lại`. Người soạn không được tự duyệt phiếu của mình.
+Một lượt chỉ dùng được một nhân CPU. Mỗi phương án phải chạy ít nhất 10 lượt, nên cách nhanh nhất là **chạy nhiều lượt cùng lúc**, mỗi lượt đủ cả khu.
 
-## 6. AI agent
+Đo trên mặt bằng khu phía Nam bằng lõi cũ, trước khi tăng tốc, một seed. Nay một lượt kín ghế còn khoảng 12 phút, nhưng tỷ lệ giữa hai cách vẫn dùng được để so:
 
-Agent là cách nhập liệu thứ hai bên cạnh biểu mẫu, **không phải nguồn số liệu**.
+| Cách chạy | Số người | Máy chạy | Thời gian thoát |
+|---|---|---|---|
+| Cả 3 lối ra trong một lượt | 1.400 | 37 phút | 443 giây |
+| Chỉ khu quanh lối ra số 3, đông nhất | 635 | 24 phút | 452 giây |
 
-| Công cụ | Việc |
-|---|---|
-| `xem_khan_dai` | Đọc cửa, khu, số ghế |
-| `de_xuat_phieu` | Gọi thuật toán phân luồng trong `evac` |
-| `chay_phuong_an` | Đưa việc vào hàng đợi, tối đa 5 phương án mỗi câu hỏi |
-| `so_sanh` | Đọc kết quả đã lưu |
+Tách khu chỉ rút từ 37 xuống 24 phút mà phải chạy thêm hai khu còn lại, nên ở quy mô này **không chia khu**.
 
-- Dùng đúng quyền của người đang hỏi; không có công cụ duyệt, xóa hay sửa bản vẽ.
-- Con số hiển thị lấy thẳng từ kết quả lượt chạy, kèm đường dẫn tới lượt đó.
-- Chỉ gửi ra ngoài phần dữ liệu cần cho câu hỏi, không gửi file bản vẽ gốc. Đơn vị có thể tắt agent.
-- Agent hỏng thì toàn bộ chức năng còn lại vẫn dùng bình thường.
+**Khi mở rộng tới khán đài lớn hơn** thì mới chia, mỗi khu là các ghế quanh một lối ra, theo 3 quy tắc:
+1. **Cửa bị chặn:** gộp khu đó với các khu bên cạnh thành một lượt.
+2. **Chung hành lang phía sau:** mô phỏng thêm hành lang, với dòng người ra từ từng khu.
+3. **Kiểm tra trước khi dùng:** chạy theo cả hai cách với cùng số người, ít nhất 10 seed. Lệch quá 5% thì không chia.
 
-## 7. API chính
+### B5. Lõi mô phỏng
 
-Tiền tố `/api/v1`. Lỗi trả về có mã, thông báo tiếng Việt và trường bị sai.
+Lõi nằm ở `backend/evac`. `from_stand.py` đổi khán đài sang định dạng chung, `core.py` chạy vòng lặp, `engine.py` là chỗ duy nhất gọi JuPedSim. Đổi thư viện mô phỏng thì chỉ viết lại `engine.py`. Thông số người đi bộ và nguồn nằm ở `thong_so/khan_dai.json`.
 
-| Đường dẫn | Việc |
-|---|---|
-| `POST /auth/login`, `POST /auth/logout` | Đăng nhập, đăng xuất |
-| `GET, POST /venues`, `/venues/{id}/stands` | Sân và khán đài |
-| `POST /stands/{id}/imports` | Tải bản vẽ |
-| `POST /stand-versions/{id}/confirm` | Xác nhận mặt bằng |
-| `POST /stand-versions/{id}/scenarios` | Tạo kịch bản |
-| `POST /scenarios/{id}/runs` | Chạy các phương án |
-| `GET /scenarios/{id}/comparison` | Kết quả gộp |
-| `GET /runs/{id}`, `/runs/{id}/frames` | Tiến độ, quỹ đạo |
-| `POST /options/{id}/submit`, `/approve`, `/reject` | Duyệt |
-| `POST /options/{id}/report` | Xuất PDF |
-| `POST /agent/messages` | Hỏi agent |
-
-### Cách đưa vào nơi sử dụng
-
-| Mức | Cách dùng | Khi nào |
+| Thông số | Giá trị | Nguồn |
 |---|---|---|
-| 1 | Web riêng, ban quản lý mở bằng đường dẫn và đăng nhập | Bản đầu tiên |
-| 2 | Nhúng trang kết quả và phiếu đã duyệt vào cổng nội bộ của sân (iframe), chỉ xem | Khi sân đã có cổng nội bộ |
-| 3 | Phần mềm của sân gọi API để tạo kịch bản và lấy kết quả | Khi khách yêu cầu và có đội kỹ thuật |
+| Bước thời gian | 0,05 giây | Ở 0,1 giây có người bị đẩy ra ngoài mặt bằng |
+| Bán kính người, khoảng cách thời gian | 0,15 m; 0,8 giây | Chỉnh theo KB-01 |
+| Lực đẩy của tường | 1 | Mặc định 5 làm kẹt hàng ghế |
+| Lúc đứng dậy | lognormal, trung vị 26 giây, σ = 0,61, cắt ở 5 và 70 | Aucoin, 2018 |
+| Tốc độ | chuẩn theo nhóm, cắt ở 0,5 và 2,0 m/s. Trên bậc: lên 0,77 m/s, xuống 0,71 m/s, người già 0,55 và 0,50 m/s | Chin và cộng sự; tốc độ trên bậc theo SFPE Europe số 19, bảng 2. Người trẻ, trẻ em, người cần đi kèm lấy bằng người lớn, là giả định |
+| Xử lý hai người chặn nhau | ai đứng yên quá 10 giây (đi chưa tới 0,1 m) mà trong 1 m phía trước không còn ai, thì bán kính 0,15 còn 0,12 m và lực bị người khác đẩy 8 còn 2, tới khi đi được 0,4 m | Giả định. Không có quy tắc này thì hai người ở hai bên miệng hàng ghế nhường nhau mãi |
+| Đi theo cặp | cách nhau quá 2 m thì người trước còn 30% tốc độ | Giả định |
+| Phóng to hình học | 1,5 lần | Tầm dò của JuPedSim ghi cứng 3 m và 4 m. Phóng to để tầm dò thực tế còn 2 m, nhanh hơn 2,5 đến 3,5 lần |
 
-Mức 2 dùng đường dẫn ký có hạn và danh sách tên miền được phép nhúng (`frame-ancestors`). Cả ba mức dùng chung một API, nên không phải viết lại.
+Vòng lặp: mỗi 0,25 giây mô phỏng thì cho người tới giờ đứng dậy, chuyển người vừa tới lối bậc sang đường ra, cập nhật tốc độ, rồi chạy 5 bước JuPedSim. Dừng khi hết người, khi 90 giây không ai ra (coi là kẹt), hoặc sau 1.800 giây.
 
-## 8. Yêu cầu chất lượng
+**Chi phí:** tăng nhanh hơn số người, vì người ở lại lâu hơn và đứng dày hơn. Từ 727 lên 1.454 người (gấp 2) thì CPU tăng khoảng 4 lần.
 
-### Bảo mật
+`suggest_plan` tìm phiếu bằng thuật toán leo đồi (hill climbing): chuyển một khu hoặc đổi chỗ hai khu, giữ cách nào làm hàng chờ dài nhất ngắn lại, dừng khi không cải thiện được. Đây là ước tính nhanh, không bảo đảm tối ưu. Con số cuối luôn do mô phỏng tính.
 
-- Bản vẽ sân là tài liệu nhạy cảm: kho file để riêng tư, tải qua đường dẫn ký có hạn.
-- Phân quyền kiểm tra ở tầng `services`, không chỉ ẩn nút trên web.
-- Phiên đăng nhập dùng cookie `HttpOnly`, `Secure`, `SameSite`; mật khẩu băm bằng Argon2.
-- File tải lên bị giới hạn dung lượng, đọc trong worker riêng có giới hạn thời gian và bộ nhớ.
-- Khóa và mật khẩu nằm trong biến môi trường hoặc kho bí mật, không nằm trong repo.
+### B6. API chính
 
-### Độ tin cậy của mô phỏng
-
-- Mỗi lần đổi `evac` phải chạy `validate.py`; lệch quá 10% so với thí nghiệm thì không phát hành.
-- Cần ít nhất một thí nghiệm **không dùng để hiệu chỉnh** trước khi công bố con số cho khách.
-- Mọi báo cáo ghi phiên bản lõi, số lượt, khoảng dao động và giả định.
-
-### Vận hành (mục tiêu ban đầu, chưa đo)
-
-| Chỉ tiêu | Mục tiêu |
-|---|---|
-| Phản hồi API thông thường | Dưới 500 ms với 95% yêu cầu |
-| Sao lưu PostgreSQL và kho file | Hằng ngày, thử khôi phục hằng tháng |
-| Giám sát | Lỗi API, độ dài hàng đợi, lượt lỗi, thời gian chạy |
-
-### Quy mô
-
-JuPedSim chậm khi mặt bằng có nhiều mép. Đo trên máy phát triển với 2.000 người: khán đài mất 176 ms mỗi bước, phòng trống chỉ 12 ms.
-
-Một lượt trọn vẹn với 2.000 người (5 cửa, chặn cửa 1) mất khoảng 28 phút khi chạy 2 lượt song song trên máy đang bận. Như vậy 2 phương án, mỗi phương án 10 lượt, cần khoảng 9 giờ công máy; phải có nhiều worker hoặc giảm số lượt khi xem nhanh.
-
-1. Thêm worker để chạy nhiều lượt song song. Cách này không làm một lượt nhanh hơn.
-2. Với cả sân, mô phỏng từng khán đài riêng. Chỉ đúng khi các khán đài **không dùng chung hành lang**.
-3. Nếu dùng chung hành lang, ghép dòng người ra khỏi khán đài vào một mô phỏng hành lang. Cần nghiên cứu và kiểm chứng trước khi dùng.
-
-## 9. Các quyết định
-
-| Quyết định | Lý do | Đánh đổi |
+| Lệnh | Vai trò | Việc |
 |---|---|---|
-| Một mã nguồn, nhiều tiến trình | Nhóm 2 người, dễ sửa và deploy | Các phần phát hành cùng nhau |
-| Redis và RQ | Mô phỏng dài, cần chạy ngoài API | Worker cần Linux, trên Windows phải dùng Docker |
-| PostgreSQL | Có quan hệ, phân quyền, nhật ký | Thêm một dịch vụ phải sao lưu |
-| Kho file riêng | Quỹ đạo lớn, không hợp để trong bảng | Phải dọn file mồ côi |
-| Web hỏi tiến độ định kỳ | Đơn giản, đủ cho việc kéo dài hàng phút | Chậm hơn WebSocket vài giây |
-| Giữ bước 0,05 giây | Ở 0,1 giây có người bị đẩy ra ngoài mặt bằng | Tốn thời gian tính |
-| Chia khu theo nửa dưới, nửa trên cầu thang | Nhân viên hướng dẫn được bằng loa, biển báo | Không tối ưu tới từng hàng |
+| `POST /drawings` | Kỹ sư | DXF thành `spec` |
+| `POST /stand-versions/{id}/confirm` | Kỹ sư | Khóa mặt bằng |
+| `POST /headcounts`, `/headcounts/{id}/choose` | Kỹ sư | Chốt số người, chọn nguồn khi lệch quá 5% |
+| `POST /stand-versions/{id}/scenarios` | Kỹ sư | Tạo kịch bản |
+| `POST /scenarios/{id}/runs` | Kỹ sư | Chạy 1 đến 65 lượt |
+| `POST /options/{id}/extend` | Kỹ sư | Chạy thêm đúng số lượt còn thiếu |
+| `GET /queue` | Mọi vai trò | Số lượt chờ, đang chạy, chương trình chạy có mở không |
+| `GET /scenarios/{id}/comparison` | Mọi vai trò | Kết quả hai cách đi, kết luận |
+| `POST`, `GET /scenarios/{id}/live` | Kỹ sư gửi | Số camera trực tiếp |
+| `POST /headcounts/check` | Kỹ sư | Kiểm file, trả mọi dòng sai, không lưu |
+| `POST /scenarios/{id}/leds`, `/leds/confirm` | Kỹ sư | Tính hướng đèn LED, xác nhận |
+| `GET /scenarios/{id}/leds` | Mọi vai trò | Lệnh đèn đã xác nhận |
+| `POST /options/{id}/submit`, `approve`, `reject` | Kỹ sư, người duyệt | Duyệt phiếu |
+| `GET /runs/{id}/frames` | Mọi vai trò | Khung hình để chiếu lại |
 
-## 10. Hiện trạng và lộ trình
+Mọi truy vấn lọc theo `organization_id`. Header `x-stand` chọn khu khán đài đang xem, bỏ trống thì dùng khu mặc định. Lệnh ghi phải có header `x-csrf-token`.
 
-| Phần | Đã có | Còn thiếu |
+### B7. Bảo mật
+
+- **Mật khẩu** băm bằng Argon2. Phiên đăng nhập dài 12 giờ, token chỉ lưu dạng băm.
+- **Bốn vai trò:** quản trị, kỹ sư, người duyệt, người xem. Máy chủ kiểm vai trò ở mọi lệnh, người chạy mô phỏng không tự duyệt phiếu.
+- **Chống dò mật khẩu:** 5 lần sai cùng tài khoản hoặc 30 lần sai cùng địa chỉ mạng trong 15 phút thì phải đợi.
+- **Dữ liệu cá nhân:** không lưu họ tên, ảnh, tên bệnh, mã vé.
+- **Triển khai ra ngoài:** phải dùng HTTPS và đổi mật khẩu database trong `docker-compose.yml`.
+
+### B8. Lỗi và cách xử lý
+
+| Lỗi | Hệ thống làm | Còn thiếu |
 |---|---|---|
-| Lõi mô phỏng | Chạy, hiệu chỉnh theo 1 thí nghiệm, đề xuất phiếu | Thí nghiệm kiểm chứng độc lập, người đi chậm |
-| API | Phương án nhiều lượt cùng bộ seed, gộp kết quả, hủy, migration bằng Alembic | Tài khoản, sân, phiên bản, duyệt |
-| Hàng đợi | Nằm trong tiến trình API | Redis, RQ, chạy lại khi lỗi |
-| Lưu trữ | SQLite và thư mục trên máy | PostgreSQL, kho file |
-| Web | Một trang: nhập, chạy nhiều lượt, so sánh có khoảng dao động | Quy trình 6 bước, bản đồ nhiệt |
-| Bản vẽ, agent, PDF, deploy | Chưa có | Toàn bộ |
-
-| Tuần | Kết quả |
-|---|---|
-| 1 | Tài khoản, sân, phiên bản khán đài; PostgreSQL, Redis, kho file; giao diện 6 bước; chạy nhiều lượt |
-| 2 | Nhập và sửa DXF; bản đồ nhiệt; duyệt; xuất PDF |
-| 3 | AI agent; deploy; kiểm thử toàn luồng; tài liệu |
-
-Phạm vi 3 tuần là **trọn quy trình cho một khán đài**, mục tiêu khoảng 2.000 người. Cả sân, nhiều khán đài chung hành lang, đăng nhập một lần (SSO) và giám sát nâng cao để giai đoạn sau.
-
-### Cấu trúc thư mục đích
-
-```text
-backend/
-  evac/       lõi: hình học, mô phỏng, phân tích
-  services/   nghiệp vụ và phân quyền
-  storage/    bảng dữ liệu, migration, kho file
-  api/        đường dẫn HTTP
-  workers/    việc chạy nền
-  agent/      công cụ cho LLM
-  tests/
-frontend/src/ giao diện theo từng bước
-docs/         tài liệu
-```
-
-## 11. Câu hỏi còn mở
-
-1. Ban quản lý sân có sẵn phần mềm hay cổng nội bộ nào cần nhúng vào không?
-2. Triển khai trên cloud hay trong máy chủ của khách?
-3. Dùng file DXF khán đài nào để thử? Nhóm tự tìm, cần kiểm tra giấy phép sử dụng.
-4. Ai là chuyên gia an toàn xem lại kết quả?
+| Một lượt chạy lỗi | Lượt đó `failed`, các lượt khác vẫn chạy, có nút chạy lại | |
+| Còn người kẹt | Không tính vào trung bình, kết luận không đạt | |
+| Tắt web hoặc tắt máy giữa chừng | Tắt web thì lượt vẫn chạy tiếp. Tắt máy thì lượt dở chạy lại từ đầu, cùng seed | |
+| Thiếu RAM | Số lượt cùng lúc tính theo cả nhân và RAM, máy 8 GB chạy 2 lượt. Chưa đo RAM còn trống lúc chạy | Đang mở nhiều chương trình thì đặt `EVAC_WORKERS=1`, hoặc mở `worker.py --luot 1` |
+| Mất số camera trực tiếp | Trang ghi số cũ bao nhiêu giây | |

@@ -1,197 +1,374 @@
-"""API mo phong so tan: uv run uvicorn api.main:app --port 8000"""
 import os
-import uuid
-from concurrent.futures import ProcessPoolExecutor
 from contextlib import asynccontextmanager
-from datetime import UTC
-from statistics import fmean
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Response
-from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, Json, ValidationError
+from sqlalchemy import delete
 
-from evac.stand import Stand, StandSpec, build_stand
-from evac.viewer import ring
-from evac.zones import suggest_plan, zone_sizes
-
-from . import jobs
-from .db import DATA, Option, Run, migrate, session
-
-MAX_PEOPLE = 5000
-WORKERS = int(os.environ.get("EVAC_WORKERS", "2"))
-
-
-class Spec(BaseModel):
-    rows: int = Field(10, ge=2, le=40)
-    aisles: int = Field(4, ge=1, le=12)
-    seats_per_side: int = Field(6, ge=1, le=14)  # FIFA: khoang 28 ghe giua hai loi di
-    aisle_width: float = Field(1.2, ge=1.2, le=3)
-    concourse_depth: float = Field(5, ge=2, le=20)
-    doors: int = Field(4, ge=1, le=12)
-    door_width: float = Field(1.2, ge=0.9, le=6)
-
-    @model_validator(mode="after")
-    def check(self):
-        if self.rows * self.aisles * self.seats_per_side * 2 > MAX_PEOPLE:
-            raise ValueError(f"Khán đài vượt quá {MAX_PEOPLE} chỗ")
-        width = self.aisles * (self.aisle_width + self.seats_per_side + 0.6)
-        if self.doors * (self.door_width + 0.5) > width:
-            raise ValueError("Các cửa quá rộng hoặc quá nhiều so với chiều dài khán đài")
-        return self
-
-    def build(self) -> Stand:
-        return build_stand(StandSpec(**self.model_dump()))
-
-
-class Situation(BaseModel):
-    spec: Spec = Spec()
-    blocked: list[str] = []
-
-    @model_validator(mode="after")
-    def check_doors(self):
-        doors = {str(i + 1) for i in range(self.spec.doors)}
-        if unknown := set(self.blocked) - doors:
-            raise ValueError(f"Không có cửa {', '.join(sorted(unknown))}")
-        if not doors - set(self.blocked):
-            raise ValueError("Phải còn ít nhất một cửa mở")
-        self.blocked = sorted(set(self.blocked), key=int)
-        return self
-
-    def open_doors(self) -> list[str]:
-        return [str(i + 1) for i in range(self.spec.doors) if str(i + 1) not in self.blocked]
-
-
-class OptionRequest(Situation):
-    people: int | None = Field(None, ge=1)  # bo trong = kin ghe
-    mode: Literal["nearest", "plan", "reroute"] = "nearest"
-    plan: dict[str, str] | None = None  # bo trong khi mode = plan: dung de xuat cua he thong
-    # so luot chay; moi phuong an deu dung seed 1..n de so sanh tung cap
-    repeats: int = Field(3, ge=1, le=20)
+from services import auth
+from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
+from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, Workflow, check
+from services import headcount as counting
+from services import dataset, queue
+from db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     migrate()
-    with session() as s:  # may chu tat giua chung thi cac luot nay khong con ai chay
-        s.execute(update(Run).where(Run.status.in_(["queued", "running"]))
-                  .values(status="failed", error="Máy chủ khởi động lại khi đang chạy"))
+    with session() as s:
+        dataset.prepare(s)
         s.commit()
-    app.state.pool = ProcessPoolExecutor(WORKERS, initializer=jobs.start_worker)
-    yield
-    app.state.pool.shutdown(wait=False, cancel_futures=True)
+    # EVAC_WORKERS=0: web không tự chạy mô phỏng, để worker.py lo
+    runner = None if os.getenv("EVAC_WORKERS") == "0" else queue.Runner()
+    if runner:
+        runner.start()
+    try:
+        yield
+    finally:
+        if runner:
+            runner.stop()
 
 
 app = FastAPI(title="Mô phỏng sơ tán khán đài", lifespan=lifespan)
+api = APIRouter(prefix="/api/v1")
 
 
-def view(option: Option) -> dict:
-    created = option.created
-    if created.tzinfo is None:  # SQLite khong giu mui gio
-        created = created.replace(tzinfo=UTC)
-    runs = [{c.name: getattr(r, c.name) for c in Run.__table__.columns if c.name != "option_id"}
-            for r in option.runs]
-    return {"id": option.id, "created": created, "request": option.request, "people": option.people,
-            "runs": runs, "stats": stats(runs)}
+@app.exception_handler(HTTPException)
+async def error(request, exc):
+    return JSONResponse({"code": exc.status_code, "detail": exc.detail, "field": None}, exc.status_code)
 
 
-def stats(runs: list[dict]) -> dict | None:
-    """Gop cac luot da thoat het. Luot con nguoi ket duoc dem rieng, khong tinh vao trung binh."""
-    done = [r["summary"] for r in runs if r["status"] == "done"]
-    good = [d for d in done if not d["remaining"]]
-    if not done:
-        return None
-    times = [d["total_time"] for d in good]
-    return {
-        "count": len(good),
-        "stuck": len(done) - len(good),
-        "total_time": {"mean": fmean(times), "min": min(times), "max": max(times)} if good else None,
-        **{k: fmean(d[k] for d in good) if good else None for k in ("half_time", "mean_wait", "peak_density")},
-    }
+@app.exception_handler(RequestValidationError)
+@app.exception_handler(ValidationError)
+async def invalid(request, exc):
+    issue = exc.errors()[0]
+    message = issue["msg"].removeprefix("Value error, ") if issue["type"] == "value_error" else "Kiểm tra lại dữ liệu đã nhập"
+    return JSONResponse({"code": 422, "detail": message, "field": ".".join(map(str, issue["loc"]))}, 422)
 
 
-def find(s: Session, option_id: str) -> Option:
-    if option := s.get(Option, option_id):
-        return option
-    raise HTTPException(404, "Không có phương án này")
-
-
-@app.post("/api/layout")
-def layout(body: Situation) -> dict:
-    """Mat bang, cac khu va phieu phan luong de xuat (chua mo phong)."""
-    stand = body.spec.build()
-    return {
-        "outline": ring(stand.walkable),
-        "holes": [[[x, y] for x, y in h.coords] for h in stand.walkable.interiors],
-        "aisles": [ring(a) for a in stand.aisles],
-        "exits": {k: ring(v) for k, v in stand.exits.items()},
-        "bounds": stand.walkable.bounds,
-        "seats": stand.seats,
-        "zones": zone_sizes(stand),
-        "suggested": suggest_plan(stand, body.open_doors()),
-    }
-
-
-@app.post("/api/options", status_code=202)
-def create_option(body: OptionRequest) -> dict:
-    stand = body.spec.build()
-    seats = len(stand.seats)
-    if body.people and body.people > seats:
-        raise HTTPException(422, f"Khán đài chỉ có {seats} chỗ")
-    request = body.model_dump(exclude={"repeats"})
-    if body.mode != "plan":
-        request["plan"] = None
-    else:
-        plan = body.plan or suggest_plan(stand, body.open_doors())
-        if wrong := set(plan) - set(zone_sizes(stand)):
-            raise HTTPException(422, f"Không có khu {', '.join(sorted(wrong))}")
-        if wrong := set(plan.values()) - set(body.open_doors()):
-            raise HTTPException(422, f"Phiếu dùng cửa không mở: {', '.join(sorted(wrong))}")
-        request["plan"] = plan
-    people = body.people or seats
-    option = Option(id=uuid.uuid4().hex, request=request, people=people, runs=[
-        Run(id=uuid.uuid4().hex, seed=i + 1, remaining=people) for i in range(body.repeats)])
+def workflow(request: Request):
     with session() as s:
-        s.add(option)
+        token = request.cookies.get("session", "")
+        csrf = None if request.method == "GET" else request.headers.get("x-csrf-token", "")
+        actor = auth.authenticate(s, token, csrf)
+        yield Workflow(s, actor, request.headers.get("x-stand"))
         s.commit()
-        out = view(option)
-    for run in out["runs"]:
-        app.state.pool.submit(jobs.execute, run["id"], request, run["seed"])
-    return out
 
 
-@app.get("/api/options")
-def list_options(limit: int = Query(50, ge=1, le=200)) -> list[dict]:
+Service = Annotated[Workflow, Depends(workflow, scope="function")]
+
+
+def profile(actor, token):
+    return {"member_id": actor.id, "id": actor.user_id, "role": actor.role, "csrf": auth.csrf(token)}
+
+
+@api.post("/auth/login")
+def login(body: auth.Credentials, request: Request, response: Response):
+    # Trình duyệt phải gửi yêu cầu cùng nguồn để đặt được tiêu đề này.
+    if request.headers.get("x-csrf-token") != "login":
+        raise HTTPException(403, "Hãy đăng nhập từ trang của sân")
     with session() as s:
-        return [view(o) for o in s.scalars(select(Option).order_by(Option.created.desc()).limit(limit))]
+        token, actor = auth.login(s, body, request.client.host if request.client else "")
+        secure = request.url.hostname not in {"localhost", "127.0.0.1", "::1"}
+        response.set_cookie("session", token, httponly=True, samesite="lax", secure=secure, max_age=auth.TTL)
+        return profile(actor, token)
 
 
-@app.get("/api/options/{option_id}")
-def get_option(option_id: str) -> dict:
-    with session() as s:
-        return view(find(s, option_id))
+@api.get("/auth/me")
+def me(w: Service, request: Request):
+    return profile(w.actor, request.cookies["session"])
 
 
-@app.post("/api/options/{option_id}/cancel")
-def cancel_option(option_id: str) -> dict:
-    """Huy cac luot chua xong; luot dang chay tu dung o lan ghi tien do ke tiep."""
-    with session() as s:
-        find(s, option_id)
-        s.execute(update(Run).where(Run.option_id == option_id, Run.status.in_(["queued", "running"]))
-                  .values(status="canceled"))
-        s.commit()
-        s.expire_all()
-        return view(find(s, option_id))
+@api.post("/auth/logout")
+def logout(w: Service, request: Request, response: Response):
+    w.s.execute(delete(LoginSession).where(LoginSession.id == auth.digest(request.cookies["session"])))
+    response.delete_cookie("session")
+    return {"ok": True}
 
 
-@app.get("/api/runs/{run_id}/frames")
-def get_frames(run_id: str) -> Response:
-    with session() as s:
-        run = s.get(Run, run_id)
-    if not run:
-        raise HTTPException(404, "Không có lượt chạy này")
-    if run.status != "done":
-        raise HTTPException(409, "Lượt này chưa chạy xong")
-    data = (DATA / f"{run.id}.frames.json.gz").read_bytes()
-    return Response(data, media_type="application/json", headers={"Content-Encoding": "gzip"})
+@api.get("/members")
+def members(w: Service):
+    return auth.members(w.s, w.actor)
+
+
+@api.post("/members")
+def account(w: Service, body: auth.Account):
+    return auth.create_account(w.s, w.actor, body)
+
+
+@api.patch("/members/{key}")
+def change_role(w: Service, key: str, body: auth.RoleChange):
+    return auth.change_role(w.s, w.actor, key, body.role)
+
+
+@api.post("/layout")
+def preview(w: Service, body: Situation):
+    return layout(body)
+
+
+MAX_FILE = 50 * 1024 * 1024
+
+
+@api.post("/drawings")
+def drawing(w: Service, file: Annotated[UploadFile, File()],
+            mapping: Annotated[Json[dict[str, str | None]] | None, Form()] = None,
+            unit: Annotated[str | None, Form()] = None):
+    auth.require(w.actor, "engineer")
+    data = file.file.read(MAX_FILE + 1)
+    if len(data) > MAX_FILE:
+        raise HTTPException(413, "Bản vẽ lớn hơn 50 MB")
+    return import_drawing(file.filename or "", data, mapping, unit)
+
+
+@api.get("/product")
+def product(w: Service):
+    return w.product()
+
+
+@api.get("/headcounts")
+def headcounts(w: Service):
+    return w.headcounts()
+
+
+HeadcountName = Annotated[str, Form(min_length=1, max_length=120)]
+
+
+@api.post("/headcounts")
+def create_headcount(w: Service, name: HeadcountName, source: Annotated[Literal["full", "files", "sample", "mix"], Form()],
+                     tickets: Annotated[UploadFile | None, File()] = None,
+                     gate: Annotated[UploadFile | None, File()] = None,
+                     camera: Annotated[UploadFile | None, File()] = None,
+                     groups: Annotated[Json[dict[str, int]] | None, Form()] = None, fill: Annotated[bool, Form()] = False):
+    """source=mix: groups là số người từng nhóm, fill=true thì ghế còn lại chia theo tỷ lệ nhóm tuổi."""
+    auth.require(w.actor, "engineer")
+    if source == "mix" and not groups:
+        raise HTTPException(422, "Cần số người từng nhóm")
+    files = None
+    if source == "sample":
+        files = sample_files(w)
+    elif source == "files":
+        if not tickets:
+            raise HTTPException(422, "Cần file vé")
+        files = uploaded(tickets, gate, camera)
+    return w.create_headcount(name.strip(), source, files, groups, fill)
+
+
+def uploaded(tickets, gate, camera):
+    return {k: f.file.read(counting.MAX_CSV + 1) for k, f in
+            (("tickets", tickets), ("gate", gate), ("camera", camera)) if f}
+
+
+@api.post("/headcounts/check")
+def check_files(w: Service, tickets: Annotated[UploadFile, File()], gate: Annotated[UploadFile | None, File()] = None,
+                camera: Annotated[UploadFile | None, File()] = None):
+    return w.check_files(uploaded(tickets, gate, camera))
+
+
+def sample_files(w, wrong_camera=False):
+    version = w.product_stand()[1]
+    return counting.sample(stand_of(version.spec), wrong_camera, dataset.classes(w.s, version.id))
+
+
+@api.get("/headcounts/sample/{kind}.csv")
+def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-wrong"]):
+    data = sample_files(w, kind == "camera-wrong")[kind.split("-")[0]]
+    name = {"tickets": "ve", "gate": "quet-cong", "camera": "camera", "camera-wrong": "camera-lech-10"}[kind]
+    return Response(data, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
+
+
+class Choice(BaseModel):
+    source: Literal["tickets", "camera"]
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@api.post("/headcounts/{key}/choose")
+def choose(w: Service, key: str, body: Choice):
+    return w.choose(key, body.source, body.reason.strip())
+
+
+@api.get("/scenarios")
+def scenarios(w: Service):
+    return w.scenarios()
+
+
+@api.get("/venues")
+def venues(w: Service):
+    return w.venues()
+
+
+@api.post("/venues")
+def create_venue(w: Service, body: Name):
+    return w.add(Venue, name=body.name)
+
+
+@api.get("/venues/{key}")
+def venue(w: Service, key: str):
+    return w.venue(key)
+
+
+@api.get("/venues/{key}/stands")
+def stands(w: Service, key: str):
+    return w.venue(key)["stands"]
+
+
+@api.post("/venues/{key}/stands")
+def create_stand(w: Service, key: str, body: Name):
+    return w.create_stand(key, body.name)
+
+
+@api.get("/stands/{key}")
+def stand(w: Service, key: str):
+    return w.stand(key)
+
+
+@api.post("/stands/{key}/versions")
+def version(w: Service, key: str, body: AnySpec):
+    return w.version(key, body)
+
+
+@api.get("/stand-versions/{key}")
+def read_version(w: Service, key: str):
+    return w.find(StandVersion, key)
+
+
+@api.patch("/stand-versions/{key}")
+def edit(w: Service, key: str, body: AnySpec):
+    return w.edit_version(key, body)
+
+
+@api.post("/stand-versions/{key}/confirm")
+def confirm(w: Service, key: str):
+    return w.edit_version(key, None)
+
+
+@api.post("/stand-versions/{key}/scenarios")
+def scenario(w: Service, key: str, body: ScenarioInput):
+    return w.create_scenario(key, body)
+
+
+@api.get("/scenarios/{key}")
+def get_scenario(w: Service, key: str):
+    return w.scenario_page(key)
+
+
+@api.get("/scenarios/{key}/engine-input")
+def engine_input(w: Service, key: str, order: str | None = None, head_start: float | None = None):
+    """Đúng gói dữ liệu engine sẽ nhận, để đối chiếu hoặc chạy bằng engine khác. order: thứ tự ưu tiên, dấu / là cùng đợt, dấu phẩy là đợt sau.
+    Ví dụ order=nguy_hiem/khuyet_tat,vip&head_start=30"""
+    auth.require(w.actor, "engineer")
+    wanted = {"order": [level.split("/") for level in order.split(",")], "head_start": head_start} if order else None
+    packed = w.engine_input(key, wanted)
+    return packed.model_dump() | {"sha256": packed.fingerprint()}
+
+
+@api.post("/scenarios/{key}/runs", status_code=202)
+def run(w: Service, key: str, body: RunInput):
+    return w.run(key, body)
+
+
+@api.get("/queue")
+def queue_state(w: Service):
+    return queue.state(w.s, w.org)
+
+
+@api.post("/options/{key}/retry", status_code=202)
+def retry(w: Service, key: str):
+    w.retry(key)
+    return w.describe(w.find(Option, key))
+
+
+@api.post("/options/{key}/extend", status_code=202)
+def extend(w: Service, key: str):
+    w.extend(key)
+    return w.describe(w.find(Option, key))
+
+
+@api.get("/options/{key}/support")
+def support(w: Service, key: str):
+    return w.support(key)
+
+
+@api.get("/scenarios/{key}/comparison")
+def comparison(w: Service, key: str):
+    return w.options(key)
+
+
+@api.post("/scenarios/{key}/live")
+def receive(w: Service, key: str, body: Reading):
+    return w.receive(key, body)
+
+
+@api.get("/scenarios/{key}/live")
+def live(w: Service, key: str):
+    return w.live(key)
+
+
+@api.post("/scenarios/{key}/leds")
+def propose_leds(w: Service, key: str, body: Report):
+    return w.led_propose(key, body)
+
+
+@api.post("/scenarios/{key}/leds/confirm")
+def confirm_leds(w: Service, key: str):
+    return w.led_confirm(key)
+
+
+@api.get("/scenarios/{key}/leds")
+def led_order(w: Service, key: str):
+    return w.led_order(key)
+
+
+@api.get("/approvals")
+def approvals(w: Service):
+    return w.options(sheets=True)
+
+
+@api.get("/options/{key}")
+def option(w: Service, key: str):
+    return w.describe(w.find(Option, key))
+
+
+@api.post("/options/{key}/cancel")
+def cancel(w: Service, key: str):
+    return w.cancel(key)
+
+
+@api.post("/options/{key}/submit")
+def send_sheet(w: Service, key: str):
+    return w.transition(key, "submit")
+
+
+@api.post("/options/{key}/approve")
+def approve(w: Service, key: str):
+    return w.transition(key, "approve")
+
+
+class Rejection(BaseModel):
+    reason: str = Field(max_length=500)
+
+
+@api.post("/options/{key}/reject")
+def reject(w: Service, key: str, body: Rejection):
+    return w.transition(key, "reject", body.reason.strip())
+
+
+@api.get("/runs/{key}")
+def get_run(w: Service, key: str):
+    return w.get_run(key)
+
+
+@api.get("/runs/{key}/frames")
+def frames(w: Service, key: str):
+    item = w.get_run(key)
+    check(item.status == "done", "Lượt này chưa chạy xong")
+    path = DATA / f"{item.id}.frames.json.gz"
+    if not path.is_file():
+        raise HTTPException(404, "Không còn bản ghi chuyển động")
+    return Response(path.read_bytes(), media_type="application/json", headers={"Content-Encoding": "gzip"})
+
+
+app.include_router(api)

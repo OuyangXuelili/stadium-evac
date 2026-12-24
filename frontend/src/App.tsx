@@ -1,96 +1,122 @@
-import { useCallback, useEffect, useState } from 'react'
-import { cancelOption, isActive, listOptions, optionName, vi } from './api'
-import type { Option } from './api'
-import { Compare } from './Compare'
-import { Setup } from './Setup'
+import { useEffect, useState } from 'react'
+import { call, identify, isActive, ServerDown } from './lib/api'
+import type { Headcount, Me, Option, Product, Role, ScenarioPage, ScenarioRow } from './lib/api'
+import { Form, Load } from './lib/Load'
+import { Audience } from './pages/Audience'
+import { Scenario } from './pages/Scenario'
+import { Scenarios } from './pages/Scenarios'
+import { SheetList } from './pages/Sheets'
+import { StandPage } from './pages/StandPage'
 import './App.css'
 
-function Status({ option }: { option: Option }) {
-  const { runs, stats, people } = option
-  const of = (status: string) => runs.filter((r) => r.status === status)
-  const failed = of('failed')
-  const problems = [
-    failed.length && `${failed.length} lượt lỗi: ${failed[0].error}`,
-    stats?.stuck && `${stats.stuck} lượt còn người kẹt`,
-    of('canceled').length && `Đã hủy ${of('canceled').length} lượt`,
-  ].filter(Boolean)
-  // tiến độ tính theo số người đã ra, gộp mọi lượt
-  const out = runs.reduce((n, r) => n + people - r.remaining, 0)
-  return (
-    <>
-      {isActive(option) ? (
-        <>
-          {of('running').length ? `Xong ${of('done').length}/${runs.length} lượt` : 'Đang chờ đến lượt'}
-          <progress aria-label="Tiến độ" max={people * runs.length} value={out} />
-        </>
-      ) : stats?.total_time ? `Trung bình ${vi(stats.total_time.mean)} giây, ${stats.count} lượt` : null}
-      {problems.length > 0 && <small className={failed.length || stats?.stuck ? 'error' : ''}>{problems.join('. ')}</small>}
-    </>
-  )
+const roles = { admin: 'Quản trị', engineer: 'Kỹ sư', reviewer: 'Người duyệt', viewer: 'Người xem' }
+type Member = { id: string; email: string; role: Role }
+
+function Credentials({ create = false }: { create?: boolean }) {
+  return <>
+    <label><span>Tên đăng nhập</span><input type="text" name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} /></label>
+    <label><span>{create ? 'Mật khẩu, ít nhất 10 ký tự' : 'Mật khẩu'}</span>
+      <input type="password" required name="password" minLength={create ? 10 : 1} maxLength={256} autoComplete={create ? 'new-password' : 'current-password'} /></label>
+  </>
+}
+
+function Members({ items, me, reload }: { items: Member[]; me: Me; reload: () => void }) {
+  const choices = Object.entries(roles).map(([key, name]) => <option key={key} value={key}>{name}</option>)
+  return <>
+    <h1>Tài khoản</h1>
+    <table><thead><tr><th>Tên đăng nhập</th><th>Vai trò</th></tr></thead>
+      <tbody>{items.map((m) => <tr key={m.id}><td>{m.email}</td><td>{me.member_id === m.id ? roles[m.role]
+        : <Form button="Đổi vai trò" save={async (v) => {
+          await call('/members/' + m.id, Object.fromEntries(v), undefined, 'PATCH')
+          reload()
+        }}><select key={m.role} name="role" aria-label={'Vai trò của ' + m.email} defaultValue={m.role}>{choices}</select></Form>}</td></tr>)}</tbody></table>
+    <section className="panel">
+      <h2>Thêm tài khoản</h2>
+      <Form button="Tạo tài khoản" save={async (v) => {
+        await call('/members', Object.fromEntries(v))
+        reload()
+      }}><Credentials create /><label><span>Vai trò</span><select name="role" defaultValue="viewer">{choices}</select></label></Form>
+    </section>
+  </>
+}
+
+const busy = (options: Option[]) => (options.some(isActive) ? 3000 : 0)
+
+function Page({ path, me }: { path: string; me: Me }) {
+  if (path === '/tai-khoan' && me.role === 'admin') return <Load<Member[]> path="/members">{(items, reload) => <Members items={items} me={me} reload={reload} />}</Load>
+  if (path === '/phieu') return <Load<Option[]> path="/approvals">{(items) => <SheetList items={items} />}</Load>
+  if (path === '/khan-gia') return <Load<Headcount[]> path="/headcounts">{(items, reload) => <Audience items={items} me={me} reload={reload} />}</Load>
+  const id = path.match(/^\/kich-ban\/(\w+)$/)?.[1]
+  if (path !== '/' && path !== '/kich-ban' && !id) return <p>Không tìm thấy trang. <a href="#/">Về trang khán đài</a></p>
+  return <Load<Product> path="/product">{(product, reload) => id
+    ? <Load<ScenarioPage> path={`/scenarios/${id}`}>{(data) => <Load<Option[]> path={`/scenarios/${id}/comparison`} every={busy}>{(options, again) =>
+      <Scenario data={data} options={options} rows={product.rows} me={me} reload={again} />}</Load>}</Load>
+    : path === '/' ? <StandPage data={product} me={me} reload={reload} />
+    : <Load<Headcount[]> path="/headcounts">{(heads) => <Load<ScenarioRow[]> path="/scenarios">{(items) =>
+      <Scenarios items={items} heads={heads} product={product} me={me} />}</Load>}</Load>}</Load>
 }
 
 export default function App() {
-  const [options, setOptions] = useState<Option[]>([])
-  const [slots, setSlots] = useState<(string | null)[]>([null, null, null])
+  const [me, setMe] = useState<Me | null>()
+  const [path, setPath] = useState(location.hash.slice(1))
   const [error, setError] = useState('')
-
-  const refresh = useCallback(
-    () => listOptions().then((o) => {
-      setOptions(o)
-      setError('')
-    }).catch((e: Error) => setError(e.message)), [])
-  const busy = options.some(isActive)
-  useEffect(() => {
-    refresh()
-    const timer = setInterval(refresh, busy || error ? 2000 : 15000)
-    return () => clearInterval(timer)
-  }, [refresh, busy, error])
-
-  const toggle = (id: string) => setSlots((s) => {
-    if (s.includes(id)) return s.map((x) => (x === id ? null : x))
-    const free = s.indexOf(null)
-    return free < 0 ? s : s.map((x, i) => (i === free ? id : x))
-  })
-  const created = (fresh: Option[]) => {
-    setSlots([0, 1, 2].map((i) => fresh[i]?.id ?? null)) // tự chọn để xem ngay khi xong
-    refresh()
+  function open(user: Me) {
+    identify(user)
+    setMe(user)
+    setError('')
   }
-  const cancel = (id: string) => cancelOption(id).then(refresh).catch((e: Error) => setError(e.message))
-  const chosen = slots.map((id) => options.find((o) => o.id === id) ?? null)
-
-  return (
-    <main>
-      <header>
-        <h1>Mô phỏng sơ tán khán đài</h1>
-        <p>Chặn cửa nào, có bao nhiêu người, và nên hướng dẫn họ đi đâu.</p>
-      </header>
-      <Setup onCreated={created} />
-      <section className="runs">
-        <h2>Các phương án đã chạy</h2>
-        {error && <p className="error" role="alert">{error}</p>}
-        {!options.length && !error && <p className="note">Chưa có phương án nào. Chọn tình huống ở trên rồi bấm Chạy.</p>}
-        {options.length > 0 && <p className="note">Chọn tối đa 3 phương án để so sánh.</p>}
-        <ul>
-          {options.map((o) => {
-            const picked = slots.includes(o.id)
-            return (
-              <li key={o.id}>
-                <label>
-                  <input type="checkbox" checked={picked}
-                    disabled={!picked && ((!o.stats && !isActive(o)) || !slots.includes(null))}
-                    onChange={() => toggle(o.id)} />
-                  <span>{optionName(o)}<small>{vi(o.people)} người, {new Date(o.created).toLocaleString('vi')}</small></span>
-                </label>
-                <div className="status">
-                  <div><Status option={o} /></div>
-                  {isActive(o) && <button type="button" onClick={() => cancel(o.id)}>Hủy</button>}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
-      {chosen.some((o) => o?.stats) && <Compare slots={chosen} />}
+  useEffect(() => {
+    const expired = () => setMe(null)
+    const navigate = () => {
+      setPath(location.hash.slice(1))
+      window.scrollTo(0, 0)
+      document.querySelector('main')?.focus()
+    }
+    window.addEventListener('expired', expired)
+    window.addEventListener('hashchange', navigate)
+    const abort = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    const check = () => call<Me>('/auth/me', undefined, abort.signal).then(open).catch((e) => {
+      if (abort.signal.aborted) return
+      if (e instanceof ServerDown) {
+        setError('Đang chờ máy chủ khởi động…')
+        timer = setTimeout(check, 2000)
+        return
+      }
+      setMe(null)
+      setError(e.message === 'Vui lòng đăng nhập lại' ? '' : e.message)
+    })
+    check()
+    return () => {
+      clearTimeout(timer)
+      abort.abort()
+      window.removeEventListener('expired', expired)
+      window.removeEventListener('hashchange', navigate)
+    }
+  }, [])
+  if (me === undefined) return <main role="status">{error || 'Đang tải…'}</main>
+  if (!me) return <main tabIndex={-1} className="login">
+    <h1>Sơ tán khán đài</h1>
+    <p>Mô phỏng sơ tán và chuẩn bị phiếu cho nhân viên.</p>
+    {error && <p role="alert" className="error">{error}</p>}
+    <Form className="stack" button="Đăng nhập" save={async (v) => open(await call<Me>('/auth/login', Object.fromEntries(v)))}><Credentials /></Form>
+  </main>
+  const page = path || '/'
+  const links = [['/', 'Khán đài'], ['/khan-gia', 'Khán giả'], ['/kich-ban', 'Kịch bản'], ['/phieu', 'Phiếu'],
+    ...(me.role === 'admin' ? [['/tai-khoan', 'Tài khoản']] : [])]
+  return <>
+    <header className="top">
+      <a className="brand" href="#/">Sơ tán khán đài</a>
+      <nav>{links.map(([href, name]) => <a key={href} href={'#' + href}
+        aria-current={(href === '/' ? page === '/' : page.startsWith(href)) ? 'page' : undefined}>{name}</a>)}</nav>
+      <span className="who">{roles[me.role]}<button onClick={() => call('/auth/logout', {}).then(() => {
+        location.hash = ''
+        setMe(null)
+      }).catch((e) => setError(e.message))}>Đăng xuất</button></span>
+    </header>
+    <main tabIndex={-1}>
+      {error && <p role="alert" className="error">{error}</p>}
+      <Page key={page} path={page} me={me} />
     </main>
-  )
+  </>
 }
