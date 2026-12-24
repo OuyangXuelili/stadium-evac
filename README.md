@@ -69,6 +69,23 @@ Bật **Nhận số camera trực tiếp** ở bản 3D rồi chạy lệnh dư�
 
 Lối 3 ra chậm còn 60% nên trang sẽ báo lệch. Mỗi lần gửi được lưu vào database.
 
+## Nhận dữ liệu khách từ máy khác cùng wifi
+
+1. Trong thư mục dự án chạy `run.cmd wifi`. Windows hỏi tường lửa thì chỉ cho phép **Mạng riêng tư**. Không thêm `wifi` thì chỉ máy này gọi được API.
+2. Trong `backend`, mở đợt nhận bằng tài khoản kỹ sư. Lệnh in ra địa chỉ, mã đợt, khóa ghi, khóa đọc. Khóa chỉ hiện một lần.
+
+       uv run python -m scripts.match mo --ten "Trận thử" --ngay 2026-12-25
+
+3. Máy kia thử `http://<địa chỉ>:8001/api/v1/dot-nhan/<mã đợt>/mat-bang` kèm khóa ở tiêu đề `X-API-Key`.
+4. Dữ liệu vào rồi thì xem, chốt số người, chạy, xong thì đóng đợt:
+
+       uv run python -m scripts.match xem --dot <mã đợt>
+       uv run python -m scripts.match chot --dot <mã đợt>
+       uv run python -m scripts.match chay --dot <mã đợt> --luot 2
+       uv run python -m scripts.match dong --dot <mã đợt>
+
+`--ngay` là ngày diễn ra trận: sự kiện ngoài ngày đó và ngày hôm sau bị trả lại.
+
 ## Bộ tình huống tính sẵn
 
 Mỗi khu có một bộ: mở hết lối ra hoặc chặn từng lối, với 100%, 75% và 50% số ghế. Lệnh đầu chỉ tạo kịch bản, lệnh sau xếp mỗi tình huống 10 lượt vào hàng đợi. Chạy lại thì bỏ qua cái đã có.

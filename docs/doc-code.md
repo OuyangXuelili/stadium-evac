@@ -25,6 +25,17 @@ flowchart LR
 | 6. Nghiệm thu | [`services/acceptance.py`](../backend/services/acceptance.py) | Kết quả mọi lượt, mốc thời gian | Một kết luận, các tiêu chí, số lượt cần chạy thêm |
 | 7. Hiển thị | [`services/workflow.py`](../backend/services/workflow.py), [`api/main.py`](../backend/api/main.py), [`frontend/src`](../frontend/src) | Kết luận và quỹ đạo | Trang kịch bản, bản 3D, phiếu phân luồng, phiếu hỗ trợ |
 
+**Dữ liệu tới qua API** đi thêm bốn file trước khi vào bước 2, mỗi file một việc:
+
+| File | Việc |
+|---|---|
+| [`services/intake.py`](../backend/services/intake.py) | Mở đợt, cấp khóa, nhận dòng gửi tới, xem tình trạng |
+| [`services/intake_rows.py`](../backend/services/intake_rows.py) | Kiểm từng dòng, băm mã vé |
+| [`services/intake_checks.py`](../backend/services/intake_checks.py) | Kiểm giữa các dòng: hai vé một ghế, camera chồng giờ, ghép cặp |
+| [`services/intake_results.py`](../backend/services/intake_results.py) | Chốt số người từng khu, trả kết quả cho bên gửi |
+
+Địa chỉ API nằm ở [`api/intakes.py`](../backend/api/intakes.py), lệnh điều khiển ở [`scripts/match.py`](../backend/scripts/match.py). `api/feeds.py` và `services/feed.py` là cách nhận cũ, mỗi khu một đợt.
+
 [`services/jobs.py`](../backend/services/jobs.py) nối bước 4 với bước 5: mỗi lượt chạy trong một tiến trình riêng nên lượt này lỗi không làm hỏng lượt khác. [`services/queue.py`](../backend/services/queue.py) là hàng đợi, [`worker.py`](../backend/worker.py) lấy lượt ra chạy. [`services/ask.py`](../backend/services/ask.py) là các hàm chỉ đọc để dành cho agent, chưa nối mô hình ngôn ngữ nào.
 
 ## Một người đi như thế nào trong một lượt

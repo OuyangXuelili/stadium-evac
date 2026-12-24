@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from db import session
-from services import intake
+from services import intake, intake_results, intake_rows
 
 Line = dict[str, Any]
 
@@ -64,7 +64,7 @@ def key_of(write: bool):
     def enter(key: str, x_api_key: Annotated[str, Header(max_length=100)] = ""):
         with session() as s:
             item = intake.enter(s, key, x_api_key, write)
-            yield s, item, intake.Plan(s, item.areas)
+            yield s, item, intake_rows.Plan(s, item.areas)
             s.commit()
     return Depends(enter, scope="function")
 
@@ -95,12 +95,12 @@ def router(Service) -> APIRouter:
     @api.post("/{key}/chot")
     def settle(w: Service, key: str, body: Named):
         """Chốt số người từng khu từ dữ liệu đã nhận."""
-        return intake.settle(w, key, body.ten.strip())
+        return intake_results.settle(w, key, body.ten.strip())
 
     @api.get("/{key}/chot")
     def settled(w: Service, key: str):
         """Các lần chốt của đợt này, cũ trước mới sau, để lập kịch bản."""
-        return intake.settled(w, key)
+        return intake_results.settled(w, key)
 
     @api.post("/{key}/dong")
     def close(w: Service, key: str):
@@ -117,11 +117,11 @@ def router(Service) -> APIRouter:
 
     @api.get("/{key}/ket-qua")
     def results(to=key_of(False)):
-        return intake.results(*to[:2])
+        return intake_results.results(*to[:2])
 
     @api.get("/{key}/luot/{run}/chuyen-dong")
     def frames(run: str, to=key_of(False)):
-        return Response(intake.frames(*to[:2], run), media_type="application/json", headers={"Content-Encoding": "gzip"})
+        return Response(intake_results.frames(*to[:2], run), media_type="application/json", headers={"Content-Encoding": "gzip"})
 
     @api.post("/{key}/kiem-tra")
     def trial(body: Trial, to=key_of(True)):
