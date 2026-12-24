@@ -17,7 +17,8 @@ export function FireFields({ value, rows, bounds, onChange }: { value: FireArea;
       {number('đến hàng', value.row_to, value.row_from, rows, 1, (row_to) => ({ ...value, row_to }))}
     </div>
     <label><span>Không đi qua được sau hiệu lệnh (giây)</span><input type="number" required min={1} max={1800} value={value.at || ''} onChange={(e) => onChange({ ...value, at: e.target.valueAsNumber || 0 })} /></label>
-    <p className="note">Bấm lên khán đài để dời vùng cháy. Vùng chạm vào lối bậc nào thì lối đó mất cả bề rộng. {NO_SMOKE}</p>
+    <label><span>Tới gần bao nhiêu mét thì biết lối bị chặn</span><input type="number" required min={1} max={50} value={value.see || ''} onChange={(e) => onChange({ ...value, see: e.target.valueAsNumber || 0 })} /></label>
+    <p className="note">Bấm lên khán đài để dời vùng cháy. Vùng chạm vào lối bậc nào thì lối đó mất cả bề rộng. Mức 10 m lấy theo tầm nhìn thiết kế cho không gian lớn, không phải số đo hành vi. {NO_SMOKE}</p>
   </>
 }
 

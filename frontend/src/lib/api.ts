@@ -125,7 +125,9 @@ export type Issue = { file: 'tickets' | 'gate' | 'camera' | 'events'; line: numb
 /** Vật rơi chặn một khoảng lối bậc. Hàng 1 gần lối ra nhất, at là giây sau hiệu lệnh. */
 export type Fallen = { aisle: number; row_from: number; row_to: number; at: number }
 /** Vùng cháy chọn trên mặt bằng, mét theo trục ngang. Không đi qua được từ giây at. */
-export type FireArea = { kind: 'fire'; left: number; right: number; row_from: number; row_to: number; at: number }
+export type FireArea = { kind: 'fire'; left: number; right: number; row_from: number; row_to: number; at: number
+  /** Mét, tới gần chừng này thì biết lối đã bị chặn. Lượt cũ không có, khi đó là 5. */
+  see?: number }
 export type Hazard = Fallen | FireArea
 export const isFire = (h?: object | null): h is FireArea => !!h && 'kind' in h && h.kind === 'fire'
 export type Lamp = { id: string; aisle: number; side: 'trai' | 'phai' | 'ham'; at: Point; to: number; shut: boolean }

@@ -1,6 +1,7 @@
 """Vùng cháy trên khán đài: từ giây đã chọn không ai đi qua được, người chưa ra phải tìm lối khác.
 
 Chỉ mô phỏng việc mất lối đi. KHÔNG mô phỏng lửa lan, khói, nhiệt hay ngạt vì chưa có nguồn số liệu. Vùng cháy đứng yên.
+Người còn trong vùng lúc bắt đầu chặn được đếm riêng, không kết luận họ ra sao: muốn kết luận phải có liều khói tích lũy (FED), như FDS+Evac.
 Muốn thay bằng mô hình cháy khác thì viết một lớp có cùng at, area, cách gọi và report() như Escape; lõi (core.py) giữ nguyên.
 
 Nhận: vùng cháy trên mặt bằng, lúc bắt đầu chặn. Trả: ai phải đổi sang lối nào, và vùng bị chặn để vẽ."""
@@ -9,8 +10,11 @@ from dataclasses import asdict, dataclass
 from shapely import Point, Polygon, box
 
 from .hotspots import row_levels
-from .incident import SEE
 from .stand import Stand
+
+# Mét, giả định có căn cứ: tới gần chừng này thì biết lối đã bị cháy chặn. Engineers Australia, Tenability Criteria 2014, trang 15:
+# tầm nhìn 10 m cho không gian lớn, 5 m cho phòng nhỏ cỡ 10 m. Đó là tiêu chí thiết kế khi có khói, không phải số đo hành vi.
+SEE = 10.0
 
 
 @dataclass(frozen=True)
@@ -20,6 +24,7 @@ class Fire:
     row_from: int  # hàng 1 gần lối ra nhất
     row_to: int
     at: float  # giây sau hiệu lệnh
+    see: float = SEE  # mét
 
 
 def aisles_hit(stand: Stand, fire: Fire) -> list[int]:
@@ -69,7 +74,7 @@ class Escape:
         """{người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
         out, lanes = {}, self.stand.lanes
         for a, ((x, y), goal) in people.items():
-            if y <= 0 or self.area.distance(Point(x, y)) > SEE:
+            if y <= 0 or self.area.distance(Point(x, y)) > self.fire.see:
                 continue
             row, ways = self.ways(x, y)
             if int(goal) in ways or not ways:

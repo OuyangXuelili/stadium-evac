@@ -37,7 +37,7 @@ export function FallenResult({ options }: { options: Option[] }) {
 /** Đèn đang chỉ gì tại thời điểm đang chiếu. */
 export function LedState({ inc, now }: { inc: Incident; now: number }) {
   if (isFire(inc)) return now < inc.at ? <p className="note" role="status">Vùng cháy sẽ chặn {RANGE(inc)} lúc {clock(inc.at)}.</p>
-    : <p className="bad" role="status">Vùng cháy đã chặn {RANGE(inc)}. Ai đang đi về phía đó, tới gần 5 m thì đổi sang lối gần nhất còn thông.</p>
+    : <p className="bad" role="status">Vùng cháy đã chặn {RANGE(inc)}. Ai đang đi về phía đó, tới gần {vi(inc.see ?? 5)} m thì đổi sang lối gần nhất còn thông.</p>
   if (now < inc.at) return <p className="note" role="status">Vật sẽ rơi xuống lối bậc {inc.aisle}, {RANGE(inc)}, lúc {clock(inc.at)}.</p>
   const turned = inc.leds.filter((l) => l.to !== l.aisle)
   const groups = new Map<string, number>()

@@ -206,7 +206,7 @@ def test_live_counts_are_kept(client, version):  # noqa: F811
 def test_fire_area_before_and_after(client, version):  # noqa: F811
     """Vung chay chon tren mat bang: chay duoc, tra hanh vi tung nhom, va so duoc voi luc chua chay."""
     left, _, right, _ = stand_from(tunnel_spec()).aisles[1].bounds
-    fire = {"kind": "fire", "left": left - 0.5, "right": right + 0.5, "row_from": 2, "row_to": 3, "at": 15}
+    fire = {"kind": "fire", "left": left - 0.5, "right": right + 0.5, "row_from": 2, "row_to": 3, "at": 15, "see": 8}
     head = crowd(client, assisted=2, child=4)
     made = scenario(client, version, head, incident=fire)
     assert made.status_code == 200, made.text
@@ -224,5 +224,5 @@ def test_fire_area_before_and_after(client, version):  # noqa: F811
     assert sum(g["switched"] for g in groups.values()) == seen["rerouted"] and before["stats"]["groups"]["adult"]["switched"] == 0
     first = client.get(f"runs/{after['runs'][0]['id']}/frames").json()["frames"][0]
     assert all(len(p) == 4 for p in first) and Counter(p[3] for p in first)[GROUPS.index("child")] == groups["child"]["people"]
-    for wrong in ({"row_to": 99}, {"right": left - 1}, {"right": 999}, {"kind": "smoke"}, {"at": 0}):
+    for wrong in ({"row_to": 99}, {"right": left - 1}, {"right": 999}, {"kind": "smoke"}, {"at": 0}, {"see": 0}):
         assert scenario(client, version, head, incident=fire | wrong).status_code == 422

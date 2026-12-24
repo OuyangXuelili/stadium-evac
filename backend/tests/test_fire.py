@@ -68,3 +68,11 @@ def test_other_layouts_are_refused():
     for other in (build_stand(StandSpec()), stand_from(well_spec())):
         with pytest.raises(ValueError, match="hầm riêng"):
             fire_area(other, Fire(1.0, 2.0, 1, 2, 1))
+
+
+def test_how_near_one_must_be_to_know(stand):  # noqa: F811
+    """Đứng cách vùng cháy 7 m: mức 5 m thì chưa biết, mức mặc định 10 m thì đổi lối."""
+    left, right = beside(stand, 2)
+    who = {1: ((left - 7, row_levels(stand)[2]), "2")}
+    assert not Escape(stand, Fire(left, right, 2, 4, at=1, see=5))(who, 2)
+    assert Escape(stand, Fire(left, right, 2, 4, at=1))(who, 2)[1][2] != "2"

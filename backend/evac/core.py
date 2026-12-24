@@ -25,14 +25,15 @@ TIME_GAP = 0.8
 DT = 0.05
 FRAME_TIME = 0.2  # giây giữa hai khung hình được ghi; đông người thì ghi thưa gấp đôi
 CROWD = 600
-PAIR_GAP = 2.0  # mét, giả định: người đi trước chờ khi cách người đi cùng xa hơn mức này
+PAIR_GAP = 2.0  # mét: người đi trước chờ khi cách người đi cùng xa hơn mức này. Gần nhất có Huang 2018, dẫn trong arXiv 2107.13293 trang 23:
+# phần sau của nhóm đuổi theo khi cách quá khoảng 2 m. Đo lúc đi bộ thường, không phải lúc sơ tán
 PAIR_WAIT = 0.3  # lúc chờ thì đi bằng 30% tốc độ, không dừng hẳn để khỏi chắn lối
 PAIR_MOUTH = 1.2  # mét, giả định: người kia còn trong hàng ghế thì đợi ngay ở miệng hàng, không nép
 PAIR_FAR = 3.5  # mét, giả định: xa hơn mức này thì đứng lại hẳn, miễn là người kia đang tiến tới
 PAIR_IDLE = 30.0  # giây, giả định: người kia đứng yên quá mức này thì lại nhích lên, để không ai chặn đường của ai mãi
 PAIR_CLING = 0.8  # mét, giả định: cách xa hơn mức này thì người đi sau nép người lách theo, để không bị chen vào giữa
 PAIR_REACH = 1.1  # mét tính từ giữa lối, giả định: chỉ nép khi đã tới miệng hàng ghế hoặc đang trên lối
-PAIR_CLEAR = 1.0  # mét, giả định: có người ngay sau lưng trong khoảng này thì không đứng đợi, đi tiếp rồi đợi ở chỗ thoáng
+PAIR_CLEAR = 1.0  # mét, giả định: có người ngay sau lưng trong khoảng này thì không đứng đợi, chỉ đi chậm
 # Hai người đứng hai bên miệng hàng ghế có thể nhường nhau mãi, khóa cả lối bậc dù phía trước trống.
 # Người thật sẽ xoay vai lách qua: ai đứng yên quá lâu mà phía trước không còn ai thì thu người lại
 # và đi thẳng tới đích, ít bị người bên cạnh đẩy lệch, cho tới khi đi được một đoạn. Người đứng giữa
@@ -246,7 +247,9 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
                     if split:
                         ahead = b if a in entering else a
                     behind = b if ahead == a else a
-                    if blocks(ahead, behind):
+                    if blocks(ahead, behind):  # có người ngay sau lưng: không đứng lại, nhưng đi chậm và nép để người đi cùng đuổi kịp
+                        waiting[ahead] = PAIR_WAIT
+                        beside.add(ahead)
                         continue
                     spot, since = moved.get(behind, (None, 0.0))
                     if spot is None or math.dist(here[behind], spot) > JAM_MOVE:

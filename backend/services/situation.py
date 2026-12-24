@@ -41,6 +41,7 @@ class Fire(BaseModel):
     row_from: int = Field(ge=1, le=100)
     row_to: int = Field(ge=1, le=100)
     at: float = Field(60, ge=1, le=1800)  # giây sau hiệu lệnh
+    see: float = Field(fire.SEE, ge=1, le=50)  # mét, tới gần chừng này thì biết lối đã bị chặn
 
     def area(self, stand: Stand):
         return fire.fire_area(stand, self.for_engine())

@@ -77,7 +77,7 @@ export function Scenarios({ items, heads, product, me }: { items: ScenarioRow[];
           {product.layout.tunnels && !product.layout.wells.length ? <div className="fire">
             <label className="check"><input type="checkbox" checked={!!fire} onChange={() => {
               setFallen(null)
-              setFire(fire ? null : fireAround((sides[0] + sides[1]) / 2, middle, { kind: 'fire', left: 0, right: 4, row_from: 1, row_to: 4, at: 60 }, sides, product.rows))
+              setFire(fire ? null : fireAround((sides[0] + sides[1]) / 2, middle, { kind: 'fire', left: 0, right: 4, row_from: 1, row_to: 4, at: 60, see: 10 }, sides, product.rows))
             }} />Cháy, chọn vùng trên mặt bằng</label>
             {fire && <FireFields value={fire} rows={product.rows} bounds={sides} onChange={setFire} />}
           </div> : <p className="note">Khu này chưa thử được vùng cháy và vật rơi, vì cầu thang nằm giữa hàng ghế.</p>}
