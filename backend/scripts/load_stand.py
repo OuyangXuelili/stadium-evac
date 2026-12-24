@@ -3,6 +3,7 @@
 File gom: venue, name, drawing (duong dan DXF hoac file .json mo ta cau thang giua hang ghe, tinh tu cho dat file), facts (limit tinh bang giay,
 limit_source, design_seats, source, url, notes), areas neu co chia khu: [{"name", "class": vip | thuong | xe_lan,
 "blocks": [1, 2], "rows": [1, 3], "doors": ["1"], "step_free": false, "time_limit": 360}],
+bays neu dat khoang xe lan (chi cho ban ve DXF, xem evac/wheelchair.py): ghe trong khoang bi bo khoi mat bang.
 old_names: cac ten cu cua khu nay, de doi ten ma khong tao khu moi.
 default: false neu chi them khu nay vao danh sach, khong doi khu mac dinh. Chay lai thi chi tao ban moi khi ban ve hoac cach chia khu thay doi.
 """
@@ -16,10 +17,10 @@ from sqlalchemy import select
 
 from db import Organization, Stand, StandVersion, Venue, migrate, session
 from services import dataset
-from services.simulation import Wells, import_drawing
+from services.simulation import Drawing, Wells, import_drawing
 
 
-def read_spec(drawing: Path) -> dict:
+def read_spec(drawing: Path, bays: list[dict] | None = None) -> dict:
     if drawing.suffix == ".json":  # khán đài có cầu thang giữa hàng ghế, xem evac/stairwell.py
         try:
             return Wells.model_validate_json(drawing.read_bytes()).model_dump(mode="json")
@@ -28,12 +29,18 @@ def read_spec(drawing: Path) -> dict:
     read = import_drawing(drawing.name, drawing.read_bytes(), None, None)
     if read["error"]:
         raise SystemExit(f"Bản vẽ chưa dùng được: {read['error']}")
-    return json.loads(json.dumps(read["drawing"]))
+    spec = json.loads(json.dumps(read["drawing"]))
+    if not bays:
+        return spec
+    try:
+        return Drawing.model_validate(spec | {"bays": bays}).model_dump(mode="json")
+    except ValidationError as e:
+        raise SystemExit(f"Khoang xe lăn chưa dùng được: {e.errors()[0]['msg']}")
 
 
 def load(path: Path, org_id: str = "initial") -> dict:
     config = json.loads(path.read_text(encoding="utf-8"))
-    spec, names = read_spec(path.parent / config["drawing"]), [config["name"], *config.get("old_names", [])]
+    spec, names = read_spec(path.parent / config["drawing"], config.get("bays")), [config["name"], *config.get("old_names", [])]
     with session() as s:
         org = s.get(Organization, org_id)
         venue = s.scalar(select(Venue).where(Venue.organization_id == org_id, Venue.name == config["venue"]))

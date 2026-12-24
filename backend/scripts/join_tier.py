@@ -22,7 +22,7 @@ def join_files(paths: list[Path]) -> Place:
     parts, links = [], []
     for path in paths:
         config = json.loads(path.read_text(encoding="utf-8"))
-        facts, stand = config["facts"], stand_from(read_spec(path.parent / config["drawing"]))
+        facts, stand = config["facts"], stand_from(read_spec(path.parent / config["drawing"], config.get("bays")))
         at = facts["place"]
         whole = replace(to_place(stand, list(stand.exits), by_share(stand)), moc=facts["limit"])
         parts.append(Part(at["code"], whole, at["x"], at["y"], at["turn"]))
