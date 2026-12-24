@@ -17,9 +17,15 @@ Nhập email và nhập mật khẩu hai lần. Mật khẩu dài 10–256 ký t
 
 Nạp khán đài từ file cấu hình (sân, tên, đường dẫn DXF, mốc thời gian): `python -m scripts.load_stand <file.json>`. Mẫu cấu hình ghi ở đầu `scripts/load_stand.py`.
 
-Khởi động API trong cùng cửa sổ.
+Khởi động API trong cùng cửa sổ. API tự chạy luôn mô phỏng.
 
     python -m uvicorn api.main:app --port 8001
+
+Muốn tắt web mà lượt đang chạy vẫn xong thì tách phần mô phỏng ra cửa sổ riêng, như `run.cmd` đang làm: đặt `$env:EVAC_WORKERS = "0"` trước khi mở API, rồi ở cửa sổ khác chạy
+
+    python worker.py --luot 2
+
+Thêm `--het-thi-tat` để hết lượt chờ thì tự tắt.
 
 Trong PowerShell thứ hai, mở thư mục `frontend` và chạy
 
@@ -33,17 +39,42 @@ Mở http://localhost:5174. Khi triển khai ngoài máy cá nhân, dùng HTTPS 
 1. Quản trị viên mở **Tài khoản** để tạo thành viên, chọn vai trò hoặc đổi quyền. Đổi quyền sẽ kết thúc các phiên của thành viên đó. Mỗi email thuộc một đơn vị. Không có đăng ký công khai.
 2. **Khán giả**: kỹ sư chốt số người từ file vé, quét cổng và camera, hoặc dùng trường hợp kín ghế, dữ liệu giả lập. Web nhận số đếm, chưa tự đếm từ video.
 3. **Kịch bản**: chọn lần chốt và lối ra bị chặn, xem phiếu đề xuất, sửa nếu cần rồi chạy hai cách: khán giả tự đi và theo phiếu. Khán đài hơn 1.000 người, đủ 20 lượt, chạy mất hàng giờ.
-4. Phiếu gửi duyệt được khi có ít nhất 10 lượt, lượt nào cũng xong và không còn người kẹt.
-5. Người duyệt xem kết quả và phiếu, duyệt hoặc nhập lý do trả lại. Người soạn không thể tự duyệt. Nếu thay đổi phân luồng, kỹ sư chạy phương án mới. Người xem đọc kết quả và phiếu đã duyệt.
+4. Trang kịch bản cho một kết quả nghiệm thu, điểm chết, danh sách camera và bản 3D. Kết quả còn dao động thì trang báo cần chạy thêm bao nhiêu lượt và có nút chạy thêm.
+5. Phiếu gửi duyệt được khi có ít nhất 10 lượt, lượt nào cũng xong và không còn người kẹt.
+6. Người duyệt xem kết quả và phiếu, duyệt hoặc nhập lý do trả lại. Người soạn không thể tự duyệt. Nếu thay đổi phân luồng, kỹ sư chạy phương án mới. Người xem đọc kết quả và phiếu đã duyệt.
 
 Phiếu đã duyệt bị khóa. Xác nhận mặt bằng mới làm các phiếu của bản trước lỗi thời và ngừng cho in từ giao diện.
 
 | Biến môi trường | Mặc định | Ý nghĩa |
 |---|---|---|
 | `EVAC_API` | `http://127.0.0.1:8000` | Địa chỉ API cho Vite |
-| `EVAC_WORKERS` | Theo số nhân máy, máy 4 nhân là 3 | Số lượt mô phỏng chạy cùng lúc |
+| `EVAC_WORKERS` | Theo số nhân và RAM, máy 4 nhân 8 GB là 2 | Số lượt mô phỏng chạy cùng lúc. Đặt 0 cho API khi đã mở `worker.py` |
 | `EVAC_DATA` | `backend/data` | Nơi lưu kết quả |
-| `DATABASE_URL` | SQLite trong `EVAC_DATA` | Địa chỉ PostgreSQL khi deploy |
+| `DATABASE_URL` | SQLite trong `EVAC_DATA` | Địa chỉ PostgreSQL, ghi trong `backend/.env` |
+
+## Dùng PostgreSQL
+
+Mở Docker Desktop. Trong `backend`, chép `.env.example` thành `.env`, rồi chuyển dữ liệu đang có trong SQLite sang (chỉ cần một lần, file SQLite không bị sửa):
+
+    docker compose -f ../docker-compose.yml up -d --wait db
+    uv run --env-file .env python -m scripts.move_to_postgres
+
+Database mở ở cổng 5434 của máy, vì 5432 hay bị dự án khác dùng. Từ đó `run.cmd` tự dùng PostgreSQL. Xóa `.env` là quay lại SQLite. Các bảng và gói dữ liệu cho engine ghi ở [`docs/data-flow.md`](docs/data-flow.md#b-kỹ-thuật).
+
+## Thử camera trực tiếp
+
+Bật **Nhận số camera trực tiếp** ở bản 3D rồi chạy lệnh dưới đây trong `backend`. Nó giả lập camera, gửi số người đã ra ở từng lối. Tài khoản đọc từ `EVAC_USER` và `EVAC_PASSWORD`.
+
+    python -m scripts.send_cameras <mã kịch bản> --cham 3=0.6
+
+Lối 3 ra chậm còn 60% nên trang sẽ báo lệch. Mỗi lần gửi được lưu vào database.
+
+## Bộ tình huống tính sẵn
+
+Mỗi khu có một bộ: mở hết lối ra hoặc chặn từng lối, với 100%, 75% và 50% số ghế. Lệnh đầu chỉ tạo kịch bản, lệnh sau xếp mỗi tình huống 10 lượt vào hàng đợi. Chạy lại thì bỏ qua cái đã có.
+
+    python -m scripts.library
+    python -m scripts.library --chay 10
 
 ## Nhập bản vẽ DXF
 Ở trang **Khán đài**, mở **Đổi mặt bằng**. Bản mẫu nằm ở `frontend/public/khan-dai-mau.dxf`, tạo lại bằng `python -m scripts.make_dxf` trong `backend`.
@@ -86,11 +117,12 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 
 | File | Nội dung |
 |---|---|
-| [`docs/data-flow.md`](docs/data-flow.md) | Dữ liệu đi từ vé, camera đến hai phiếu cho ban quản lý sân |
-| [`docs/kien-truc.md`](docs/kien-truc.md) | Các khối của hệ thống sẽ xây, công nghệ và lý do chọn, máy cần dùng |
-| [`docs/so-do-khoi.md`](docs/so-do-khoi.md) | Riêng hình kiến trúc |
-| [`docs/ky-thuat.md`](docs/ky-thuat.md) | Data flow và kiến trúc kỹ thuật: hàm, định dạng dữ liệu, API |
-| [`docs/tai-nguyen.md`](docs/tai-nguyen.md) | Phần mềm cần cài, số đo CPU, RAM, thời gian chạy |
+| [`docs/data-flow.md`](docs/data-flow.md) | Dữ liệu đi từ vé, camera đến hai phiếu. Phần A cho mọi người, phần B cho người làm phần mềm |
+| [`docs/kien-truc.md`](docs/kien-truc.md) | Các khối, công nghệ và lý do chọn. Phần A cho mọi người, phần B cho người làm phần mềm |
+| [`docs/phuong-phap-luan.md`](docs/phuong-phap-luan.md) | Vì sao tin được kết quả: 6 bước, công thức, xác suất kết luận sai, giả định |
+| [`docs/nghiem-thu.md`](docs/nghiem-thu.md) | Chạy bao nhiêu lượt là đủ, điểm chết, camera, cách ra kết luận |
+| [`docs/cau-hinh-may.md`](docs/cau-hinh-may.md) | CPU, RAM, GPU cần cho một khán đài và cả sân, thời gian chạy, cần cài gì |
+| [`docs/doc-code.md`](docs/doc-code.md) | Đọc code theo đường đi của dữ liệu |
 | [`docs/kiem-chung.md`](docs/kiem-chung.md) | Kết quả so với thực nghiệm và cách chạy lại |
 
 ## Hiện trạng
@@ -99,11 +131,11 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 |---|---|---|
 | Khán giả | Đọc vé, quét cổng, camera từ CSV; chốt số người; 5 nhóm tốc độ, đi theo cặp | Đếm người từ video, xe lăn và lối không bậc |
 | Mô phỏng | Mỗi lối bậc một đường hầm, nhiều lượt song song, chiếu lại 3D | Độ dốc khán đài trong tốc độ đi |
-| Đánh giá | So với mốc thời gian, kết quả từng nhóm, phiếu phân luồng, phiếu hỗ trợ, duyệt phiếu | Kết quả đủ 10 lượt khi kín ghế |
-| Hạ tầng | SQLite, file kết quả trên ổ đĩa cục bộ | Hàng đợi, PostgreSQL, kho file |
+| Đánh giá | So với mốc thời gian, kết quả từng nhóm, phiếu phân luồng, phiếu hỗ trợ, duyệt phiếu | Đủ lượt cho kịch bản kín ghế |
+| Hạ tầng | PostgreSQL hoặc SQLite, file kết quả trên ổ đĩa cục bộ | Hàng đợi, kho file |
 
 ## Giới hạn
-- Thông số mới hiệu chỉnh theo một thí nghiệm, chưa kiểm chứng độc lập. Chưa tính độ dốc của khán đài vào tốc độ đi.
+- Thông số hiệu chỉnh theo một thí nghiệm 300 người. Ba ca khác (150, 100, 75 người) lệch 1,4% đến 5,3%, hai ca đông hơn thì mô hình nhanh hơn thực tế. Lúc đông, mô hình chưa giữ được các cặp đi cùng ở gần nhau. Tốc độ trên bậc lấy theo tài liệu, chưa đo trên độ dốc của khán đài này.
 - Bước thời gian phải giữ 0,05 giây. Ở 0,1 giây có người bị đẩy ra ngoài mặt bằng và mô phỏng dừng.
 - Thời gian tính tăng theo số người và số hàng ghế, vì JuPedSim chậm khi mặt bằng có nhiều mép.
-- Hàng đợi hiện nằm trong tiến trình API: tắt API thì các lượt đang chạy bị báo lỗi và phải chạy lại. `docker-compose.yml` có sẵn Redis và PostgreSQL cho bản deploy, hiện chưa dùng tới.
+- Hàng đợi nằm trong database nên tắt API không mất lượt. Tắt `worker.py` giữa chừng thì lượt dở chạy lại từ đầu với đúng seed cũ. Redis trong `docker-compose.yml` không dùng tới.

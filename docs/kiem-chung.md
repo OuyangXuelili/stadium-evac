@@ -1,12 +1,12 @@
 # Kết quả kiểm chứng
 
-Cập nhật 22/12/2026. Các số dưới đây lấy từ lượt chạy đã lưu, không làm tròn trước khi tính trung bình.
+Cập nhật 24/12/2026. Các số dưới đây lấy từ lượt chạy đã lưu, không làm tròn trước khi tính trung bình.
 
 ## 1. So với thực nghiệm
 
 Thí nghiệm ở ESPRIT arena (Đức) có 300 người rời khán đài qua cầu thang rộng 1,2 m và cửa hầm rộng 2,4 m. Thí nghiệm này chạy hai lần: **TU21 mất 188 giây, TU25 mất 179 giây** ([HERMES, trang 12](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=15)).
 
-Đã chạy trên hai mặt bằng, cùng thông số, 3 seed:
+Kết quả hiện nay nằm ở bảng 10 lượt bên dưới. Bảng này là các lượt chạy ngày 22/12 với **thông số cũ** (đi 1,2 m/s, trên bậc bằng một nửa), giữ lại để đối chiếu:
 
 | Seed | Mặt bằng cũ (giây) | Mặt bằng ESPRIT, KB-01 (giây) | KB-01 so với TU21 | KB-01 so với TU25 |
 |---|---|---|---|---|
@@ -17,7 +17,7 @@ Thí nghiệm ở ESPRIT arena (Đức) có 300 người rời khán đài qua c
 Chạy lại chiều 22/12 sau khi tăng tốc lõi mô phỏng. Trước đó mặt bằng ESPRIT ra 191,5, 192,2 và 192,5 giây.
 
 - **Mặt bằng cũ** có 12 hàng, ghế chia đều hai bên cầu thang. Khi xem ảnh thí nghiệm thì thấy bố trí này **không giống thực tế**.
-- **Mặt bằng ESPRIT** dựng theo ảnh và Hình 6 của luận văn. Từ nay dùng số của mặt bằng này.
+- **Mặt bằng ESPRIT** dựng theo ảnh và Hình 6 của luận văn, xem [kich-ban.md](kich-ban.md). Từ nay dùng số của mặt bằng này. Ngày 24/12 sửa khối ghế thành 19 × 14 và 10 × 4 theo bản vẽ HERMES.
 
 Chạy lại trong thư mục `backend`:
 
@@ -28,18 +28,24 @@ Bán kính người và khoảng cách giữ với người phía trước đã 
 
 ### Kiểm chứng độc lập
 
-Tối 22/12, nhóm chạy thêm KB-02, 03 và 04, giữ nguyên thông số, mỗi ca 10 lượt. KB-01 cũng chạy lại đủ 10 lượt.
+Ngày 24/12 nhóm đổi mặt bằng và tốc độ rồi chạy lại cả bốn ca, mỗi ca 10 lượt. Người đi 1,05 ± 0,23 m/s trên đường phẳng và 0,71 m/s khi xuống bậc, đều là số đo khán giả ở Canada ([Chin và cộng sự, trang 12](https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13), [SFPE Europe số 19, bảng 2](https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4)). Không ai bị kẹt.
+
+**Ba ca KB-02, 03, 04 không còn là kiểm chứng độc lập.** Nhóm đã xem kết quả của chúng trước khi chọn bộ tốc độ này. Muốn có kiểm chứng độc lập phải tìm thêm một thí nghiệm chưa dùng.
 
 <!--DOICHIEU-->
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
 |---|---|---|---|---|---|---|---|
-| KB-01 | 300 | 188 và 179 | 194,5 | 191,0 đến 198,0 | 10 | chậm hơn 3,5%, chậm hơn 8,7% | Đạt |
-| KB-02 | 150 | 107 | 100,1 | 96,8 đến 102,8 | 10 | nhanh hơn 6,4% | Đạt |
-| KB-03 | 100 | 79 | 71,8 | 70,2 đến 74,2 | 10 | nhanh hơn 9,2% | Đạt |
-| KB-04 | 75 | 64 | 60,6 | 59,2 đến 62,5 | 10 | nhanh hơn 5,4% | Đạt |
+| KB-01 | 300 | 188 và 179 | 196,6 | 192,5 đến 199,5 | 10 | chậm hơn 4,6%, chậm hơn 9,8% | Đạt |
+| KB-02 | 150 | 107 | 103,1 | 100,5 đến 105,2 | 10 | nhanh hơn 3,7% | Đạt |
+| KB-03 | 100 | 79 | 74,8 | 73,2 đến 75,8 | 10 | nhanh hơn 5,3% | Đạt |
+| KB-04 | 75 | 64 | 64,9 | 60,5 đến 67,2 | 10 | chậm hơn 1,4% | Đạt |
 <!--/DOICHIEU-->
 
-Cả ba ca vắng đều nhanh hơn thực tế, nên mô hình có thể cho thời gian ngắn hơn thực tế khi khán đài vắng.
+- **KB-01 đạt rất sát:** chậm hơn TU25 9,8%, ngưỡng là 10%. Lượt chậm nhất chậm hơn TU25 11,5%.
+- KB-02 và KB-03 vẫn nhanh hơn thực tế, nên mô hình có thể cho thời gian ngắn hơn thực tế khi khán đài vắng.
+- Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Dùng đúng tốc độ đó thì KB-02, 03, 04 nhanh hơn thực tế 13,9 đến 17,3%, không đạt. Vậy mô hình khớp tổng thời gian một phần nhờ các sai lệch bù nhau.
+
+Cách hiểu và giới hạn: xem [phương pháp luận](phuong-phap-luan.md#kết-quả-bước-2-và-3).
 
 ## 2. Tốc độ xuống cầu thang
 
@@ -52,7 +58,7 @@ Cả ba ca vắng đều nhanh hơn thực tế, nên mô hình có thể cho th
 | TU12 | Vừa | 15 | 0,52 | 0,03 |
 | TU11 | Cao | 21 | 0,61 | 0,05 |
 
-Code đang để người đi cầu thang bằng nửa tốc độ thường, tức 0,6 m/s kể cả khi vắng. Số đo lúc vắng là khoảng 1,02 m/s, nên **giả định này quá chậm**. Mô hình vẫn ra gần đúng tổng thời gian vì các thông số khác đã được chỉnh bù. Cần đổi tốc độ rồi chỉnh lại KB-01.
+Từ 24/12 code dùng tốc độ riêng cho đi lên và đi xuống bậc của từng nhóm. Người lớn đi xuống 0,71 m/s, vẫn **chậm hơn** 1,02 m/s đo được lúc vắng ở đây, vì khán giả Canada đi chậm hơn người tham gia HERMES.
 
 Số của TU14 chỉ có 6 người nên còn sơ bộ. Chạy lại trong thư mục `backend`, với gói quỹ đạo dạng txt tải từ trang Jülich:
 
@@ -93,12 +99,26 @@ Kết quả này mới đúng cho một khán đài giả định, một cửa b
 
 ## 4. Thời gian chạy
 
-Một lượt 2.000 người mất khoảng 28 phút trên máy của nhóm, xem [mục Hạ tầng](kien-truc.md#5-hạ-tầng). Hai phương án, mỗi phương án 10 lượt, cần khoảng 9 giờ công máy.
+Một lượt 2.000 người trên khán đài tự dựng mất khoảng 28 phút trên máy của nhóm, đo ngày 19/12.
 
-## 5. Chưa kiểm chứng
+Khu phía Nam khán đài Đông, 1.400 người, một lượt mất 37 phút khi máy đang chạy cả việc khác. Ước tính cho 20 lượt nằm ở [cấu hình máy](cau-hinh-may.md).
 
-- KB-02 đến KB-04 mới đạt lần đầu với thông số và mặt bằng hiện tại. Sửa số hàng ghế hoặc tốc độ thì phải chạy lại.
+## 5. Chạy thử khán đài Đông
+
+**Lượt cũ ngày 22/12, thông số cũ, seed 1, mở cả 3 lối ra:** 1.400 người ra hết tới hành lang trong **443 giây (7,4 phút)**, không ai kẹt. Mốc của thiết kế là 8 phút.
+
+**Chưa được kết luận là đạt**, vì:
+- Mới có một lượt, cần ít nhất 10.
+- Tốc độ đi và tốc độ trên cầu thang còn là giả định, chưa chỉnh lại theo số đo thực tế.
+- Mọi người cùng một nhóm tốc độ, chưa chia 6 nhóm.
+- 1.400 người, chưa phải kín ghế.
+
+## 6. Chưa kiểm chứng
+
+- Chưa có kiểm chứng độc lập cho bộ thông số hiện tại, xem mục 1.
+- Chưa so được ca đóng một cánh cửa (KB-06): chưa dựng được mặt bằng đủ căn cứ từ tài liệu HERMES.
+- Hai người đi cùng: lúc đông mô hình chưa giữ được họ đi sát nhau. Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m. Quy tắc đợi nhau là giả định, chưa có số đo.
 - Số người ra theo từng giây, nhóm chưa đếm từ video.
-- Tốc độ đi 1,2 m/s và giảm một nửa trên cầu thang là giả định, khác số đo thực tế (1,55 m/s trên đường phẳng, [Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)).
+- Tốc độ trên bậc của người trẻ, trẻ em và người cần hỗ trợ: chưa có số đo, đang lấy bằng người lớn.
 - Thời gian phản ứng 5 đến 70 giây chưa đối chiếu với bài gốc. Các ca so với HERMES để bằng 0.
-- Khoảng cách hàng và số hàng ghế của khán đài ESPRIT.
+- Khoảng cách hàng ghế của khán đài ESPRIT.
