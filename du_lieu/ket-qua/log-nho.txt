@@ -1,0 +1,18 @@
+2026-12-24 09:51:27  Khan dai mau 240 ghe, khach gia lap, seed 1
+2026-12-24 09:51:27  [DAT] Buoc 1, nap ghe: 240 ghe
+2026-12-24 09:51:27  [DAT] Buoc 2, ban ve kin ghe: 240 ve
+2026-12-24 09:51:27  [DAT] Buoc 2, chan trung ma ve: UNIQUE constraint failed: ve.ma_ve
+2026-12-24 09:51:27  [DAT] Buoc 2, chan trung ghe: UNIQUE constraint failed: ve.ghe_id
+2026-12-24 09:51:27  [DAT] Buoc 2, chan sai hang ve: FOREIGN KEY constraint failed
+2026-12-24 09:51:27  [DAT] Buoc 2, chan sai nhom tuoi: CHECK constraint failed: loai_ve IN ('tre_em', 'nguoi_tre', 'nguoi_lon', 'nguoi_gia')
+2026-12-24 09:51:27  [DAT] Buoc 2, chan mot khach hai ghe: UNIQUE constraint failed: ve.khach_id
+2026-12-24 09:51:27  [DAT] Buoc 3, quet cong: 240 luot
+2026-12-24 09:51:27  [DAT] Buoc 4, khoi 1: 80 nguoi = 8 tre em + 21 nguoi tre + 39 nguoi lon + 12 nguoi gia; VIP 0, can ho tro 1
+2026-12-24 09:51:27  [DAT] Buoc 4, khoi 2: 80 nguoi = 3 tre em + 27 nguoi tre + 38 nguoi lon + 12 nguoi gia; VIP 0, can ho tro 1
+2026-12-24 09:51:27  [DAT] Buoc 4, khoi 3: 80 nguoi = 3 tre em + 21 nguoi tre + 51 nguoi lon + 5 nguoi gia; VIP 0, can ho tro 1
+2026-12-24 09:51:27  [DAT] Buoc 5, engine doc file: nhan 240/240 ve
+2026-12-24 09:51:27  [DAT] Buoc 5, engine tu choi ghe khong ton tai: File vé, dòng 2: không có ghế khối 77, hàng 1, ghế 5
+2026-12-24 09:51:27  Dua vao mo phong 239 nguoi, tach rieng 1 nguoi (xe lan va nguoi di kem)
+2026-12-24 09:51:32  [DAT] Buoc 6, mo phong 1 luot: 239 nguoi ra, con lai 0, thoi gian mo phong 102.2 giay, may chay 5 giay
+2026-12-24 09:51:32  Luu y: khan dai mau nho, 1 luot. Khong dung thoi gian nay lam ket qua cua san Tottenham.
+2026-12-24 09:51:32  KET LUAN: tat ca muc deu dat
