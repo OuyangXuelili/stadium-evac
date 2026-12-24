@@ -11,7 +11,8 @@ Cách làm:
    Bài thử test_whole_procedure_rarely_passes_a_bad_option kiểm tra điều này.
 3. Trung bình phải đủ chắc: sai số không quá 5%. Lấy 5% vì hai lần làm thật giống hệt nhau trong
    thí nghiệm HERMES (TU21 và TU25) cũng lệch nhau 5%.
-"""
+
+Nhận: kết quả từng lượt, mốc thời gian. Trả: đạt, không đạt hoặc chưa đủ lượt, kèm số lượt cần thêm."""
 import math
 from functools import lru_cache
 from statistics import fmean, stdev

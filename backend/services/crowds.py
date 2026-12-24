@@ -1,0 +1,127 @@
+"""Nghiệp vụ chốt số người: tạo lần chốt từ file, từ sự kiện tại một thời điểm, hoặc kín ghế; chọn nguồn khi vé và camera lệch nhau.
+
+Nhận: file vé, quét cổng, camera, sự kiện. Trả: lần chốt và danh sách khán giả đã lưu. Quy tắc đối chiếu ở headcount.py."""
+from collections import Counter
+from time import time
+
+from fastapi import HTTPException
+
+from db import Headcount, StandVersion
+
+from . import dataset, headcount as counting
+from .access import check
+from .auth import audit, require
+from .simulation import stand_of
+from .stands import Stands
+
+
+class Crowds(Stands):
+    def headcounts(self):
+        query = self.on_product(self.query(Headcount).join(StandVersion, StandVersion.id == Headcount.version_id))
+        _, version = self.product_stand()
+        return [self.headcount(h, version.id) for h in self.s.scalars(query.order_by(Headcount.created.desc()))]
+
+    def headcount(self, item, current=None):
+        result = {c.name: getattr(item, c.name) for c in Headcount.__table__.columns if c.name != "people"}
+        groups = item.groups or {}
+        ready = item.chosen is not None
+        walking = len(counting.walkers(dataset.people(self.s, item.id))) if groups.get("wheelchair") and ready else sum(groups.values())
+        return result | {"total": sum(groups.values()) if ready else None,
+                         "simulated": walking if ready else None,
+                         "events": item.source in ("files", "sample", "api") and dataset.event_span(self.s, item.id),
+                         "stale": current is not None and item.version_id != current}
+
+    def create_headcount(self, name, source, files=None, counts=None, fill=False):
+        require(self.actor, "engineer")
+        _, version = self.product_stand()
+        built = stand_of(version.spec)
+        item = Headcount(organization_id=self.org, version_id=version.id, author_id=self.actor.user_id,
+                         name=name, source=source, created=time(), notes=[], chosen=None)
+        dataset.fill_seats(self.s, version)
+        if source in ("full", "mix"):
+            people = counting.full(built) if source == "full" else counting.mix(
+                built, counts, fill, dataset.classes(self.s, version.id))
+            item.chosen, item.groups = "full", counting.group_sizes(people)
+            item.notes = ["Số người từng nhóm do người lập kịch bản đặt, không phải khán giả thật"] if source == "mix" else ["Kín ghế, chia nhóm theo tỷ lệ trong nghiên cứu, chưa phải khán giả thật của sân"]
+            self.s.add(item)
+            self.s.flush()
+            dataset.save_audience(self.s, item, people, "share")
+        else:
+            found = counting.count(built, files["tickets"], files.get("gate"), files.get("camera"),
+                                   dataset.classes(self.s, version.id), files.get("events"))
+            self.save_count(item, found, built)
+        self.s.flush()
+        audit(self.s, self.actor, "headcount", item.id)
+        return self.headcount(item)
+
+    def save_count(self, item, found, built):
+        for key in ("sold", "scanned", "camera", "chosen", "notes"):
+            setattr(item, key, found[key])
+        self.s.add(item)
+        self.s.flush()
+        dataset.save_import(self.s, item, found)
+        if item.chosen:
+            self.settle(item, built)
+
+    def settle(self, item, built):
+        tickets = dataset.tickets(self.s, item.id)
+        people = counting.settle(built, tickets, item.camera if item.chosen == "camera" else None)
+        if item.chosen == "camera" and len(people) != item.camera:
+            item.notes = [*item.notes, f"Còn {len(people)} người, nhiều hơn camera, vì giữ lại các cặp cần đi cùng nhau"]
+        item.groups = counting.group_sizes(people)
+        dataset.save_audience(self.s, item, people, "ticket", {t["seat"] for t in tickets})
+
+    def check_files(self, files):
+        """Kiểm file mà không lưu gì, trả về mọi dòng sai."""
+        require(self.actor, "engineer")
+        _, version = self.product_stand()
+        try:
+            found = counting.count(stand_of(version.spec), files["tickets"], files.get("gate"), files.get("camera"),
+                                   dataset.classes(self.s, version.id), files.get("events"))
+        except counting.Rejected as e:
+            return {"ok": False, "issues": e.issues}
+        return {"ok": True, "issues": []} | {k: found[k] for k in ("sold", "scanned", "camera", "gap", "chosen", "notes")}
+
+    def count_at(self, key, at):
+        """Ai đang ở đâu tại phút at, theo khu và nhóm tuổi."""
+        item = self.find(Headcount, key)
+        check(dataset.event_span(self.s, item.id), "Lần chốt này không có file sự kiện")
+        return {"at": counting.clock(at), "rows": dataset.count_at(self.s, item.id, at)}
+
+    def snapshot(self, key, at, name):
+        """Lần chốt mới chỉ gồm người đang ngồi ở ghế tại phút at. Kịch bản dùng nó như mọi lần chốt khác."""
+        require(self.actor, "engineer")
+        item, rows = self.find(Headcount, key), self.count_at(key, at)["rows"]
+        people, away = dataset.seated(self.s, item.id, at), Counter()
+        for r in rows:
+            away[r["status"]] += r["people"]
+        if not people:
+            raise HTTPException(422, f"Lúc {counting.clock(at)} chưa có ai ngồi ở ghế")
+        notes = [f"Lúc {counting.clock(at)}: {len(people)} người ở ghế, {away['roi_ghe']} người đã rời ghế, "
+                 f"{away['da_vao']} người vào sân nhưng chưa ngồi. Chỉ người ở ghế được đưa vào mô phỏng"]
+        if alone := sum(p["group"] in ("child", "assisted") and p["mate"] is None for p in people):
+            notes.append(f"{alone} trẻ em hoặc người cần đi kèm đang ngồi mà không có người đi cùng ở ghế")
+        new = Headcount(organization_id=self.org, version_id=item.version_id, author_id=self.actor.user_id, name=name,
+                        source="events", created=time(), sold=item.sold, scanned=item.scanned, chosen="tickets",
+                        notes=notes, groups=counting.group_sizes(people), at=at, origin_id=item.id, intake_id=item.intake_id)
+        self.s.add(new)
+        self.s.flush()
+        dataset.save_audience(self.s, new, people, "ticket")
+        self.s.flush()
+        audit(self.s, self.actor, "snapshot", new.id)
+        return self.headcount(new)
+
+    def choose(self, key, source, reason):
+        item = self.find(Headcount, key)
+        require(self.actor, "engineer")
+        check(item.chosen is None, "Lần chốt này đã có kết quả")
+        item.chosen, item.reason = source, reason
+        self.settle(item, stand_of(self.find(StandVersion, item.version_id).spec))
+        self.s.flush()
+        audit(self.s, self.actor, "choose", key)
+        return self.headcount(item)
+
+    def audience(self, scenario):
+        if not scenario.headcount_id:
+            return None
+        return counting.walkers(dataset.people(self.s, self.find(Headcount, scenario.headcount_id).id))

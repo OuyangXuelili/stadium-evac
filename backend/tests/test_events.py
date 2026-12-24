@@ -60,7 +60,7 @@ def test_incident_time_changes_the_audience(client, product):  # noqa: F811
     assert seen["17:00"] == {"chua_vao": 87} and seen["20:00"] == {"trong_ghe": 84, "chua_vao": 3}
     assert 0 < seen["18:40"]["trong_ghe"] < 84 and seen["20:20"]["roi_ghe"] > 0
     assert client.post(f"headcounts/{head['id']}/snapshot", json={"at": "17:00", "name": "Sớm"}).status_code == 422
-    assert client.get(f"headcounts/{head['id']}/at/24:00").status_code == 422
+    assert client.get(f"headcounts/{head['id']}/at/48:00").status_code == 422
     lists = {}
     for at in ("18:40", "20:20"):
         now = client.post(f"headcounts/{head['id']}/snapshot", json={"at": at, "name": "Lúc " + at}).json()

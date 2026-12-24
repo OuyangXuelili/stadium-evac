@@ -1,4 +1,6 @@
-"""Chốt số khán giả từ vé, lượt quét cổng và camera. Quy tắc ở docs/dem-nguoi.md"""
+"""Chốt số khán giả từ vé, lượt quét cổng và camera. Quy tắc ở docs/dem-nguoi.md
+
+Nhận: ba bảng vé, quét cổng, camera. Trả: số người từng khối, chỗ lệch, danh sách khán giả."""
 import csv
 import hashlib
 import io
@@ -212,21 +214,25 @@ def count(stand: Stand, tickets: bytes, gate: bytes | None, camera: bytes | None
     if not gate and not events:
         notes.append("Chưa có dữ liệu quét cổng, lấy theo số vé đã bán")
     table = anonymous(sold, gates if gate else None, happened if events else None)
-    inside = sum(t["scanned"] for t in table)
-    if not inside:
+    if not any(t["scanned"] for t in table):
         bad("Không có vé nào trong file quét cổng hoặc file sự kiện khớp với file vé")
-    seen = None
-    if camera:
+    found = compare(stand, table, counts, notes)
+    return found | {"scanned": found["scanned"] if gate or events else None,
+                    "files": [{"kind": k, "sha256": fingerprint(d), "lines": len(rows(k, d))}
+                              for k, d in (("tickets", tickets), ("gate", gate), ("camera", camera), ("events", events)) if d]}
+
+
+def compare(stand: Stand, table: list[dict], counts: list[dict], notes: list[str]) -> dict:
+    """So số vé đã vào với số camera đếm được."""
+    inside, seen = sum(t["scanned"] for t in table), None
+    if counts:
         seen = sum(r["count_in"] - r["count_out"] for r in counts)
         if not 0 < seen <= len(stand.seats):
             bad(f"Camera đếm được {seen} người, không hợp lý với khán đài {len(stand.seats)} chỗ")
     else:
-        notes.append("Không có số đếm camera, chưa đối chiếu được")
+        notes = [*notes, "Không có số đếm camera, chưa đối chiếu được"]
     gap = None if seen is None else (seen - inside) / inside
-    return {"sold": len(sold), "scanned": inside if gate or events else None, "camera": seen, "gap": gap,
-            "notes": notes, "tickets": table, "counts": counts,
-            "files": [{"kind": k, "sha256": fingerprint(d), "lines": len(rows(k, d))}
-                      for k, d in (("tickets", tickets), ("gate", gate), ("camera", camera), ("events", events)) if d],
+    return {"sold": len(table), "scanned": inside, "camera": seen, "gap": gap, "notes": notes, "tickets": table, "counts": counts,
             "chosen": "tickets" if gap is None else "camera" if abs(gap) <= TOLERANCE else None}
 
 

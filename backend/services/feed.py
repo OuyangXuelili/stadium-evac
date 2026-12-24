@@ -1,7 +1,9 @@
 """Nhận vé, quét cổng, camera và sự kiện ở ghế qua API trong lúc trận đấu diễn ra.
 
 Mỗi dòng nhận được nằm trong bảng feed_row. Lúc cần chốt số người thì đưa các dòng đó qua đúng phần kiểm tra và
-đối chiếu trong headcount.py, nên gửi qua API hay nộp file CSV đều ra cùng một kết quả."""
+đối chiếu trong headcount.py, nên gửi qua API hay nộp file CSV đều ra cùng một kết quả.
+
+Nhận: vé, lượt quét, số camera, sự kiện gửi bằng khóa. Trả: các dòng đã lưu, số người hiện tại, dòng sai kèm lý do."""
 import hashlib
 import hmac
 import re

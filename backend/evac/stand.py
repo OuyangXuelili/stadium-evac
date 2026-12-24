@@ -1,4 +1,6 @@
-"""Tạo mặt bằng 2D của một khán đài từ thông số (đơn vị: mét)."""
+"""Tạo mặt bằng 2D của một khán đài từ thông số (đơn vị: mét).
+
+Nhận: số hàng, số lối, bề rộng. Trả: Stand: vùng đi được, ghế, lối bậc, cửa."""
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -29,6 +31,8 @@ class Stand:
     depth: float  # độ sâu hành lang
     # mỗi lối bậc i có đường hầm riêng ra cửa i + 1; muốn đổi cửa phải đi ngang hàng ghế
     tunnels: bool = False
+    # cầu thang đi xuống nằm giữa hàng ghế, xem stairwell.py; khi có thì tunnels cũng đúng và depth = 0
+    wells: tuple = ()
 
     @cached_property
     def lanes(self) -> list[float]:

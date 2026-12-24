@@ -1,4 +1,6 @@
-import type { Fallen, Layout, Outcome, Point } from './api'
+/** Màu lối ra, thang thời gian, khu của một điểm, vùng vật rơi.
+ * Nhận: mặt bằng, kết quả, tọa độ mét. Trả: màu, số, mã khu. */
+import type { Fallen, FireArea, Layout, Outcome, Point } from './api'
 
 /** Màu của một lối ra, dùng chung ở mọi trang */
 export const exitColor = (door: string) => `--e${((+door - 1) % 4) + 1}`
@@ -18,11 +20,20 @@ export function zoneAt({ aisles, zones }: Layout, x: number, y: number) {
   const full = `${i + 1}-${side}-${level}`
   return full in zones ? full : `${i + 1}-${level}`
 }
-/** Vùng bị vật rơi chặn, để xem trước khi chạy. Cùng cách tính với evac/incident.py. */
-export function fallenArea({ aisles, seats }: Layout, f: Omit<Fallen, 'at'>): Point[] {
+/** Vùng bị vật rơi hoặc cháy chặn, để xem trước khi chạy. Cùng cách tính với evac/incident.py và evac/fire.py. */
+export function fallenArea({ aisles, seats }: Layout, f: Omit<Fallen, 'at'> | FireArea): Point[] {
   const ys = [...new Set(seats.map((p) => p[1]))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2)
-  const xs = aisles[f.aisle - 1].map((p) => p[0])
+  const span = (a: Point[]) => [Math.min(...a.map((p) => p[0])), Math.max(...a.map((p) => p[0]))]
+  const xs = 'aisle' in f ? span(aisles[f.aisle - 1]) : [f.left, f.right, ...aisles.map(span).filter(([l, r]) => l < f.right && r > f.left).flat()]
   const half = ys.length > 1 ? (ys[1] - ys[0]) / 2 : 0.4
   const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), ys[f.row_from - 1] - half, ys[Math.min(f.row_to, ys.length) - 1] + half]
   return [[l, b], [r, b], [r, t], [l, t]]
+}
+
+/** Vùng cháy cỡ w × số hàng quanh một điểm, không ra ngoài khán đài. */
+export function fireAround(x: number, row: number, now: FireArea, bounds: [number, number], rows: number): FireArea {
+  const [wide, deep] = [now.right - now.left, now.row_to - now.row_from]
+  const left = Math.min(bounds[1] - wide, Math.max(bounds[0], x - wide / 2))
+  const from = Math.min(rows - deep, Math.max(1, row - Math.floor(deep / 2)))
+  return { ...now, left: Math.round(left * 10) / 10, right: Math.round((left + wide) * 10) / 10, row_from: from, row_to: from + deep }
 }

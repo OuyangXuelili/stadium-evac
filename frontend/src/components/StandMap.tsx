@@ -1,3 +1,5 @@
+/** Mặt bằng 2D nhìn từ trên của một khu.
+ * Nhận: mặt bằng, vị trí từng người, bản đồ nóng, phiếu. Trả: hình 2D, bấm cửa để đóng mở. */
 import { useEffect, useRef } from 'react'
 import type { Frames, Layout, Plan, Point } from '../lib/api'
 import { CELL } from '../lib/heat'
@@ -13,6 +15,10 @@ type Props = {
   plan?: Plan
   /** Khoảng lối bậc bị vật rơi chặn */
   fallen?: Point[]
+  /** Chỉ tô nhóm người này, số thứ tự theo GROUPS */
+  group?: number
+  /** Bấm vào một điểm của khán đài, tọa độ mét */
+  onPick?: (x: number, y: number) => void
   onToggleDoor?: (door: string) => void
   label: string
 }
@@ -20,7 +26,7 @@ type Props = {
 const PAD = 0.4
 
 /** Mặt bằng khán đài. Nền và cửa là SVG, người vẽ bằng canvas vì có thể tới vài nghìn chấm. */
-export function StandMap({ layout, blocked, people, heat, plan, fallen, onToggleDoor, label }: Props) {
+export function StandMap({ layout, blocked, people, heat, plan, fallen, group, onToggleDoor, onPick, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [x0, y0, x1, y1] = layout.bounds
   const width = x1 - x0 + 2 * PAD
@@ -53,12 +59,14 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, onToggle
         }
         return
       }
-      const dots = people ?? layout.seats.map(([x, y]): [number, number, number] => [x, y, 2])
-      ;['--move', '--wait', '--sit'].forEach((color, state) => {
+      const dots: Frames['frames'][number] = people ?? layout.seats.map(([x, y]) => [x, y, 2])
+      const faded = (p: (typeof dots)[number]) => group != null && !!people && p[3] !== group
+      ;['--seat', '--move', '--wait', '--sit'].forEach((color, i) => {
         g.fillStyle = style.getPropertyValue(color)
         g.beginPath()
-        for (const [x, y, s] of dots) {
-          if (s !== state) continue
+        for (const p of dots) {
+          const [x, y] = p
+          if (faded(p) ? i : p[2] !== i - 1) continue
           const px = (x - x0 + PAD) * scale
           const py = (y1 - y + PAD) * scale
           g.moveTo(px + 0.18 * scale, py)
@@ -71,7 +79,7 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, onToggle
     const observer = new ResizeObserver(draw)
     observer.observe(c)
     return () => observer.disconnect()
-  }, [layout, people, heat, plan, width, x0, y0, y1])
+  }, [layout, people, heat, plan, group, width, x0, y0, y1])
 
   return (
     <div className="map" style={{ aspectRatio: `${width} / ${height}`, '--ratio': width / height } as React.CSSProperties}>
@@ -81,6 +89,10 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, onToggle
           <path key={i} className="stair" d={path(a)} />
         ))}
         {fallen && <path className="fallen" d={path(fallen)} />}
+        {onPick && <rect className="pick" width={width} height={height} onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect()
+          onPick(x0 - PAD + ((e.clientX - box.left) / box.width) * width, y1 + PAD - ((e.clientY - box.top) / box.height) * height)
+        }} />}
         {Object.entries(layout.exits).map(([door, ring]) => {
           const shut = blocked.includes(door)
           const xs = ring.map((p) => p[0] - x0 + PAD)

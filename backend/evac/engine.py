@@ -1,7 +1,9 @@
 """Chỗ duy nhất gọi JuPedSim. Muốn đổi thư viện mô phỏng thì viết lại file này, giữ nguyên các hàm của Crowd.
 
 Bên ngoài chỉ dùng mét thật và giây. Việc phóng to mặt bằng để JuPedSim chạy nhanh nằm gọn trong này.
-Thứ tự các phép nhân được giữ như bản trước khi tách, để số lẻ cuối không đổi và quỹ đạo trùng khít."""
+Thứ tự các phép nhân được giữ như bản trước khi tách, để số lẻ cuối không đổi và quỹ đạo trùng khít.
+
+Nhận: vùng đi được, người, đích, tính bằng mét và giây. Trả: vị trí từng người sau mỗi bước."""
 from importlib.metadata import version
 from types import SimpleNamespace
 

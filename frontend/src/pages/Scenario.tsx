@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
-import { blockedText, call, clock, fallenText, isActive, MODES, modesOf, narrowText, orderText, tone, verdictText, vi, zoneName } from '../lib/api'
+/** Trang một kịch bản: chọn cách đi, sửa phiếu, chạy, xem kết quả.
+ * Nhận: dữ liệu kịch bản và các phương án. Trả: phương án mới, phần xem kết quả. */
+import { useEffect, useMemo, useState } from 'react'
+import { blockedText, call, clock, fallenText, isActive, isFire, MODES, modesOf, narrowText, orderText, tone, verdictText, vi, zoneName } from '../lib/api'
 import type { Me, Mode, Option, Plan, Priority, Queue, ScenarioPage } from '../lib/api'
 import { Load } from '../lib/Load'
 import { Acceptance } from '../components/Acceptance'
 import { Compare } from '../components/Compare'
+import { FireResult, RunBefore } from '../components/Fire'
 import { FallenResult } from '../components/Leds'
 import { AreaResult, OrderFields, OrderResult } from '../components/Orders'
 import { StandMap } from '../components/StandMap'
@@ -37,8 +40,8 @@ function Launch({ data, rows, onStarted }: { data: ScenarioPage; rows: number; o
     <h2>Chạy mô phỏng</h2>
     <div className="split">
       <div>
-        <StandMap layout={layout} blocked={scenario.blocked} plan={scenario.incident ? undefined : plan} fallen={scenario.incident ? fallenArea(layout, scenario.incident) : undefined} label={scenario.incident ? 'Vùng đỏ là chỗ vật rơi' : 'Mỗi màu là một lối ra theo phiếu'} />
-        {scenario.incident ? <p className="note">Vùng đỏ là chỗ vật rơi, không đi qua được sau {clock(scenario.incident.at)}.</p> : <p className="legend">{open.map((d) => <span key={d}><i className="dot" style={{ background: `var(${exitColor(d)})` }} />Lối {d}: {vi(load(d))} người</span>)}</p>}
+        <StandMap layout={layout} blocked={scenario.blocked} plan={scenario.incident ? undefined : plan} fallen={scenario.incident ? fallenArea(layout, scenario.incident) : undefined} label={scenario.incident ? 'Vùng đỏ là chỗ không đi qua được' : 'Mỗi màu là một lối ra theo phiếu'} />
+        {scenario.incident ? <p className="note">Vùng đỏ là {isFire(scenario.incident) ? 'vùng cháy' : 'chỗ vật rơi'}, không đi qua được sau {clock(scenario.incident.at)}.</p> : <p className="legend">{open.map((d) => <span key={d}><i className="dot" style={{ background: `var(${exitColor(d)})` }} />Lối {d}: {vi(load(d))} người</span>)}</p>}
       </div>
       <div className="stack">
         <div role="group" aria-label="Cách đi cần chạy" className="modes">{modesOf(scenario.incident).map((m) => <label key={m}>
@@ -95,6 +98,14 @@ export function Scenario({ data, options, rows, me, reload }: {
   // máy chủ trả mới nhất trước
   const latest = modesOf(scenario.incident).flatMap((m) => options.find((o) => o.request.mode === m && !o.request.priority && o.stats) ?? [])
   const end = barEnd(latest, facts.limit)
+  const fire = isFire(scenario.incident)
+  const [before, setBefore] = useState<Option | null>()
+  useEffect(() => {
+    if (!fire) return
+    const abort = new AbortController()
+    call<Option | null>(`/scenarios/${scenario.id}/before-fire`, undefined, abort.signal).then(setBefore).catch(() => {})
+    return () => abort.abort()
+  }, [fire, scenario.id])
   const sheet = options.find((o) => o.request.mode === 'plan' && !o.request.priority && o.approval && (o.approval.status !== 'draft' || o.stats))
   const outside = headcount?.total != null ? headcount.total - headcount.simulated! : 0
   const [again, setAgain] = useState(false)
@@ -108,7 +119,8 @@ export function Scenario({ data, options, rows, me, reload }: {
       <TimeBar outcome={o} limit={facts.limit} end={end} />
       <strong className={tone(o.verdict)}>{isActive(o) && o.stats?.total_time ? `Đang chạy, tạm tính trung bình ${clock(o.stats.total_time.mean)}` : verdictText(o.verdict, o.stats)}</strong>
     </div>)}</section>}
-    {scenario.incident && <FallenResult options={latest} />}
+    {fire ? <FireResult after={latest[0]} before={before ?? undefined} /> : scenario.incident && <FallenResult options={latest} />}
+    {fire && engineer && !stale && latest.length > 0 && (before === null || before?.old_core) && <RunBefore data={data} repeats={Math.max(10, latest[0].runs.length)} />}
     <OrderResult options={options} />
     <AreaResult options={latest} />
     {latest.length > 0 && <Acceptance options={latest} engineer={engineer} reload={reload} />}
@@ -120,7 +132,7 @@ export function Scenario({ data, options, rows, me, reload }: {
       : <p><button onClick={() => setAgain(true)}>Chạy thêm</button></p>)}
     {options.length > 0 && <History options={options} engineer={engineer} reload={reload} />}
     {!options.length && !engineer && <p className="note">Kịch bản này chưa được chạy.</p>}
-    {latest.length > 0 && <Compare options={latest} layout={layout} limit={facts.limit} slope={facts.slope ?? 0} cameras={data.cameras} rows={rows} engineer={engineer && !stale}>
+    {latest.length > 0 && <Compare options={latest} before={before ?? undefined} layout={layout} limit={facts.limit} slope={facts.slope ?? 0} cameras={data.cameras} rows={rows} engineer={engineer && !stale}>
       {engineer && !stale && !scenario.incident && <WhatIf data={data} options={latest} />}
     </Compare>}
     {sheet && <Sheets option={sheet} layout={layout} rows={rows} me={me} reload={reload} />}

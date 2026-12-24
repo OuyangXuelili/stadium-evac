@@ -5,7 +5,8 @@ Khi cháy, mái và thiết bị treo có thể rơi xuống. Khoảng bị vậ
 
 LED gắn hai bên lối bậc. Mỗi bên lối bậc, mỗi phía của chỗ rơi là một nhóm đèn chỉ về một lối bậc.
 Hướng được chọn bằng phép tính hàng chờ dưới đây; AI không tự nghĩ ra hướng đi.
-"""
+
+Nhận: chỗ vật rơi, lúc rơi, hướng đèn. Trả: đoạn lối bậc bị chặn, đường đi vòng."""
 import itertools
 import math
 from dataclasses import asdict, dataclass
@@ -46,6 +47,8 @@ def fallen_area(stand: Stand, inc: Incident) -> Polygon:
         raise ValueError(f"Không có lối bậc {inc.aisle}")
     if not 1 <= inc.row_from <= inc.row_to <= len(levels):
         raise ValueError(f"Hàng ghế phải từ 1 đến {len(levels)}")
+    if stand.wells:
+        raise ValueError("Khán đài có cầu thang giữa hàng ghế chưa dùng được kịch bản vật rơi")
     if not stand.tunnels:
         raise ValueError("Kịch bản vật rơi hiện chỉ dùng cho khán đài có hầm riêng ở từng lối bậc")
     left, _, right, _ = stand.aisles[inc.aisle - 1].bounds

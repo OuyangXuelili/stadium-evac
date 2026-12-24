@@ -2,7 +2,8 @@
 
 Mỗi người ước tính thời gian ra từng cửa = thời gian đi bộ + thời gian xếp hàng,
 rồi đổi cửa nếu lợi rõ rệt. Giả định: ai cũng nhìn thấy hàng chờ ở mọi cửa.
-"""
+
+Nhận: vị trí người, hàng chờ ở từng cửa. Trả: người nào đổi sang cửa nào."""
 import math
 
 FLOW_PER_METRE = 1.25  # người/giây/mét cửa, dùng để ước tính thời gian xếp hàng

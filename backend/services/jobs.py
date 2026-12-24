@@ -1,4 +1,6 @@
-"""Chạy một lượt mô phỏng trong tiến trình riêng, ghi tiến độ vào cơ sở dữ liệu."""
+"""Chạy một lượt mô phỏng trong tiến trình riêng, ghi tiến độ vào cơ sở dữ liệu.
+
+Nhận: mã lượt đang giữ. Trả: file chuyển động và số liệu của lượt đó."""
 import gc
 import gzip
 import json
@@ -22,7 +24,7 @@ from evac.viewer import analyse
 
 from db import DATA, Option, Run, engine, session
 
-from .situation import Incident
+from .situation import hazard
 
 log = logging.getLogger(__name__)
 TIME_LIMIT = 1800  # giây mô phỏng
@@ -110,7 +112,7 @@ def _execute(org: str, run_id: str, owner: str, request: dict, seed: int, db: Pa
         stand, opened, db, reroute=request["mode"] == "reroute", seed=seed,
         limit=TIME_LIMIT, plan=request["plan"], people=request["people"], on_progress=progress,
         audience=[Person(**p) for p in request["audience"]] if request.get("audience") else None,
-        incident=Incident(**request["incident"]).for_engine(led=request["mode"] == "led") if request.get("incident") else None)
+        incident=hazard(request["incident"]).for_engine(led=request["mode"] == "led") if request.get("incident") else None)
     save(org, run_id, owner, sim_time=result.total_time, remaining=result.remaining)
     detail = analyse(stand, db, opened)
     marks = {}

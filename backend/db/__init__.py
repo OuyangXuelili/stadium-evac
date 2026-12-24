@@ -180,6 +180,7 @@ class Headcount(Base):
     at: Mapped[int | None] = mapped_column(Integer)
     origin_id: Mapped[str | None] = mapped_column(String(32), ForeignKey(
         "headcount.id", name="fk_headcount_origin", deferrable=True, initially="DEFERRED"))
+    intake_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("intake.id", name="fk_headcount_intake"), index=True)
     # Bản trước lưu khán giả ở đây. Giờ chỉ để đọc lại dữ liệu cũ, xem services/dataset.py
     people: Mapped[list | None] = mapped_column(JSON(none_as_null=True), deferred=True)
 
@@ -247,10 +248,10 @@ class TicketEvent(Base):
     __table_args__ = (
         ForeignKeyConstraint(["headcount_id", "number"], ["ticket.headcount_id", "ticket.number"], name="fk_event_ticket"),
         CheckConstraint("kind IN ('quet_ve', 'quet_mat', 'vao_ghe', 'roi_ghe')", name="ck_event_kind"),
-        CheckConstraint("at >= 0 AND at < 1440", name="ck_event_at"))
+        CheckConstraint("at >= 0 AND at < 2880", name="ck_event_at"))
     headcount_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     number: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    at: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)  # phút trong ngày
+    at: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)  # phút tính từ 0 giờ ngày diễn ra trận; quá nửa đêm thì từ 1440
     kind: Mapped[str] = mapped_column(String(10), primary_key=True)
 
 
@@ -279,6 +280,34 @@ class FeedRow(Base):
     body: Mapped[dict] = mapped_column(JSON)
     received: Mapped[float] = mapped_column(Float)
     position: Mapped[int] = mapped_column(Integer)
+
+
+class Intake(Base):
+    """Một đợt nhận cho cả trận, gồm mọi khu. Xem services/intake.py. salt: để băm mã vé."""
+    __tablename__ = "intake"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=lambda: uuid4().hex)
+    organization_id: Mapped[str] = mapped_column(String(32), ForeignKey("organization.id"), index=True)
+    author_id: Mapped[str] = mapped_column(String(32), ForeignKey("user.id"))
+    name: Mapped[str] = mapped_column(String(100))
+    day: Mapped[str] = mapped_column(String(10))  # ngày diễn ra trận, 2026-12-24
+    areas: Mapped[list] = mapped_column(JSON)  # [{"code": "A", "version_id": ..., "shift": 0}], khối của khu cộng thêm shift
+    opened: Mapped[float] = mapped_column(Float)
+    closed: Mapped[float | None] = mapped_column(Float)
+    touched: Mapped[float | None] = mapped_column(Float)  # lần cuối nhận dữ liệu
+    salt: Mapped[str] = mapped_column(String(64))
+    write_key: Mapped[str] = mapped_column(String(64))  # mã băm
+    read_key: Mapped[str] = mapped_column(String(64))
+
+
+class IntakeRow(Base):
+    """Bản mới nhất của mỗi vé, mỗi sự kiện, mỗi khoảng đếm. Mã vé đã băm."""
+    __tablename__ = "intake_row"
+    __table_args__ = (CheckConstraint("kind IN ('ve', 'su_kien', 'camera')", name="ck_intake_kind"),)
+    intake_id: Mapped[str] = mapped_column(String(32), ForeignKey("intake.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    body: Mapped[dict] = mapped_column(JSON)
+    updated: Mapped[float] = mapped_column(Float)  # cap_nhat của nơi gửi, không có thì lấy lúc nhận
 
 
 class CameraCount(Base):

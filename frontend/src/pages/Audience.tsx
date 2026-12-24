@@ -1,3 +1,5 @@
+/** Trang chốt số người từ vé, cổng, camera, sự kiện ở ghế.
+ * Nhận: các lần chốt đã có. Trả: lần chốt mới, danh sách dòng sai. */
 import { useState } from 'react'
 import { call, GROUPS, vi } from '../lib/api'
 import type { AtRow, Group, Headcount, Issue, Me } from '../lib/api'
@@ -5,6 +7,7 @@ import { Form } from '../lib/Load'
 
 const SOURCES = { full: 'Kín ghế', files: 'Từ vé và camera', mix: 'Đặt số từng nhóm', sample: 'Dữ liệu giả lập' }
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+const DAY = 24 * 60
 const PLACES = { trong_ghe: 'Ở ghế', roi_ghe: 'Đã rời ghế', da_vao: 'Vào sân, chưa ngồi', chua_vao: 'Chưa vào' }
 const FILES: [string, string, string, boolean][] = [
   ['tickets', 'File vé', 'Ghế, loại vé, cần hỗ trợ gì', true],
@@ -49,17 +52,23 @@ function Choose({ item, reload }: { item: Headcount; reload: () => void }) {
 /** Đổi giờ sự cố thì danh sách khách đổi theo. */
 function AtTime({ item, me, reload }: { item: Headcount; me: Me; reload: () => void }) {
   const [first, last] = item.events as [number, number]
-  const [at, setAt] = useState(clock(last))
+  const [at, setAt] = useState(clock(last % DAY))
+  // trận qua nửa đêm: 00:05 nằm trước giờ đầu tiên có dữ liệu thì hiểu là của ngày hôm sau
+  const moment = (text: string) => {
+    const [h, m] = text.split(':').map(Number)
+    const found = h * 60 + m
+    return clock(found < first && found + DAY <= last ? found + DAY : found)
+  }
   const [found, setFound] = useState<{ at: string; rows: AtRow[] } | null>(null)
   const states = Object.keys(PLACES) as (keyof typeof PLACES)[]
   const count = (area: string, state: string) => found!.rows.filter((r) => (!area || r.area === area) && r.status === state).reduce((n, r) => n + r.people, 0)
   const areas = found ? [...new Set(found.rows.map((r) => r.area))] : []
   return <div className="choose">
-    <Form button="Xem lúc này" save={async (v) => setFound(await call(`/headcounts/${item.id}/at/${v.get('at')}`))}>
+    <Form button="Xem lúc này" save={async (v) => setFound(await call(`/headcounts/${item.id}/at/${moment(String(v.get('at')))}`))}>
       <label><span>Giờ xảy ra sự cố</span><input type="time" name="at" required value={at} onChange={(e) => {
         setAt(e.target.value)
         setFound(null)
-      }} /><small>Có dữ liệu từ {clock(first)} đến {clock(last)}</small></label>
+      }} /><small>Có dữ liệu từ {clock(first)} đến {clock(last % DAY)}{last >= DAY && ' hôm sau'}</small></label>
     </Form>
     {found && <>
       <div className="scroll" tabIndex={0} role="region" aria-label={`Khán giả lúc ${found.at}`}><table>

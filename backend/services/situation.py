@@ -1,9 +1,11 @@
-"""Phần tình huống của một kịch bản: vật rơi khi cháy, cửa đóng bớt cánh, ai được ra trước, khu nào đi cửa nào."""
+"""Phần tình huống của một kịch bản: vùng cháy, vật rơi, cửa đóng bớt cánh, ai được ra trước, khu nào đi cửa nào.
+
+Nhận: vùng cháy hoặc chỗ vật rơi, bề rộng cửa còn lại, thứ tự ra. Trả: tình huống đã kiểm, hoặc lỗi 422."""
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-from evac import incident as fallen
+from evac import fire, incident as fallen
 from evac.stand import Stand
 from evac.zones import crossing, exit_choices, suggest_plan, zone_of
 
@@ -25,6 +27,39 @@ class Incident(BaseModel):
 
     def for_engine(self, led: bool = False) -> fallen.Incident:
         return fallen.Incident(**self.model_dump(), led=led)
+
+    def aisles(self, stand: Stand) -> set[int]:
+        return {self.aisle}
+
+
+class Fire(BaseModel):
+    """Vùng cháy chọn trên mặt bằng, không đi qua được từ giây at. Chỉ là mất lối đi: không mô phỏng lửa lan, khói, nhiệt, ngạt."""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["fire"]
+    left: float  # mét, theo trục ngang của mặt bằng
+    right: float
+    row_from: int = Field(ge=1, le=100)
+    row_to: int = Field(ge=1, le=100)
+    at: float = Field(60, ge=1, le=1800)  # giây sau hiệu lệnh
+
+    def area(self, stand: Stand):
+        return fire.fire_area(stand, self.for_engine())
+
+    def for_engine(self, led: bool = False) -> fire.Fire:
+        return fire.Fire(**self.model_dump(exclude={"kind"}))
+
+    def aisles(self, stand: Stand) -> set[int]:
+        """Lối bậc của khu có cháy; cháy giữa hai lối thì lấy lối gần nhất."""
+        return set(fire.aisles_hit(stand, self.for_engine())) or {lane_of(stand, (self.left + self.right) / 2)}
+
+
+Hazard = Fire | Incident
+_HAZARD = TypeAdapter(Hazard)
+
+
+def hazard(saved: dict | None) -> Hazard | None:
+    """Đọc lại sự cố đã lưu cùng kịch bản."""
+    return _HAZARD.validate_python(saved) if saved else None
 
 
 class Narrowed(BaseModel):
@@ -85,7 +120,7 @@ def lane_of(stand: Stand, x: float) -> int:
     return min(range(len(stand.lanes)), key=lambda i: abs(stand.lanes[i] - x)) + 1
 
 
-def rank(stand: Stand, crowd: list[dict], priority: Priority | None, incident: Incident | None) -> list[int]:
+def rank(stand: Stand, crowd: list[dict], priority: Priority | None, incident: Hazard | None) -> list[int]:
     """Mức của từng người, 0 đi trước. Hai người đi cùng nhau luôn cùng mức, lấy mức cao hơn.
     crowd: các dòng có seat, group, mate, seat_class."""
     if priority is None:
@@ -94,8 +129,9 @@ def rank(stand: Stand, crowd: list[dict], priority: Priority | None, incident: I
         raise ValueError("Ưu tiên người gần nguy hiểm thì kịch bản phải có chỗ cháy")
     if any("vip" in names for names in priority.order) and all(p["seat_class"] != "vip" for p in crowd):
         raise ValueError("Khán giả không có ai ở khu VIP nên không ưu tiên VIP được")
+    near = incident.aisles(stand) if incident else set()
     # khu có cháy = khối dùng chung lối bậc bị chặn. Các hướng dẫn lấy cả tầng cháy, không cho khoảng cách mét nào
-    tests = {"nguy_hiem": lambda p: lane_of(stand, stand.seats[p["seat"]][0]) == incident.aisle,
+    tests = {"nguy_hiem": lambda p: lane_of(stand, stand.seats[p["seat"]][0]) in near,
              "khuyet_tat": lambda p: p["group"] in NEEDY, "vip": lambda p: p["seat_class"] == "vip"}
     level = {p["seat"]: next((i for i, names in enumerate(priority.order) if any(tests[t](p) for t in names)), len(priority.order))
              for p in crowd}

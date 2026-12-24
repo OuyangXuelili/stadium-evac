@@ -1,3 +1,5 @@
+/** Kết luận của một kịch bản.
+ * Nhận: các phương án đã chạy. Trả: đạt hay chưa, dùng phiếu nào, nút chạy thêm lượt khi thiếu. */
 import { useState } from 'react'
 import { call, clock, MODES, passed, vi } from '../lib/api'
 import type { Option } from '../lib/api'

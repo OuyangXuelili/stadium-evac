@@ -1,12 +1,16 @@
-"""Phân tích quỹ đạo bằng PedPy và tạo một trang HTML tự chứa để xem."""
+"""Phân tích quỹ đạo bằng PedPy và tạo một trang HTML tự chứa để xem.
+
+Nhận: file quỹ đạo. Trả: số liệu của lượt và từng khung hình."""
 import json
 import math
 from pathlib import Path
+from statistics import fmean, median
 
 import pedpy
 from shapely import box
 
 from . import cameras, hotspots
+from .audience import GROUPS
 from .stand import Stand
 
 STUCK = 0.2  # m/s, chậm hơn mức này coi như đang đứng chờ
@@ -36,6 +40,9 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         if stand.tunnels:
             left, _, right, _ = stand.aisles[int(name) - 1].bounds
             spot = box(left, 0, right, 2)
+        if stand.wells:
+            w = stand.wells[int(name) - 1]
+            spot = box(w.x - w.width / 2, w.mouth, w.x + w.width / 2, w.wall)
         area = pedpy.MeasurementArea(spot)
         density = pedpy.compute_classic_density(traj_data=traj, measurement_area=area).density
         smooth = density.rolling(int(fps), min_periods=1).mean()  # trung bình 1 giây
@@ -49,8 +56,9 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         used[min(open_exits, key=lambda n: abs(stand.exits[n].centroid.x - x))] += 1
 
     frames = [[] for _ in range(int(data.frame.max()) + 1)]
-    for f, x, y, s in zip(data.frame, data.x, data.y, data.stuck):
-        frames[int(f)].append([round(x, 2), round(y, 2), int(s)])
+    group = {int(a): GROUPS.index(g) for a, g in notes["group"].items()}  # số thứ tự nhóm, để web tô riêng từng nhóm
+    for a, f, x, y, s in zip(data.id, data.frame, data.x, data.y, data.stuck):
+        frames[int(f)].append([round(x, 2), round(y, 2), int(s), *([group[a]] if group else [])])
     last = traj.data.groupby("id").frame.max() / fps
     left_at = sorted(last)
     d = data[data.stuck == 1]
@@ -68,8 +76,8 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
         "incident": incident,
         "hotspots": hotspots.find(stand, d.frame, d.x, d.y, d.stuck, fps, stuck_at, crossed),
         "cameras": cameras.readings(stand, when, door_of, seed=len(when)),
-        "groups": _by_group(last, notes),
-        "pairs": _pairs(traj.data, notes["pairs"], fps),
+        "groups": _by_group(last, notes, gaps := _gaps(traj.data, notes["pairs"])),
+        "pairs": {"count": len(gaps), "max_gap": max(gaps.values()), "apart": sum(g > APART for g in gaps.values())} if gaps else None,
         "fps": fps,
         "frames": frames,
         "people": len(left_at),
@@ -83,9 +91,12 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     }
 
 
-def _by_group(last, notes) -> dict:
-    """Mỗi nhóm: bao nhiêu người, còn kẹt bao nhiêu, người cuối và 95% đã ra lúc nào."""
+def _by_group(last, notes, gaps) -> dict:
+    """Mỗi nhóm: bao nhiêu người, còn kẹt bao nhiêu, người cuối và 95% đã ra lúc nào, và cách họ đi: tốc độ trên đường phẳng,
+    lúc đứng dậy, bao nhiêu người đổi lối, bao nhiêu người có lúc cách người đi cùng quá APART mét."""
     stuck, members = set(notes["stuck"]), {}
+    switched, apart = set(notes["switched"]), {a for pair, g in gaps.items() if g > APART for a in pair}
+    paired = {a for pair in gaps for a in pair}
     for a, group in notes["group"].items():
         members.setdefault(group, []).append(int(a))
     result = {}
@@ -93,19 +104,20 @@ def _by_group(last, notes) -> dict:
         times = sorted(float(last[a]) for a in ids if a not in stuck)
         result[group] = {"people": len(ids), "remaining": len(ids) - len(times),
                          "total_time": times[-1] if times else None,
-                         "t95": times[math.ceil(len(times) * 0.95) - 1] if times else None}
+                         "t95": times[math.ceil(len(times) * 0.95) - 1] if times else None,
+                         "speed": fmean(notes["speed"][str(a)] for a in ids), "start": median(notes["reaction"][str(a)] for a in ids),
+                         "switched": len(switched.intersection(ids)), "paired": len(paired.intersection(ids)), "apart": len(apart.intersection(ids))}
     return result
 
 
-def _pairs(data, pairs, fps) -> dict | None:
-    if not pairs:
-        return None
+def _gaps(data, pairs) -> dict[tuple[int, int], float]:
+    """Mỗi cặp đi cùng nhau có lúc cách nhau xa nhất bao nhiêu mét."""
     tracks = {i: t.set_index("frame")[["x", "y"]] for i, t in data[data.id.isin([a for p in pairs for a in p])].groupby("id")}
-    gaps = []
+    gaps = {}
     for a, b in pairs:
         apart = (tracks[a] - tracks[b]).dropna()
-        gaps.append(float((apart.x ** 2 + apart.y ** 2).max() ** 0.5))
-    return {"count": len(gaps), "max_gap": max(gaps), "apart": sum(g > APART for g in gaps)}
+        gaps[a, b] = float((apart.x ** 2 + apart.y ** 2).max() ** 0.5)
+    return gaps
 
 
 def ring(poly):

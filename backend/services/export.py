@@ -1,4 +1,6 @@
-"""Xuất kết quả từng lượt ra CSV để người khác tự tính lại kết luận."""
+"""Xuất kết quả từng lượt ra CSV để người khác tự tính lại kết luận.
+
+Nhận: các lượt đã chạy, danh sách khách. Trả: nội dung file CSV."""
 import csv
 import io
 

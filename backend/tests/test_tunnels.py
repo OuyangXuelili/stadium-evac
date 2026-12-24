@@ -57,7 +57,7 @@ def test_plans_follow_the_rows(stand):
 def test_blocked_tunnel_is_never_used(stand, tmp_path):
     result, detail = simulate(stand, tmp_path, ["1", "3"])
     assert result.remaining == 0 and detail["used"] == {"1": 45, "3": 45}
-    walked = [(x, y) for frame in detail["frames"] for x, y, _ in frame if 8 < x < 10 and y < -0.5]
+    walked = [(x, y) for frame in detail["frames"] for x, y, *_ in frame if 8 < x < 10 and y < -0.5]
     assert not walked
 
 

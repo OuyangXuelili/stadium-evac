@@ -183,8 +183,8 @@ def test_auth(client):
 
 
 def test_workflow(client, monkeypatch):
-    from services import workflow
-    monkeypatch.setattr(workflow, "MIN_RUNS", 3)
+    from services import approvals
+    monkeypatch.setattr(approvals, "MIN_RUNS", 3)
     from sqlalchemy import select
     from db import AuditLog, Organization, Run, session
     from services.auth import Account, provision

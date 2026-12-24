@@ -1,6 +1,8 @@
 """Lõi mô phỏng chung: đọc một nơi ở định dạng chung (place.py), cho mọi người đi ra, ghi quỹ đạo.
 
-Không có chỗ nào ở đây hỏi nơi đó là khán đài hay khu đô thị. Bộ mô phỏng từng người nằm ở engine.py."""
+Không có chỗ nào ở đây hỏi nơi đó là khán đài hay khu đô thị. Bộ mô phỏng từng người nằm ở engine.py.
+
+Nhận: một Place, một seed. Trả: file quỹ đạo và ghi chú của lượt."""
 import json
 import math
 from collections.abc import Callable
@@ -125,7 +127,7 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
         base[a], target[a], path[a] = float(speed), p.dich, tuple(p.duong)
         ids.append(a)
         seated[a] = float(reaction)
-    notes = {"reaction": dict(seated), "group": {a: p.nhom for a, p in zip(ids, who) if p.nhom is not None},
+    notes = {"reaction": dict(seated), "speed": dict(base), "group": {a: p.nhom for a, p in zip(ids, who) if p.nhom is not None},
              "pairs": [(ids[i], ids[j]) for i, j in pairs]}
     aside = set()  # đang nép vào để đợi
     moved = {}  # {người có cặp: (chỗ đứng, lần cuối nhích được là lúc nào)}
@@ -296,6 +298,7 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
         notes["hit"] = sorted(hit)  # đã nằm trong stuck, ghi riêng để không lẫn với chỗ ùn
         notes["incident"] = incident.report() | {"hit": len(hit), "cut_off": len(cut_off), "rerouted": len(switched)}
     notes["goal"] = target
+    notes["switched"] = sorted(switched)
     notes["zone"] = {a: p.khu for a, p in zip(ids, who)}
     out.with_suffix(".json").write_text(json.dumps(notes))
     return Result(total - crowd.count - len(hit), crowd.count + len(hit), crowd.time, len(switched), float(reactions.mean()))

@@ -1,4 +1,6 @@
-"""Chạy một phương án sơ tán khán đài: đổi khán đài sang định dạng chung rồi giao cho lõi (core.py)."""
+"""Chạy một phương án sơ tán khán đài: đổi khán đài sang định dạng chung rồi giao cho lõi (core.py).
+
+Nhận: Stand, phương án, seed. Trả: file quỹ đạo của một lượt."""
 from collections.abc import Callable
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from .audience import PARAMS, Person
 from .core import DT, JAM_TIME, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
 from .core import run as run_place
 from .from_stand import to_place
+from .fire import Escape, Fire
 from .incident import Guide, Incident
 from .rerouting import choose_doors
 from .stand import Stand
@@ -21,18 +24,23 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         time_gap: float = TIME_GAP, react: bool = True, stall: float = 90,
         wall: float = WALL_PUSH, dt: float = DT, plan: dict[str, str] | None = None,
         people: int | None = None, audience: list[Person] | None = None,
-        scale: float = SCALE, incident: Incident | None = None,
+        scale: float = SCALE, incident: Incident | Fire | None = None,
         params: dict | None = None, way: str = "len",
         on_progress: Callable[[float, int], None] | None = None) -> Result:
     """plan: {khu: cửa} theo phiếu phân luồng; khu không có trong phiếu đi cửa gần nhất.
     people: số khán giả, chọn ngẫu nhiên trong các ghế; bỏ trống = kín ghế.
     audience: danh sách khán giả có nhóm và người đi cùng, thay cho people.
-    incident: vật rơi chặn một khoảng lối bậc lúc đang chạy.
+    incident: vật rơi chặn một khoảng lối bậc, hoặc vùng cháy, lúc đang chạy.
     params, way: xem to_place.
     scale: 1 = không phóng to, chỉ dùng để đối chiếu."""
     if unknown := set((plan or {}).values()) - set(open_exits):
         raise ValueError(f"Phieu phan luong dung cua khong mo: {sorted(unknown)}")
     rng = np.random.default_rng(seed)
+    guide = None
+    if isinstance(incident, Fire):
+        guide = Escape(stand, incident)
+    elif incident:
+        guide = Guide(stand, incident, np.random.default_rng(seed + 10_000))
     seats = stand.seats
     if audience is not None:
         if reroute and stand.tunnels:
@@ -51,4 +59,4 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         to_place(stand, open_exits, audience, seats, plan, params, way), out, rng, limit=limit, radius=radius, time_gap=time_gap,
         react=react, stall=stall, wall=wall, dt=dt, scale=scale, jam=JAM_TIME,
         change_goal=change if reroute else None, on_progress=on_progress,
-        incident=Guide(stand, incident, np.random.default_rng(seed + 10_000)) if incident else None)
+        incident=guide)

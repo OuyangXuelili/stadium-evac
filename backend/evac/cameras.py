@@ -7,7 +7,8 @@ Hai loại camera, mỗi loại một việc:
 Nguồn: bề rộng vùng đếm theo sổ tay AXIS P8815-2 (treo cao 3 m: rộng 3,06 m); 25 điểm ảnh/m là mức
 "phát hiện có người" của IEC 62676-4:2014. Độ cao treo camera bao quát là giả định, vì hồ sơ của
 khán đài không ghi trần cao bao nhiêu.
-"""
+
+Nhận: mặt bằng, quỹ đạo. Trả: số camera, chỗ đặt, số đếm được theo thời gian."""
 import math
 
 import numpy as np
@@ -40,6 +41,8 @@ def _gates(stand: Stand) -> dict[str, tuple[float, float, float]]:
     """{lối: (giữa, bề rộng, y)} tại vạch đếm."""
     if not stand.tunnels:
         return {d: ((b := e.bounds)[0] / 2 + b[2] / 2, b[2] - b[0], -stand.depth) for d, e in stand.exits.items()}
+    if stand.wells:
+        return {str(k): (w.x, w.width, w.wall) for k, w in enumerate(stand.wells, 1)}
     x0, _, x1, _ = stand.walkable.bounds
     cut = stand.walkable.intersection(LineString([(x0 - 1, -COUNT_LINE), (x1 + 1, -COUNT_LINE)]))
     spans = sorted((g.bounds[0], g.bounds[2]) for g in getattr(cut, "geoms", [cut]))
@@ -89,6 +92,8 @@ def crossings(stand: Stand, frame, person, x, y, fps: float) -> tuple[dict[int, 
     gates = _gates(stand)
     line = -COUNT_LINE if stand.tunnels else -stand.depth + 0.5  # cách cửa nửa mét để không lỡ khung hình cuối
     below = np.flatnonzero(y <= line)
+    if stand.wells:  # đã xuống quá phần mở của một cầu thang
+        below = np.flatnonzero(np.any([(np.abs(x - w.x) <= w.width / 2) & (y >= w.wall) & (y <= w.back) for w in stand.wells], axis=0))
     below = below[np.argsort(frame[below], kind="stable")]
     ids, first = np.unique(person[below], return_index=True)
     when, door_of = {}, {}

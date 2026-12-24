@@ -1,8 +1,10 @@
+/** Vật rơi và đèn chỉ dẫn.
+ * Nhận: phương án, sự cố, thời điểm đang chiếu. Trả: kết quả có và không có đèn, hướng đèn, ô nhập chỗ vật rơi. */
 import { useState } from 'react'
-import { call, clock, gapText, vi } from '../lib/api'
+import { call, clock, gapText, isFire, vi } from '../lib/api'
 import type { Fallen, Incident, Option, Order, Run } from '../lib/api'
 
-const RANGE = (f: Fallen) => (f.row_from === f.row_to ? `hàng ${f.row_from}` : `hàng ${f.row_from} đến ${f.row_to}`)
+const RANGE = (f: Pick<Fallen, 'row_from' | 'row_to'>) => (f.row_from === f.row_to ? `hàng ${f.row_from}` : `hàng ${f.row_from} đến ${f.row_to}`)
 
 /** Kết quả của kịch bản vật rơi: có LED và không LED, từng cặp lượt cùng khán giả. */
 export function FallenResult({ options }: { options: Option[] }) {
@@ -34,6 +36,8 @@ export function FallenResult({ options }: { options: Option[] }) {
 
 /** Đèn đang chỉ gì tại thời điểm đang chiếu. */
 export function LedState({ inc, now }: { inc: Incident; now: number }) {
+  if (isFire(inc)) return now < inc.at ? <p className="note" role="status">Vùng cháy sẽ chặn {RANGE(inc)} lúc {clock(inc.at)}.</p>
+    : <p className="bad" role="status">Vùng cháy đã chặn {RANGE(inc)}. Ai đang đi về phía đó, tới gần 5 m thì đổi sang lối gần nhất còn thông.</p>
   if (now < inc.at) return <p className="note" role="status">Vật sẽ rơi xuống lối bậc {inc.aisle}, {RANGE(inc)}, lúc {clock(inc.at)}.</p>
   const turned = inc.leds.filter((l) => l.to !== l.aisle)
   const groups = new Map<string, number>()

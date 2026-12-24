@@ -1,7 +1,10 @@
-"""Bộ chuyển khán đài: mặt bằng khán đài và danh sách khán giả -> định dạng chung (place.py)."""
+"""Bộ chuyển khán đài: mặt bằng khán đài và danh sách khán giả -> định dạng chung (place.py).
+
+Nhận: Stand, khán giả, phiếu, lối mở. Trả: Place."""
 from .audience import PARAMS, Person, aisle_of
 from .params import raw
 from .place import Dich, Diem, Doan, Nguoi, Place, ring
+from .stairwell import network, route
 from .stand import Stand
 from .zones import usual_exit, zone_of
 
@@ -19,22 +22,28 @@ def to_place(stand: Stand, open_exits: list[str], audience: list[Person] | None 
         seats = [stand.seats[p.seat] for p in audience]
     seats = stand.seats if seats is None else seats
     points, parts, goals, people = {}, {}, {}, []
-    for i, (lane, area) in enumerate(zip(stand.lanes, stand.aisles), 1):
+    if stand.wells:
+        points, parts, goals = network(stand.wells, stand.aisles[0].bounds[3])
+    for i, (lane, area) in enumerate(() if stand.wells else zip(stand.lanes, stand.aisles), 1):
         left, low, right, high = area.bounds
         points[f"dau-{i}"] = Diem((lane, high))
         # Có hầm riêng thì phải qua chân lối bậc: JuPedSim tìm đường ngắn hơn nên chạy nhanh hơn nhiều.
         # Hành lang chung thì không bắt qua, để người ta tự cắt chéo ra cửa.
         points[f"chan-{i}"] = Diem((lane, FOOT), 0.8 if stand.tunnels else 0.0)
         parts[f"loi-bac-{i}"] = Doan(f"dau-{i}", f"chan-{i}", right - left, "bac", ring(area)["ngoai"], way)
-    for name, area in stand.exits.items():
+    for name, area in () if stand.wells else stand.exits.items():
         goals[name] = Dich(f"chan-{name}" if stand.tunnels else "chan-1", ring(area)["ngoai"])
     index = {p.seat: i for i, p in enumerate(audience or [])}
     for i, (x, y) in enumerate(seats):
         person = audience[i] if audience is not None else None
         zone = zone_of(stand, x, y)
         door = (plan or {}).get(zone) or usual_exit(stand, x, open_exits)
-        lane = int(door) - 1 if stand.tunnels else aisle_of(stand, x)
-        people.append(Nguoi((x, y), (stand.lanes[lane], y), zone, [f"loi-bac-{lane + 1}"], door,
+        if stand.wells:
+            into, path = route(stand.wells, stand.walkable, x, y, door)
+        else:
+            lane = int(door) - 1 if stand.tunnels else aisle_of(stand, x)
+            into, path = (stand.lanes[lane], y), [f"loi-bac-{lane + 1}"]
+        people.append(Nguoi((x, y), into, zone, path, door,
                             person and person.group, index.get(person.mate) if person else None,
                             person.delay if person else 0.0))
     source = raw("khan_dai")

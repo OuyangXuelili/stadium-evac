@@ -1,22 +1,27 @@
+/** Chiếu lại và so các phương án của một kịch bản trên 2D hoặc 3D.
+ * Nhận: các phương án, mặt bằng, mốc, phương án lúc chưa cháy nếu có. Trả: hình chuyển động, chênh lệch từng cặp lượt cùng seed. */
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { call, clock, fallenText, GROUPS, MODES, vi } from '../lib/api'
+import { call, clock, fallenText, GROUPS, isFire, MODES, vi } from '../lib/api'
 import type { CameraPlan, Frames, Group, Layout, Option, Order } from '../lib/api'
+import { GroupBehaviour } from './Fire'
 import { gains } from '../lib/pairs'
 import { heatOf } from '../lib/heat'
 import { Lazy3D } from './Lazy3D'
 import { LedDesk, LedState } from './Leds'
+import { PlayerBar } from './Player'
+import { usePlayer } from '../lib/player'
 import { StandMap } from './StandMap'
 import { CameraList, Counters, DeadSpots, Live } from './Twin'
 
 /** So từng cặp lượt cùng seed (cùng khán giả, cùng phản ứng). Chỉ nói nhanh hơn khi mọi cặp đều nhanh hơn. */
-function difference(self: Option, plan: Option) {
+function difference(self: Option, plan: Option, what: string) {
   const each = gains(self, plan)
   if (!each.length) return null
   const gain = each.reduce((a, b) => a + b, 0) / each.length
   if (each.length < plan.verdict.needed)
     return `Mới so được ${each.length} cặp lượt, cần ${plan.verdict.needed} cặp để nói cách nào nhanh hơn.`
   if (each.every((g) => g > 0) || each.every((g) => g < 0))
-    return `Đi theo phiếu ${gain > 0 ? 'nhanh hơn' : 'chậm hơn'} trung bình ${clock(Math.abs(gain))}, đúng ở cả ${each.length} cặp lượt.`
+    return `${what} ${gain > 0 ? 'nhanh hơn' : 'chậm hơn'} trung bình ${clock(Math.abs(gain))}, đúng ở cả ${each.length} cặp lượt.`
   return 'Hai cách chưa khác rõ: có lượt nhanh hơn, có lượt chậm hơn.'
 }
 
@@ -39,29 +44,32 @@ function download(options: Option[]) {
 
 const time = (x: number | null | undefined) => (x == null ? '–' : clock(x))
 
-/** options: kết quả mới nhất của từng cách đi, theo thứ tự cố định để màu không đổi. */
-export function Compare({ options, layout, limit, slope, cameras, rows: rowCount, engineer, children }: {
-  options: Option[]; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; rows: number; engineer: boolean; children?: React.ReactNode
+/** options: kết quả mới nhất của từng cách đi, theo thứ tự cố định để màu không đổi. before: cùng tình huống nhưng không cháy, đặt ở cột đầu. */
+export function Compare({ options, before, layout, limit, slope, cameras, rows: rowCount, engineer, children }: {
+  options: Option[]; before?: Option; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; rows: number; engineer: boolean; children?: React.ReactNode
 }) {
   // chiếu lượt xong có seed nhỏ nhất; bảng là trung bình mọi lượt
-  const runs = options.flatMap((option) => {
+  const fire = options.some((o) => isFire(o.request.incident))
+  const nameOf = (o: Option) => (!fire ? MODES[o.request.mode].name : o === before ? 'Không cháy' : 'Có cháy')
+  const runs = (before ? [before, ...options] : options).flatMap((option) => {
     const run = option.runs.find((r) => r.summary)
-    const slot = option.request.mode === 'nearest' ? 0 : 1
+    const slot = option === before || (!fire && option.request.mode === 'nearest') ? 0 : 1
     return option.stats && run?.summary ? [{ option, slot, stats: option.stats, run, summary: run.summary }] : []
   })
   const [self, plan] = [0, 1].map((slot) => runs.find((r) => r.slot === slot)?.option)
   const [loaded, setLoaded] = useState<Record<string, Frames>>({})
   const [error, setError] = useState('')
-  const [now, setNow] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const [rate, setRate] = useState(10)
   const [view, setView] = useState<'3d' | 'move' | 'heat'>('3d')
   const [showCameras, setShowCameras] = useState(true)
   const [showLeds, setShowLeds] = useState(true)
   const [order, setOrder] = useState<Order | null>(null)
   const [showSpots, setShowSpots] = useState(true)
+  const [group, setGroup] = useState<Group | null>(null)
+  const tint = group ? Object.keys(GROUPS).indexOf(group) : undefined
   const requested = useRef(new Set<string>())
   const end = Math.max(1, ...runs.map((r) => r.summary.total_time))
+  const player = usePlayer(end)
+  const { now, setNow, setPlaying } = player
 
   useEffect(() => {
     for (const { run } of runs) {
@@ -72,18 +80,6 @@ export function Compare({ options, layout, limit, slope, cameras, rows: rowCount
         .catch((e: Error) => setError(e.message))
     }
   })
-  useEffect(() => {
-    if (!playing) return
-    let last = performance.now()
-    let id = requestAnimationFrame(function tick(t) {
-      const step = ((t - last) / 1000) * rate
-      last = t
-      setNow((n) => Math.min(end, n + step))
-      id = requestAnimationFrame(tick)
-    })
-    return () => cancelAnimationFrame(id)
-  }, [playing, rate, end])
-  const running = playing && now < end
 
   const heats = useMemo(() => view === 'heat'
     ? Object.fromEntries(Object.entries(loaded).map(([id, f]) => [id, heatOf(f, layout)])) : {}, [view, loaded, layout])
@@ -102,7 +98,7 @@ export function Compare({ options, layout, limit, slope, cameras, rows: rowCount
     ['Cặp đi cùng nhau bị tách quá 5 m', ({ stats: s }) => (s.pairs ? `${s.pairs.apart} trong ${s.pairs.count} cặp` : s.count ? 'Không có cặp nào' : '–')],
   ]
   const groups = (Object.keys(GROUPS) as Group[]).filter((g) => runs.some((r) => r.stats.groups[g]))
-  const head = <tr><th />{runs.map(({ option, slot }) => <th key={option.id}><i className={`swatch s${slot}`} />{MODES[option.request.mode].name}</th>)}</tr>
+  const head = <tr><th />{runs.map(({ option, slot }) => <th key={option.id}><i className={`swatch s${slot}`} />{nameOf(option)}</th>)}</tr>
 
   return <section className="compare">
     <div className="bar">
@@ -117,25 +113,11 @@ export function Compare({ options, layout, limit, slope, cameras, rows: rowCount
       </div>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    {view !== 'heat' && <div className="player">
-      <button type="button" onClick={() => {
-        if (now >= end) setNow(0)
-        setPlaying(!running)
-      }}>{running ? 'Dừng' : now >= end ? 'Xem lại' : 'Phát'}</button>
-      <select aria-label="Tốc độ phát" value={rate} onChange={(e) => setRate(+e.target.value)}>
-        {[1, 5, 10, 20].map((r) => <option key={r} value={r}>nhanh {r} lần</option>)}
-      </select>
-      <input type="range" aria-label="Thời điểm" min={0} max={end} step={0.4} value={Math.min(now, end)}
-        onChange={(e) => {
-          setPlaying(false)
-          setNow(+e.target.value)
-        }} />
-      <output>{clock(Math.min(now, end))}</output>
-    </div>}
+    {view !== 'heat' && <PlayerBar player={player} end={end} />}
     {view === '3d' && <div className="layers" role="group" aria-label="Lớp hiển thị">
       <label><input type="checkbox" checked={showCameras} onChange={() => setShowCameras(!showCameras)} />Camera</label>
       <label><input type="checkbox" checked={showSpots} onChange={() => setShowSpots(!showSpots)} />Điểm chết</label>
-      {(order || runs.some((r) => r.summary.incident)) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
+      {(order || runs.some((r) => r.summary.incident?.leds.length)) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
     </div>}
     {runs[0] && <Live scenario={runs[0].option.scenario_id} run={runs[0].run} onTime={(at) => {
       setPlaying(false)
@@ -144,8 +126,10 @@ export function Compare({ options, layout, limit, slope, cameras, rows: rowCount
     <div className="maps">
       {runs.map(({ option, run, slot, summary, stats }) => {
         const data = loaded[run.id]
-        const people = data?.frames[Math.floor(now * data.fps)] ?? []
-        const name = MODES[option.request.mode].name
+        // khung hình cuối chụp ngay trước khi người cuối cùng ra, nên hết giờ của lượt thì không còn ai
+        const over = now >= summary.total_time - 0.05 && !summary.remaining
+        const people = (over ? undefined : data?.frames[Math.floor(now * data.fps)]) ?? []
+        const name = nameOf(option)
         const inc = order && run === runs[0].run ? { ...order, lit: order.status === 'confirmed' ? order.at : null } : summary.incident
         return <article key={run.id}>
           <h3><i className={`swatch s${slot}`} />{name}</h3>
@@ -158,9 +142,9 @@ export function Compare({ options, layout, limit, slope, cameras, rows: rowCount
           {inc && view !== 'heat' && <LedState inc={inc} now={Math.min(now, end)} />}
           {view === '3d' ? <Lazy3D layout={layout} blocked={option.request.blocked} slope={slope} people={people} label={name}
             cameras={showCameras ? cameras : undefined} spots={showSpots ? stats.hotspots?.filter((h) => h.dead) : undefined}
-            incident={inc ?? undefined} showLeds={showLeds} now={now} />
+            incident={inc ?? undefined} showLeds={showLeds} now={now} group={tint} />
             : <StandMap layout={layout} blocked={option.request.blocked} people={people} fallen={inc && now >= inc.at ? inc.area : undefined}
-              heat={heats[run.id] && { ...heats[run.id], top }} label={name} />}
+              heat={heats[run.id] && { ...heats[run.id], top }} group={tint} label={name} />}
           {view !== 'heat' && <Counters run={run} now={Math.min(now, end)} name={name} />}
         </article>
       })}
@@ -173,21 +157,23 @@ export function Compare({ options, layout, limit, slope, cameras, rows: rowCount
     </p>}
     <Curve time={Math.min(now, end)} end={Math.max(end, limit ?? 0) * 1.02} limit={limit} series={runs.flatMap(({ option, run, slot }) => {
       const f = loaded[run.id]
-      return f ? [{ name: MODES[option.request.mode].name, slot, fps: f.fps, counts: f.frames }] : []
+      return f ? [{ name: nameOf(option), slot, fps: f.fps, counts: f.frames }] : []
     })} />
 
-    {engineer && runs[0] && layout.tunnels && <LedDesk scenario={runs[0].option.scenario_id} run={runs[0].run} now={Math.min(now, end)}
+    {engineer && runs[0] && layout.tunnels && !fire && <LedDesk scenario={runs[0].option.scenario_id} run={runs[0].run} now={Math.min(now, end)}
       aisles={layout.aisles.length} rows={rowCount} order={order} onOrder={setOrder} />}
+    <GroupBehaviour runs={runs.map(({ option }) => ({ name: nameOf(option), option }))} picked={group} onPick={setGroup} />
+    {group && <p className="note">Trên hình chỉ {GROUPS[group].toLowerCase()} được tô màu, các nhóm khác để nhạt.{runs.some((r) => loaded[r.run.id]?.frames[0]?.[0]?.length === 3) && ' Lượt chạy bằng phiên bản cũ chưa ghi nhóm nên không tô được.'}</p>}
     <h2>Điểm chết của mặt bằng</h2>
-    {runs.some((r) => r.summary.incident) && <p>Do vật rơi: {fallenText(runs.find((r) => r.summary.incident)!.summary.incident).slice(2)}. Các chỗ dưới đây là do ùn.</p>}
-    {runs.map(({ option, slot, stats }) => <div key={option.id}><h3><i className={`swatch s${slot}`} />{MODES[option.request.mode].name}</h3><DeadSpots spots={stats.hotspots ?? []} /></div>)}
+    {runs.some((r) => r.summary.incident) && <p>Do {fire ? 'cháy' : 'vật rơi'}: {fallenText(runs.find((r) => r.summary.incident)!.summary.incident).slice(2)}. Các chỗ dưới đây là do ùn.</p>}
+    {runs.map(({ option, slot, stats }) => <div key={option.id}><h3><i className={`swatch s${slot}`} />{nameOf(option)}</h3><DeadSpots spots={stats.hotspots ?? []} /></div>)}
     <p className="note">Điểm chết là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</p>
     <h2>Camera</h2>
     <CameraList plan={cameras} />
     {children}
 
     <div className="bar"><h2>Số liệu</h2><button type="button" onClick={() => download(runs.map((r) => r.option))}>Tải CSV</button></div>
-    {self && plan && <p>{difference(self, plan)}</p>}
+    {self && plan && <p>{difference(self, plan, fire ? 'Khi có cháy, mọi người ra hết' : 'Đi theo phiếu')}</p>}
     <div className="scroll" tabIndex={0} role="region" aria-label="Bảng so sánh">
       <table>
         <thead>{head}</thead>

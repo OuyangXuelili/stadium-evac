@@ -3,7 +3,8 @@
 Web chỉ ghi lượt chạy với trạng thái queued. Tiến trình chạy mô phỏng (worker.py) tự lấy lượt cũ nhất ra chạy, nên tắt web
 không làm mất lượt nào. Người giữ lượt phải báo còn sống mỗi 10 giây; im quá LOST giây thì lượt quay lại hàng đợi,
 chạy lại từ đầu với đúng seed cũ nên kết quả không đổi.
-"""
+
+Nhận: các lượt trạng thái queued. Trả: lượt được giao cho tiến trình chạy, lượt mất thì trả lại hàng đợi."""
 import ctypes
 import logging
 import os

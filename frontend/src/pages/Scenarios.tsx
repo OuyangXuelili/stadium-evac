@@ -1,10 +1,13 @@
-import { useState } from 'react'
+/** Trang danh sách kịch bản và ô tạo kịch bản mới.
+ * Nhận: các kịch bản, các lần chốt số người. Trả: kịch bản mới, bảng so với mốc. */
+import { useMemo, useState } from 'react'
 import { blockedText, call, clock, fallenText, MODES, modesOf, narrowText, tone, verdictText, vi } from '../lib/api'
-import type { Fallen, Headcount, Me, Narrowed, Product, ScenarioRow } from '../lib/api'
+import type { Fallen, FireArea, Headcount, Me, Narrowed, Product, ScenarioRow } from '../lib/api'
+import { FireFields } from '../components/Fire'
 import { FallenFields } from '../components/Leds'
 import { StandMap } from '../components/StandMap'
 import { TimeBar } from '../components/TimeBar'
-import { barEnd, fallenArea } from '../lib/scale'
+import { barEnd, fallenArea, fireAround } from '../lib/scale'
 import { Form } from '../lib/Load'
 
 /** Bảng kết quả: mỗi kịch bản hai thanh thời gian, cùng thang, có vạch mốc. */
@@ -29,15 +32,19 @@ export function Scenarios({ items, heads, product, me }: { items: ScenarioRow[];
   const [blocked, setBlocked] = useState<string[]>([])
   const [name, setName] = useState<string | null>(null)
   const [fallen, setFallen] = useState<Fallen | null>(null)
+  const [fire, setFire] = useState<FireArea | null>(null)
   const [narrowed, setNarrowed] = useState<Narrowed | null>(null)
   const middle = Math.ceil(product.rows / 2)
+  const sides = [product.layout.bounds[0], product.layout.bounds[2]].map((x, i) => (i ? Math.floor(x * 10) : Math.ceil(x * 10)) / 10) as [number, number]
+  const levels = useMemo(() => [...new Set(product.layout.seats.map((p) => p[1]))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2), [product])
+  const danger = fire ?? fallen
   const exits = Object.keys(product.layout.exits)
   const wide = (door: string) => {
     const xs = product.layout.exits[door].map((p) => p[0])
     return Math.max(...xs) - Math.min(...xs)
   }
   const partly = narrowed && !blocked.includes(narrowed.door) ? narrowed : null
-  const auto = [usable.find((h) => h.id === head)?.name, blockedText(blocked).toLowerCase(), partly && `cửa ${partly.door} mở một phần`, fallen && `cháy, vật rơi xuống lối bậc ${fallen.aisle}`].filter(Boolean).join(', ')
+  const auto = [usable.find((h) => h.id === head)?.name, blockedText(blocked).toLowerCase(), partly && `cửa ${partly.door} mở một phần`, fallen && `cháy, vật rơi xuống lối bậc ${fallen.aisle}`, fire && `cháy ở hàng ${fire.row_from} đến ${fire.row_to}, lúc ${fire.at} giây`].filter(Boolean).join(', ')
   const toggle = (door: string) => {
     const next = blocked.includes(door) ? blocked.filter((d) => d !== door) : [...blocked, door].sort()
     if (next.length < exits.length) setBlocked(next)
@@ -50,10 +57,11 @@ export function Scenarios({ items, heads, product, me }: { items: ScenarioRow[];
       <div className="split">
         <div>
           <p>Bấm vào lối ra trên hình để chặn hoặc mở lại. Phải còn ít nhất một lối mở.</p>
-          <StandMap layout={product.layout} blocked={blocked} fallen={fallen ? fallenArea(product.layout, fallen) : undefined} onToggleDoor={toggle} label="Chọn lối ra bị chặn" />
+          <StandMap layout={product.layout} blocked={blocked} fallen={danger ? fallenArea(product.layout, danger) : undefined} onToggleDoor={toggle}
+            onPick={fire ? (x, y) => setFire(fireAround(x, levels.reduce((best, v, i) => (Math.abs(v - y) < Math.abs(levels[best] - y) ? i : best), 0) + 1, fire, sides, product.rows)) : undefined} label="Chọn lối ra bị chặn" />
         </div>
         <Form className="stack" button="Tạo kịch bản" save={async () => {
-          const made = await call<{ id: string }>(`/stand-versions/${product.version_id}/scenarios`, { name: name ?? auto, blocked, headcount_id: head, incident: fallen, narrowed: partly ? [partly] : [] })
+          const made = await call<{ id: string }>(`/stand-versions/${product.version_id}/scenarios`, { name: name ?? auto, blocked, headcount_id: head, incident: danger, narrowed: partly ? [partly] : [] })
           location.hash = '/kich-ban/' + made.id
         }}>
           <label><span>Khán giả</span><select value={head} onChange={(e) => setHead(e.target.value)}>
@@ -66,8 +74,18 @@ export function Scenarios({ items, heads, product, me }: { items: ScenarioRow[];
             <label>còn mở (m) <input type="number" min={0.8} max={Math.floor(wide(partly.door) * 100 - 1) / 100} step={0.01} required value={partly.width || ''} onChange={(e) => setNarrowed({ ...partly, width: e.target.valueAsNumber || 0 })} /></label>
             <label>phía mở <select value={partly.side} onChange={(e) => setNarrowed({ ...partly, side: e.target.value as Narrowed['side'] })}><option value="trai">trái</option><option value="phai">phải</option></select></label>
           </div>}
-          {product.layout.tunnels && <div className="fire">
-            <label className="check"><input type="checkbox" checked={!!fallen} onChange={() => setFallen(fallen ? null : { aisle: 1, row_from: middle, row_to: Math.min(product.rows, middle + 2), at: 120 })} />Cháy, có vật từ trên cao rơi xuống lối bậc</label>
+          {product.layout.tunnels && !product.layout.wells.length ? <div className="fire">
+            <label className="check"><input type="checkbox" checked={!!fire} onChange={() => {
+              setFallen(null)
+              setFire(fire ? null : fireAround((sides[0] + sides[1]) / 2, middle, { kind: 'fire', left: 0, right: 4, row_from: 1, row_to: 4, at: 60 }, sides, product.rows))
+            }} />Cháy, chọn vùng trên mặt bằng</label>
+            {fire && <FireFields value={fire} rows={product.rows} bounds={sides} onChange={setFire} />}
+          </div> : <p className="note">Khu này chưa thử được vùng cháy và vật rơi, vì cầu thang nằm giữa hàng ghế.</p>}
+          {product.layout.tunnels && !product.layout.wells.length && <div className="fire">
+            <label className="check"><input type="checkbox" checked={!!fallen} onChange={() => {
+              setFire(null)
+              setFallen(fallen ? null : { aisle: 1, row_from: middle, row_to: Math.min(product.rows, middle + 2), at: 120 })
+            }} />Cháy, có vật từ trên cao rơi xuống lối bậc</label>
             {fallen && <><FallenFields value={fallen} aisles={product.layout.aisles.length} rows={product.rows} onChange={setFallen} />
               <label><span>Rơi sau hiệu lệnh (giây)</span><input type="number" min={1} max={1800} required value={fallen.at || ''} onChange={(e) => setFallen({ ...fallen, at: e.target.valueAsNumber || 0 })} /></label>
               <p className="note">Vùng đỏ trên hình là chỗ không đi qua được nữa. Khi chạy, trang so hai cách: có LED và không có LED.</p></>}

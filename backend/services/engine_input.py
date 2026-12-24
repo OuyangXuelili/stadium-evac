@@ -1,7 +1,9 @@
 """Hợp đồng dữ liệu giữa database và engine. Engine chỉ nhận gói này, không đọc database.
 
 Đổi engine thì viết thêm một hàm chuyển như for_engine(), các bước nhập liệu phía trước giữ nguyên.
-Đổi ý nghĩa một trường thì tăng VERSION."""
+Đổi ý nghĩa một trường thì tăng VERSION.
+
+Nhận: khán giả đã chốt và kịch bản trong database. Trả: gói dữ liệu có phiên bản, và danh sách Person cho engine."""
 import hashlib
 import json
 from typing import Literal
@@ -9,7 +11,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .simulation import stand_of
-from .situation import Incident, Narrowed, Priority, narrow, rank
+from .situation import Hazard, Narrowed, Priority, hazard, narrow, rank
 
 VERSION = 1
 
@@ -43,7 +45,7 @@ class EngineInput(BaseModel):
     waiting: list[Member] = []  # chờ nhân viên hỗ trợ, engine hiện tại chưa mô phỏng
     areas: list[AreaInput] = []
     narrowed: list[Narrowed] = []  # ghi lại để đối chiếu, spec đã tính rồi
-    incident: Incident | None = None
+    incident: Hazard | None = None
     priority: Priority | None = None
 
     @model_validator(mode="after")
@@ -100,7 +102,7 @@ def build(spec: dict, blocked: list[str], people: int, crowd: list[dict] | None,
     where = {r.idx: {"area": r.area, "seat_class": r.seat_class} for r in seats}
     moving = {p["seat"] for p in walking}
     crowd = [p | where[p["seat"]] for p in crowd]
-    found = rank(stand_of(common["spec"]), crowd, priority, Incident(**incident) if incident else None)
+    found = rank(stand_of(common["spec"]), crowd, priority, hazard(incident))
     crowd = [p | {"rank": r} for p, r in zip(crowd, found)]
     return EngineInput(**common, audience=[p for p in crowd if p["seat"] in moving],
                        waiting=[p for p in crowd if p["seat"] not in moving])

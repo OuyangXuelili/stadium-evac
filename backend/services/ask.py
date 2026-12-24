@@ -2,7 +2,8 @@
 
 Agent chỉ được nói số có trong kết quả trả về ở đây. Không có số thì hàm trả about = "chưa có" kèm lý do, agent nói lại đúng
 như vậy, không tự ước lượng. Hàm nào cũng đi qua Workflow nên theo đúng quyền và đúng khu của người đang hỏi.
-"""
+
+Nhận: câu hỏi đã tách thành tham số. Trả: số liệu có nguồn, hoặc lý do chưa có."""
 from collections import Counter
 
 from fastapi import HTTPException

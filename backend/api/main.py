@@ -1,3 +1,6 @@
+"""Mọi địa chỉ của web. Mỗi hàm chỉ kiểm dữ liệu nhận vào rồi gọi một nghiệp vụ trong services/workflow.py.
+
+Nhận: yêu cầu HTTP kèm phiên đăng nhập. Trả: JSON, CSV, hoặc lỗi có câu báo cho người dùng."""
 import os
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
@@ -8,13 +11,13 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, Json, ValidationError
 from sqlalchemy import delete
 
-from api import feeds
+from api import feeds, intakes
 from services import auth
 from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
-from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, Workflow, check
+from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, Workflow
 from services import headcount as counting
 from services import dataset, queue
-from db import DATA, LoginSession, Option, Run, StandVersion, Venue, migrate, session
+from db import LoginSession, Option, Run, StandVersion, Venue, migrate, session
 
 
 @asynccontextmanager
@@ -125,6 +128,11 @@ def drawing(w: Service, file: Annotated[UploadFile, File()],
     return import_drawing(file.filename or "", data, mapping, unit)
 
 
+@api.get("/product/tier")
+def tier(w: Service):
+    return w.tier()
+
+
 @api.get("/product")
 def product(w: Service):
     return w.product()
@@ -182,7 +190,7 @@ def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-w
     return Response(data, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
 
-Clock = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+Clock = Annotated[str, Field(pattern=r"^([0-3]\d|4[0-7]):[0-5]\d$")]  # 24:05 là 0 giờ 5 phút đêm hôm sau
 
 
 class Moment(BaseModel):
@@ -273,6 +281,12 @@ def scenario(w: Service, key: str, body: ScenarioInput):
 @api.get("/scenarios/{key}")
 def get_scenario(w: Service, key: str):
     return w.scenario_page(key)
+
+
+@api.get("/scenarios/{key}/before-fire")
+def before_fire(w: Service, key: str):
+    """Phương án khán giả tự đi của đúng tình huống đó nhưng không có cháy. null nếu chưa chạy."""
+    return w.before_fire(key)
 
 
 @api.get("/scenarios/{key}/engine-input")
@@ -398,13 +412,9 @@ def get_run(w: Service, key: str):
 
 @api.get("/runs/{key}/frames")
 def frames(w: Service, key: str):
-    item = w.get_run(key)
-    check(item.status == "done", "Lượt này chưa chạy xong")
-    path = DATA / f"{item.id}.frames.json.gz"
-    if not path.is_file():
-        raise HTTPException(404, "Không còn bản ghi chuyển động")
-    return Response(path.read_bytes(), media_type="application/json", headers={"Content-Encoding": "gzip"})
+    return Response(w.frames(key), media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
 api.include_router(feeds.router(Service))
+api.include_router(intakes.router(Service))
 app.include_router(api)

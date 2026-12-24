@@ -1,7 +1,9 @@
 """Định dạng chung cho mọi nơi cần sơ tán. Lõi (core.py) chỉ đọc định dạng này, không biết nơi đó là
 khán đài hay khu đô thị. Mỗi loại nơi có một bộ chuyển ghi ra định dạng này, ví dụ from_stand.py.
 
-Độ dài tính bằng mét, thời gian bằng giây."""
+Độ dài tính bằng mét, thời gian bằng giây.
+
+Nhận: dữ liệu của bộ chuyển. Trả: Place: vùng, điểm, đoạn, đích, người."""
 import heapq
 import math
 from collections import Counter, defaultdict

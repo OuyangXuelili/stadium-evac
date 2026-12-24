@@ -1,0 +1,70 @@
+"""Vung chay: khong ai di qua sau luc chay, nguoi chua ra phai doi loi. Mat bang la gia dinh."""
+import json
+
+import pytest
+from shapely import Point
+
+from evac.audience import by_share
+from evac.drawing import stand_from
+from evac.fire import Escape, Fire, aisles_hit, fire_area
+from evac.hotspots import row_levels
+from evac.simulate import run
+from evac.stand import StandSpec, build_stand
+from evac.viewer import analyse
+
+from .test_incident import go, stand  # noqa: F401
+from .test_stairwell import well_spec
+
+
+def beside(stand, i, spread=0.0):  # noqa: F811
+    left, _, right, _ = stand.aisles[i - 1].bounds
+    return left - spread, right + spread
+
+
+def test_nobody_crosses_the_fire(stand, tmp_path):  # noqa: F811
+    fire = Fire(*beside(stand, 2, 0.6), 3, 4, at=20)
+    r, notes, rows, fps = go(stand, tmp_path, fire)
+    area = fire_area(stand, fire).buffer(-0.05)
+    assert not [1 for f, _, x, y in rows if f / fps > fire.at + 0.5 and area.covers(Point(x, y))]
+    seen = notes["incident"]
+    assert seen["kind"] == "fire" and seen["aisles"] == [2] and seen["rerouted"] > 0
+    assert r.remaining == seen["hit"] + seen["cut_off"]
+
+
+def test_fire_between_aisles_splits_the_row(stand):  # noqa: F811
+    """Chay giua hai loi bac: hang ngang bi cat, moi ben ra loi phia minh. Hang khac khong anh huong."""
+    middle = (stand.aisles[0].bounds[2] + stand.aisles[1].bounds[0]) / 2
+    fire = Fire(middle - 0.3, middle + 0.3, 3, 3, at=1)
+    assert aisles_hit(stand, fire) == []
+    escape, levels = Escape(stand, fire), row_levels(stand)
+    y = float(levels[2])
+    moves = escape({1: ((middle - 0.6, y), "2"), 2: ((middle + 0.6, y), "1"), 3: ((middle - 0.6, y), "1"), 4: ((middle - 0.6, float(levels[4])), "2")}, 1)
+    assert {a: goal for a, (_, _, goal) in moves.items()} == {1: "1", 2: "2"}
+
+
+def test_people_above_a_lost_aisle_use_the_rows_above(stand):  # noqa: F811
+    escape, levels = Escape(stand, Fire(*beside(stand, 2), 2, 3, at=1)), row_levels(stand)
+    row, ways = escape.ways(stand.lanes[1], float(levels[3]))
+    assert row > escape.high and ways == [1, 3]
+    assert 2 in escape.ways(stand.lanes[1], float(levels[0]))[1]  # duoi vung chay thi van xuong duoc
+
+
+def test_groups_show_how_they_moved(stand, tmp_path):  # noqa: F811
+    db = tmp_path / "k.sqlite"
+    run(stand, list(stand.exits), db, audience=by_share(stand), incident=Fire(*beside(stand, 2), 1, 2, at=10))
+    notes, groups = json.loads(db.with_suffix(".json").read_text()), analyse(stand, db, list(stand.exits))["groups"]
+    assert sum(g["people"] for g in groups.values()) == len(stand.seats)
+    assert sum(g["switched"] for g in groups.values()) == notes["incident"]["rerouted"] > 0
+    assert all(g["speed"] > 0 and g["start"] >= 5 and g["apart"] <= g["paired"] <= g["people"] for g in groups.values())
+
+
+@pytest.mark.parametrize("change, words", [({"row_to": 99}, "Hàng ghế"), ({"left": -50.0}, "nằm trong khán đài"), ({"right": 0.0}, "nằm trong khán đài")])
+def test_bad_area_is_explained(stand, change, words):  # noqa: F811
+    with pytest.raises(ValueError, match=words):
+        fire_area(stand, Fire(**{"left": 1.0, "right": 2.0, "row_from": 1, "row_to": 2, "at": 1} | change))
+
+
+def test_other_layouts_are_refused():
+    for other in (build_stand(StandSpec()), stand_from(well_spec())):
+        with pytest.raises(ValueError, match="hầm riêng"):
+            fire_area(other, Fire(1.0, 2.0, 1, 2, 1))

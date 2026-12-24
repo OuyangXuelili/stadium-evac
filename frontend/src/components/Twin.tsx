@@ -1,3 +1,5 @@
+/** Số liệu đi kèm bản chiếu.
+ * Nhận: lượt đang chiếu, điểm chết, phương án camera, số đếm trực tiếp. Trả: các bảng số ở từng lối, điểm chết, camera, thử tình huống. */
 import { useEffect, useEffectEvent, useState } from 'react'
 import { call, clock, vi } from '../lib/api'
 import type { CameraPlan, Hotspot, Option, Run, ScenarioPage } from '../lib/api'

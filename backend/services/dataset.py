@@ -1,7 +1,9 @@
 """Kho dữ liệu đầu vào: ghế của từng mặt bằng, vé, số camera và khán giả đã chốt.
 
 Chiều đi một hướng: file CSV -> headcount.py kiểm và đối chiếu -> bảng ở đây -> engine_input.py -> engine.
-Không chỗ nào khác được ghi vào các bảng này."""
+Không chỗ nào khác được ghi vào các bảng này.
+
+Nhận: ghế, vé, số camera, khán giả đã kiểm. Trả: các dòng đã lưu, đọc lại đúng như lúc chốt."""
 from collections import Counter
 from types import SimpleNamespace
 
