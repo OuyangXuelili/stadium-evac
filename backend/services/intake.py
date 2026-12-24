@@ -47,6 +47,8 @@ def text(limit: int, need: bool = True):
 
 
 def whole(value) -> int:
+    if isinstance(value, float) and value.is_integer():  # công cụ bảng hay ghi số 5 thành 5.0
+        value = int(value)
     found = counting.number(text(20)(value))
     if found is None:
         raise ValueError(f"“{value}” không phải số nguyên từ 0 đến 999999")
@@ -418,6 +420,7 @@ def settle(w, key: str, name: str) -> dict:
         version = w.find(StandVersion, a["version_id"])
         check(w.find(Stand, version.stand_id).current_id == version.id, f"Mặt bằng khu {a['code']} đã đổi, hãy mở đợt nhận mới rồi gửi lại")
     tickets, events, counts = everything(w.s, item)
+    counts = [c for c in counts if c["vao"] or c["ra"]]  # khoảng đã sửa về 0 là đã bỏ, không phải đếm được 0 người
     if not live(tickets):
         counting.bad("Chưa nhận được vé nào")
     if not events:
@@ -467,6 +470,16 @@ def settle(w, key: str, name: str) -> dict:
     return {"da_chot": done, "chua_co_nguoi": empty}
 
 
+def heads_of(w, item: Intake) -> list[Headcount]:
+    return list(w.s.scalars(w.query(Headcount).where(Headcount.intake_id == item.id).order_by(Headcount.created)))
+
+
+def settled(w, key: str) -> list[dict]:
+    item = w.find(Intake, key)
+    code = {a["version_id"]: a["code"] for a in item.areas}
+    return [{"khu": code[h.version_id]} | w.headcount(h) for h in heads_of(w, item)]
+
+
 def reader(s, item: Intake) -> Workflow:
     """Xem như tài khoản chỉ đọc: phiếu phân luồng chưa duyệt thì không thấy."""
     return Workflow(s, SimpleNamespace(id=None, user_id=None, organization_id=item.organization_id, role="viewer"))
@@ -475,7 +488,7 @@ def reader(s, item: Intake) -> Workflow:
 def results(s, item: Intake) -> list[dict]:
     """Mọi lần chốt của đợt này, kịch bản dùng nó, và kết quả từng phương án."""
     w, code = reader(s, item), {a["version_id"]: a["code"] for a in item.areas}
-    heads = list(s.scalars(w.query(Headcount).where(Headcount.intake_id == item.id).order_by(Headcount.created)))
+    heads = heads_of(w, item)
     scenarios = list(s.scalars(w.query(Scenario).where(Scenario.headcount_id.in_([h.id for h in heads])).order_by(Scenario.name)))
     options = defaultdict(list)
     for o in w.describe_many(w.query(Option).where(Option.scenario_id.in_([i.id for i in scenarios])).order_by(Option.created)):

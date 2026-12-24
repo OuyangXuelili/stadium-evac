@@ -1,25 +1,55 @@
 """API đầu vào chuẩn. Kỹ sư mở đợt và chốt số người bằng tài khoản; hệ thống vé, cổng, camera gửi và đọc bằng khóa ở tiêu đề X-API-Key."""
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from fastapi import APIRouter, Depends, Header, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from db import session
 from services import intake
 
-Lines = Annotated[list[dict[str, Any]], Field(max_length=intake.BATCH)]
+Line = dict[str, Any]
 
 
-class Rows(BaseModel):
-    dong: Annotated[Lines, Field(min_length=1)]
+class Lists(BaseModel):
+    """Một hoặc nhiều danh sách dòng. Gửi sai dạng thì báo luôn dạng đúng, vì người gửi là một chương trình khác."""
+    most: ClassVar[dict[str, int]]  # tên danh sách: số dòng tối đa
+
+    @model_validator(mode="before")
+    @classmethod
+    def shape(cls, body):
+        form = "Cần gửi dạng {" + ", ".join(f'"{n}": [...]' for n in cls.most) + "}"
+        if not isinstance(body, dict):
+            raise ValueError(form)
+        if not any(body.get(n) for n in cls.most):
+            raise ValueError(f"{form}, và phải có ít nhất một dòng")
+        for name, most in cls.most.items():
+            rows = body.get(name) or []
+            if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+                raise ValueError(f"{form}, mỗi dòng là một nhóm tên cột và giá trị")
+            if len(rows) > most:
+                raise ValueError(f"“{name}” có {len(rows)} dòng, mỗi lần gửi tối đa {most} dòng")
+        return body
 
 
-class Trial(BaseModel):
-    ve: Lines = []
-    su_kien: Annotated[list[dict[str, Any]], Field(max_length=10 * intake.BATCH)] = []
-    camera: Lines = []
+class Rows(Lists):
+    most = {"dong": intake.BATCH}
+    dong: list[Line]
+
+
+class Trial(Lists):
+    most = {"ve": intake.BATCH, "su_kien": 10 * intake.BATCH, "camera": intake.BATCH}
+    ve: list[Line] | None = None
+    su_kien: list[Line] | None = None
+    camera: list[Line] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def known(cls, body):
+        if isinstance(body, dict) and (odd := body.keys() - cls.most.keys()):
+            raise ValueError(f"Gửi thử không có phần {', '.join(map(str, sorted(odd)))}, chỉ có: {', '.join(cls.most)}")
+        return body
 
 
 class Named(BaseModel):
@@ -66,6 +96,11 @@ def router(Service) -> APIRouter:
     def settle(w: Service, key: str, body: Named):
         """Chốt số người từng khu từ dữ liệu đã nhận."""
         return intake.settle(w, key, body.ten.strip())
+
+    @api.get("/{key}/chot")
+    def settled(w: Service, key: str):
+        """Các lần chốt của đợt này, cũ trước mới sau, để lập kịch bản."""
+        return intake.settled(w, key)
 
     @api.post("/{key}/dong")
     def close(w: Service, key: str):

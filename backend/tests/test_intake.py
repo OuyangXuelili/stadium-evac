@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import create_engine, select
 
 import db
-from scripts import send_tables
+from scripts import match as command, send_tables
 from scripts.load_stand import load
 
 from .test_api import client, engineer, login, wait  # noqa: F401
@@ -212,6 +212,64 @@ def test_camera_can_be_corrected(client, match):  # noqa: F811
     assert "chồng lên" in state(client, match)["can_sua"][0]
     send(client, match, "camera", [row | {"tu": "2026-12-24T19:10:00+07:00", "vao": 0, "ra": 0}])
     assert state(client, match)["can_sua"] == []
+
+
+def test_the_whole_day_by_command(client, stands):  # noqa: F811
+    """Mo dot, xem, chot, chay, dong bang lenh, dung nhu huong dan cho may cua ky su."""
+    said, client.headers["x-stand"] = [], stands["A"]
+    try:
+        with pytest.raises(SystemExit, match="Email hoặc mật khẩu"):
+            command.enter(client, "engineer@example.org", "sai-mat-khau")
+        command.enter(client, "engineer@example.org", "test-only-engineer")
+        match = command.open_match(client, "Trận", "2026-12-24", said.append)  # noqa: F811
+        with pytest.raises(SystemExit, match="chưa chốt"):
+            command.play(client, match["id"], 1, said.append)
+        with pytest.raises(SystemExit, match="Chưa nhận được vé"):
+            command.settle(client, match["id"], "Chốt", said.append)
+        send(client, match, "ve", [GOOD, GOOD | {"ma_ve": "V2", "so_ghe": 2}])
+        send(client, match, "su-kien", [event("V1", "quet_ve", "24T18:00"), event("V2", "quet_ve", "24T18:01")])
+        command.show(client, match["id"], match["khoa_doc"], said.append)
+        assert "  khu A: 2 vé, 2 đã vào, 0 ở ghế, 0 rời ghế" in said
+        command.settle(client, match["id"], "Chốt", said.append)
+        assert "Khu A: 2 người, lấy theo vé" in said and "Chưa có ai vào: khu VIP, B" in said
+        option, = command.play(client, match["id"], 1, said.append)
+        assert wait(client, option)["runs"][0]["status"] == "done"
+        # camera dem gap doi so ve: khong tu chon, noi ro cho nguoi truc
+        send(client, match, "camera", [{"loi_ra": "A-1", "tu": "2026-12-24T18:00:00+07:00", "den": "2026-12-24T19:00:00+07:00", "vao": 4, "ra": 0}])
+        assert not command.settle(client, match["id"], "Lần 2", said.append)[0]["chosen"] and "CHƯA CHỐT" in " ".join(said)
+        assert command.play(client, match["id"], 1, said.append) == []
+        assert match["khoa_ghi"] in said[0]
+    finally:
+        del client.headers["x-stand"]
+
+
+def test_camera_set_to_zero_does_not_block_the_count(client, match):  # noqa: F811
+    """Gui nham camera thi chi sua ve 0 duoc, khong xoa duoc. Sua xong phai chot duoc theo ve."""
+    send(client, match, "ve", [GOOD])
+    send(client, match, "su-kien", [event("V1", "quet_ve", "24T18:00")])
+    row = {"loi_ra": "A-1", "tu": "2026-12-24T19:00:00+07:00", "den": "2026-12-24T19:15:00+07:00", "vao": 50, "ra": 0}
+    send(client, match, "camera", [row])
+    send(client, match, "camera", [row | {"vao": 0}])
+    head = settle(client, match).json()["da_chot"][0]
+    assert (head["total"], head["chosen"], head["camera"]) == (1, "tickets", None)
+
+
+def test_wrong_shape_is_never_called_good(client, match):  # noqa: F811
+    """Gui thu nham dang ma tra ve dat thi nguoi gui tuong du lieu da dung."""
+    def said(path, body, method="POST"):
+        r = call(client, match, method, path, body)
+        assert r.status_code == 422, r.text
+        return r.json()["detail"]
+    assert "chỉ có: ve, su_kien, camera" in said("kiem-tra", {"dong": [GOOD]}) and "ít nhất một dòng" in said("kiem-tra", {})
+    assert "sukien" in said("kiem-tra", {"ve": [GOOD], "sukien": []})
+    assert '{"dong": [...]}' in said("ve", [GOOD], "PUT") and "ít nhất một dòng" in said("su-kien", {"dong": []})
+    assert "tối đa 10000 dòng" in said("su-kien", {"dong": [{}] * 10_001}) and "tên cột" in said("ve", {"dong": ["V1"]})
+    assert call(client, match, "POST", "kiem-tra", {"ve": [GOOD], "su_kien": None}).json()["dat"]
+
+
+def test_whole_numbers_written_with_a_point(client, match):  # noqa: F811
+    assert send(client, match, "ve", [GOOD | {"khoi": 1.0, "so_ghe": "1"}]) == {"moi": 1} and send(client, match, "ve", [GOOD]) == {"trung": 1}
+    assert call(client, match, "POST", "ve", {"dong": [GOOD | {"khoi": 1.5}]}).status_code == 422
 
 
 @pytest.mark.parametrize("path, row, column, reason", [

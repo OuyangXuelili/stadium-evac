@@ -57,6 +57,8 @@ def send(c, database, after: int = 0) -> tuple[list[tuple[str, dict]], int]:
 
 def trial(c, database) -> dict:
     tickets, events = rows(database, TICKETS), rows(database, EVENTS, after=0)
+    if not tickets and not events:
+        raise SystemExit("Hai bảng ve và su_kien đang trống nên chưa có gì để gửi thử")
     for e in events:
         del e["su_kien_id"]
     return answer(c.post("kiem-tra", json={"ve": tickets, "su_kien": events}))
