@@ -1,7 +1,10 @@
-"""Chốt số khán giả từ vé, lượt quét cổng và camera. Quy tắc ở docs/dem-nguoi.md"""
+"""Chốt số khán giả từ vé, lượt quét cổng và camera. Quy tắc ở docs/dem-nguoi.md
+
+Nhận: ba bảng vé, quét cổng, camera. Trả: số người từng khối, chỗ lệch, danh sách khán giả."""
 import csv
 import hashlib
 import io
+import json
 import re
 from collections import Counter
 from random import Random
@@ -10,6 +13,7 @@ from fastapi import HTTPException
 
 from evac.audience import GROUPS, SHARES, SPEEDS, by_share, seat_labels
 from evac.stand import Stand
+from evac.wheelchair import places
 
 TOLERANCE = 0.05
 MAX_CSV = 2 * 1024 * 1024
@@ -19,7 +23,9 @@ FILES = {
     "tickets": ("vé", ("ma_ve", "khoi", "hang", "ghe", "loai_ve", "ho_tro", "ma_ve_di_kem")),
     "gate": ("quét cổng", ("ma_ve", "cong", "gio")),
     "camera": ("camera", ("gio", "loi_ra", "vao", "ra")),
+    "events": ("sự kiện", ("ma_ve", "su_kien", "gio")),
 }
+EVENTS = ("quet_ve", "quet_mat", "vao_ghe", "roi_ghe")  # cũng là thứ tự trong cùng một phút
 
 
 CLASSES = ("vip", "thuong", "xe_lan")
@@ -40,7 +46,10 @@ class Rejected(HTTPException):
         super().__init__(422, text + (f"; và {len(issues) - SHOWN} lỗi khác" if len(issues) > SHOWN else ""))
 
 
-def rows(kind: str, data: bytes, optional: tuple = ()) -> list[dict]:
+def rows(kind: str, data: bytes | list[dict], optional: tuple = ()) -> list[dict]:
+    """data là file CSV, hoặc các dòng đã nhận qua API (xem feed.py)."""
+    if isinstance(data, list):
+        return data
     name, columns = FILES[kind]
     if len(data) > MAX_CSV:
         bad(f"File {name} lớn hơn 2 MB")
@@ -56,6 +65,10 @@ def rows(kind: str, data: bytes, optional: tuple = ()) -> list[dict]:
     if not table:
         bad(f"File {name} không có dòng nào")
     return table
+
+
+def fingerprint(data: bytes | list[dict]) -> str:
+    return hashlib.sha256(data if isinstance(data, bytes) else json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 def number(text: str) -> int | None:
@@ -111,16 +124,54 @@ def read_tickets(stand: Stand, data: bytes, issues: list[dict], classes: list[st
     return tickets
 
 
-def read_gate(data: bytes, issues: list[dict]) -> tuple[dict[str, str], int]:
-    """({mã vé: cổng quét đầu tiên}, số vé bị quét nhiều lần)."""
+def minute(text: str) -> int:
+    return int(text[:2]) * 60 + int(text[3:])
+
+
+def clock(at: int) -> str:
+    return f"{at // 60:02}:{at % 60:02}"
+
+
+def read_gate(data: bytes, issues: list[dict]) -> tuple[dict[str, tuple], int]:
+    """({mã vé: (cổng, phút) của lần quét đầu tiên}, số vé bị quét nhiều lần)."""
     gates, times = {}, Counter()
     for n, r in enumerate(rows("gate", data), 2):
         if not r["ma_ve"] or not CLOCK.fullmatch(r["gio"]) or len(r["cong"]) > 20:
             issues.append({"file": "gate", "line": n, "message": "thiếu mã vé, tên cổng quá dài hoặc giờ không theo dạng 18:05"})
             continue
-        gates.setdefault(r["ma_ve"], r["cong"] or None)
+        gates.setdefault(r["ma_ve"], (r["cong"] or None, minute(r["gio"])))
         times[r["ma_ve"]] += 1
     return gates, sum(n > 1 for n in times.values())
+
+
+def read_events(data: bytes, issues: list[dict], entered: dict[str, int]) -> dict[str, list[tuple[int, str]]]:
+    """{mã vé: [(phút, sự kiện)]} theo thứ tự giờ. entered: phút quét ở cổng, để bắt người ngồi vào ghế trước khi vào sân."""
+    found = {}
+    for n, r in enumerate(rows("events", data), 2):
+        if not r["ma_ve"] or r["su_kien"] not in EVENTS or not CLOCK.fullmatch(r["gio"]):
+            issues.append({"file": "events", "line": n, "message": "thiếu mã vé, tên sự kiện không đúng hoặc giờ không theo dạng 18:05"})
+            continue
+        found.setdefault(r["ma_ve"], []).append((minute(r["gio"]), EVENTS.index(r["su_kien"]), n))
+    for code, seen in found.items():
+        seen.sort()
+        came = min([at for at, k, _ in seen if k < 2] + ([entered[code]] if code in entered else []), default=None)
+        sitting, last = False, None
+        for (at, k, n), before in zip(seen, [None, *seen]):
+            problem = None
+            if before and before[:2] == (at, k):
+                problem = f"lặp lại dòng {before[2]}"
+            elif k >= 2:
+                if came is None or at < came:
+                    problem = "có mặt ở ghế trước khi quét vào sân"
+                elif sitting == (k == 2):
+                    problem = "vào ghế hai lần liền mà chưa rời ghế" if sitting else "rời ghế khi chưa vào ghế"
+                elif at == last:
+                    problem = "vào và rời ghế trong cùng một phút"
+                sitting, last = k == 2, at
+            if problem:
+                issues.append({"file": "events", "line": n, "message": problem})
+        found[code] = [(at, EVENTS[k]) for at, k, _ in seen]
+    return found
 
 
 def read_camera(stand: Stand, data: bytes, issues: list[dict]) -> list[dict]:
@@ -144,11 +195,13 @@ def read_camera(stand: Stand, data: bytes, issues: list[dict]) -> list[dict]:
     return table
 
 
-def count(stand: Stand, tickets: bytes, gate: bytes | None, camera: bytes | None, classes: list[str] | None = None) -> dict:
+def count(stand: Stand, tickets: bytes, gate: bytes | None, camera: bytes | None, classes: list[str] | None = None,
+          events: bytes | None = None) -> dict:
     """Đối chiếu các nguồn. Lệch quá ngưỡng thì chosen để trống, chờ người phụ trách chọn."""
     issues, notes = [], []
     sold = read_tickets(stand, tickets, issues, classes)
     gates, again = read_gate(gate, issues) if gate else ({}, 0)
+    happened = read_events(events, issues, {c: at for c, (_, at) in gates.items()}) if events else {}
     counts = read_camera(stand, camera, issues) if camera else []
     if issues:
         raise Rejected(issues)
@@ -157,32 +210,40 @@ def count(stand: Stand, tickets: bytes, gate: bytes | None, camera: bytes | None
             notes.append(f"{len(unknown)} mã quét ở cổng không có trong file vé, đã bỏ qua")
         if again:
             notes.append(f"{again} vé bị quét nhiều lần, chỉ tính một lần")
-    else:
+    if events and (unknown := [c for c in happened if c not in sold]):
+        notes.append(f"{len(unknown)} mã trong file sự kiện không có trong file vé, đã bỏ qua")
+    if not gate and not events:
         notes.append("Chưa có dữ liệu quét cổng, lấy theo số vé đã bán")
-    table = anonymous(sold, gates if gate else None)
-    inside = sum(t["scanned"] for t in table)
-    if not inside:
-        bad("Không có vé nào trong file quét cổng khớp với file vé")
-    seen = None
-    if camera:
+    table = anonymous(sold, gates if gate else None, happened if events else None)
+    if not any(t["scanned"] for t in table):
+        bad("Không có vé nào trong file quét cổng hoặc file sự kiện khớp với file vé")
+    found = compare(stand, table, counts, notes)
+    return found | {"scanned": found["scanned"] if gate or events else None,
+                    "files": [{"kind": k, "sha256": fingerprint(d), "lines": len(rows(k, d))}
+                              for k, d in (("tickets", tickets), ("gate", gate), ("camera", camera), ("events", events)) if d]}
+
+
+def compare(stand: Stand, table: list[dict], counts: list[dict], notes: list[str]) -> dict:
+    """So số vé đã vào với số camera đếm được."""
+    inside, seen = sum(t["scanned"] for t in table), None
+    if counts:
         seen = sum(r["count_in"] - r["count_out"] for r in counts)
         if not 0 < seen <= len(stand.seats):
             bad(f"Camera đếm được {seen} người, không hợp lý với khán đài {len(stand.seats)} chỗ")
     else:
-        notes.append("Không có số đếm camera, chưa đối chiếu được")
+        notes = [*notes, "Không có số đếm camera, chưa đối chiếu được"]
     gap = None if seen is None else (seen - inside) / inside
-    return {"sold": len(sold), "scanned": inside if gate else None, "camera": seen, "gap": gap,
-            "notes": notes, "tickets": table, "counts": counts,
-            "files": [{"kind": k, "sha256": hashlib.sha256(d).hexdigest(), "lines": len(rows(k, d))}
-                      for k, d in (("tickets", tickets), ("gate", gate), ("camera", camera)) if d],
+    return {"sold": len(table), "scanned": inside, "camera": seen, "gap": gap, "notes": notes, "tickets": table, "counts": counts,
             "chosen": "tickets" if gap is None else "camera" if abs(gap) <= TOLERANCE else None}
 
 
-def anonymous(sold: dict[str, dict], gates: dict[str, str] | None) -> list[dict]:
-    """Thay mã vé bằng số thứ tự, để không lưu mã vé."""
+def anonymous(sold: dict[str, dict], gates: dict[str, tuple] | None, happened: dict[str, list] | None = None) -> list[dict]:
+    """Thay mã vé bằng số thứ tự, để không lưu mã vé. Lượt quét ở cổng cũng thành một sự kiện quet_ve."""
     order = {c: i for i, c in enumerate(sold)}
+    known, gates, happened = gates is not None or happened is not None, gates or {}, happened or {}
     return [{"number": order[c], "seat": t["seat"], "group": t["group"], "mate": order.get(t["mate"]),
-             "scanned": gates is None or c in gates, "gate": (gates or {}).get(c)} for c, t in sold.items()]
+             "scanned": not known or c in gates or c in happened, "gate": gates.get(c, (None,))[0],
+             "events": sorted({*happened.get(c, []), *([(gates[c][1], "quet_ve")] if c in gates else [])})} for c, t in sold.items()]
 
 
 def settle(stand: Stand, tickets: list[dict], target: int | None, seed: int = 1) -> list[dict]:
@@ -256,11 +317,26 @@ def mix(stand: Stand, counts: dict[str, int], fill: bool = False, classes: list[
 
 
 def walkers(people: list[dict]) -> list[dict]:
-    """Người được mô phỏng. Người dùng xe lăn và người đi kèm ở lại chờ nhân viên, vì mặt bằng
-    chưa có khu xe lăn và lối không bậc."""
+    """Người đi bộ được mô phỏng. Người dùng xe lăn và người đi kèm tính riêng, xem in_bays và left_waiting."""
     out = {p["seat"] for p in people if p["group"] == "wheelchair"}
     out |= {p["mate"] for p in people if p["seat"] in out and p["mate"] is not None}
     return [p for p in people if p["seat"] not in out]
+
+
+def in_bays(stand: Stand, source: str, groups: dict, people: list[dict]) -> int | None:
+    """Bao nhiêu xe lăn ở trong khoang của mặt bằng. None: đầy khoang, khi kín ghế hoặc không đặt số.
+    Có file vé thì theo đúng số vé xe lăn, kể cả bằng 0; nhiều hơn số chỗ thì phần dư chờ nhân viên."""
+    if not stand.bays or source == "full" or source == "mix" and "wheelchair" not in groups:
+        return None
+    asked = groups["wheelchair"] if source == "mix" else sum(p["group"] == "wheelchair" for p in people)
+    return min(asked, places(stand))
+
+
+def left_waiting(people: list[dict], chairs: int | None) -> list[dict]:
+    """Người dùng xe lăn và người đi cùng không được mô phỏng: không có khoang, hoặc khoang hết chỗ."""
+    riders = [p for p in people if p["group"] == "wheelchair"][chairs or 0:]
+    out = {p["seat"] for p in riders} | {p["mate"] for p in riders if p["mate"] is not None}
+    return [p for p in people if p["seat"] in out]
 
 
 def group_sizes(people: list[dict]) -> dict[str, int]:
@@ -269,7 +345,9 @@ def group_sizes(people: list[dict]) -> dict[str, int]:
 
 
 def sample(stand: Stand, wrong_camera: bool = False, classes: list[str] | None = None) -> dict[str, bytes]:
-    """Ba file giả lập: bán 97% vé, 3% người mua không đến, camera đếm hụt 1% (hoặc 10%)."""
+    """Bốn file giả lập: bán 97% vé, 3% người mua không đến, camera đếm hụt 1% (hoặc 10%).
+    Sự kiện: vào sân 18:00 đến 19:29, ngồi vào ghế sau 3 đến 12 phút, 8% rời ghế lúc 20:15 đến 20:20 rồi quay lại sau
+    8 đến 15 phút. Hai người đi cùng luôn vào và rời ghế cùng lúc. Mọi con số ở đây là tự đặt để thử luồng."""
     rng = Random(2026)
     labels, total = seat_labels(stand), len(stand.seats)
     seats = sorted(rng.sample(range(total), round(total * 0.97)))
@@ -287,8 +365,23 @@ def sample(stand: Stand, wrong_camera: bool = False, classes: list[str] | None =
     into[-1] += seen - sum(into)
     camera = [["19:30", e, n + 12, 12] for e, n in zip(exits, into)]
 
+    life, log = Random(2027), []
+    came_at = {q[0]: minute(q[2]) for q in quet}
+    for v in came:
+        mate = v[6] if v[6] in came_at else None
+        log += [[v[0], "quet_mat", clock(came_at[v[0]])]]
+        if mate and mate < v[0]:
+            continue  # đã ghi cùng người kia
+        pair, sit = [v[0], *([mate] if mate else [])], max(came_at[c] for c in (v[0], mate or v[0])) + life.randint(3, 12)
+        steps = [("vao_ghe", sit)]
+        if life.random() < 0.08:
+            gone = 20 * 60 + 15 + life.randint(0, 5)
+            steps += [("roi_ghe", gone), ("vao_ghe", gone + life.randint(8, 15))]
+        log += [[c, kind, clock(at)] for c in pair for kind, at in steps]
+
     def table(kind, data, extra=()):
         out = io.StringIO()
         csv.writer(out, lineterminator="\r\n").writerows([(*FILES[kind][1], *extra), *data])
         return ("\ufeff" + out.getvalue()).encode()
-    return {"tickets": table("tickets", ve, ("hang_ve",) if classes else ()), "gate": table("gate", quet), "camera": table("camera", camera)}
+    return {"tickets": table("tickets", ve, ("hang_ve",) if classes else ()), "gate": table("gate", quet), "camera": table("camera", camera),
+            "events": table("events", log)}

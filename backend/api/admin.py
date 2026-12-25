@@ -1,3 +1,4 @@
+"""Lệnh tạo tài khoản quản trị đầu tiên, chạy trên máy chủ. Nhận: email và mật khẩu gõ tay. Trả: tài khoản mới trong database."""
 import argparse
 from getpass import getpass
 

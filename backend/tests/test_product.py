@@ -1,4 +1,4 @@
-"""San pham mot khan dai: nap mat bang, chot so nguoi, kich ban, ket luan, phieu ho tro."""
+"""Nhận: mặt bằng và vé giả định. Trả: kiểm tra kịch bản, kết luận và phiếu hỗ trợ."""
 import json
 
 import pytest
@@ -143,6 +143,7 @@ def test_fallen_debris_and_leds(client, product):  # noqa: F811
     assert client.post(f"scenarios/{plain['id']}/runs", json={"mode": "led", "repeats": 1}).status_code == 422
     fallen = {"aisle": 2, "row_from": 2, "row_to": 2, "at": 15}
     key = client.post(url, json=body | {"incident": fallen}).json()["id"]
+    # Bỏ side rỗng để giữ nguyên dữ liệu và mã băm của kịch bản cũ.
     assert client.get(f"scenarios/{key}").json()["scenario"]["incident"] == fallen
     done = wait(client, client.post(f"scenarios/{key}/runs", json={"mode": "led", "repeats": 1}).json()["id"])
     run = done["runs"][0]

@@ -1,12 +1,15 @@
+/** Đăng nhập, chọn khu và chuyển trang.
+ * Nhận: địa chỉ trang đang mở. Trả: trang tương ứng. */
 import { useEffect, useState } from 'react'
 import { call, identify, isActive, ServerDown } from './lib/api'
-import type { Headcount, Me, Option, Product, Role, ScenarioPage, ScenarioRow } from './lib/api'
+import type { Headcount, Me, Option, Product, Role, ScenarioPage, ScenarioRow, WholeTier as TierData } from './lib/api'
 import { Form, Load } from './lib/Load'
 import { Audience } from './pages/Audience'
 import { Scenario } from './pages/Scenario'
 import { Scenarios } from './pages/Scenarios'
 import { SheetList } from './pages/Sheets'
 import { StandPage } from './pages/StandPage'
+import { WholeTier } from './pages/WholeTier'
 import './App.css'
 
 const roles = { admin: 'Quản trị', engineer: 'Kỹ sư', reviewer: 'Người duyệt', viewer: 'Người xem' }
@@ -44,6 +47,7 @@ const busy = (options: Option[]) => (options.some(isActive) ? 3000 : 0)
 
 function Page({ path, me }: { path: string; me: Me }) {
   if (path === '/tai-khoan' && me.role === 'admin') return <Load<Member[]> path="/members">{(items, reload) => <Members items={items} me={me} reload={reload} />}</Load>
+  if (path === '/ca-tang') return <Load<TierData> path="/product/tier">{(data) => <WholeTier data={data} me={me} />}</Load>
   if (path === '/phieu') return <Load<Option[]> path="/approvals">{(items) => <SheetList items={items} />}</Load>
   if (path === '/khan-gia') return <Load<Headcount[]> path="/headcounts">{(items, reload) => <Audience items={items} me={me} reload={reload} />}</Load>
   const id = path.match(/^\/kich-ban\/(\w+)$/)?.[1]
@@ -102,7 +106,7 @@ export default function App() {
     <Form className="stack" button="Đăng nhập" save={async (v) => open(await call<Me>('/auth/login', Object.fromEntries(v)))}><Credentials /></Form>
   </main>
   const page = path || '/'
-  const links = [['/', 'Khán đài'], ['/khan-gia', 'Khán giả'], ['/kich-ban', 'Kịch bản'], ['/phieu', 'Phiếu'],
+  const links = [['/', 'Khán đài'], ['/ca-tang', 'Cả tầng'], ['/khan-gia', 'Khán giả'], ['/kich-ban', 'Kịch bản'], ['/phieu', 'Phiếu'],
     ...(me.role === 'admin' ? [['/tai-khoan', 'Tài khoản']] : [])]
   return <>
     <header className="top">

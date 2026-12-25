@@ -1,8 +1,8 @@
 # Workflow
 
-Bản kỹ thuật, có hàm của từng bước, nằm ở [kiến trúc, phần kỹ thuật](kien-truc.md#b3-trình-tự-một-lượt-chạy).
+Bản kỹ thuật, có hàm của từng bước, nằm ở [kiến trúc kỹ thuật](kien-truc-ky-thuat.md#trình-tự-một-lượt-chạy).
 
-Thứ tự công việc của **phần kiểm chứng mô hình** với 300 người tham gia thực nghiệm. Đạt phần này mới chuyển sang cả khán đài, theo thứ tự ở [phần dưới](#tiến-độ-sản-phẩm).
+Thứ tự công việc của **phần kiểm chứng mô hình**, bắt đầu với 300 người tham gia thực nghiệm. Phần mềm đã chạy được nhiều khu cùng tầng. Trước khi dùng số liệu để nghiệm thu, cần kiểm chứng lại sau khi đổi lõi.
 
 Bước sau chỉ bắt đầu khi bước trước có đủ kết quả ở cột bên phải.
 
@@ -20,7 +20,7 @@ flowchart LR
 | 2. Chốt đối tượng | Có [bảng đề xuất](kich-ban.md#2-đối-tượng), chờ duyệt |
 | 3. Đo thực tế | Đã tải video HERMES, chưa đếm |
 | 4. Mô phỏng và chỉnh | Đã sửa số hàng ghế và tốc độ, chạy lại KB-01 10 lượt ngày 24/12: chậm hơn thực tế 4,6% và 9,8%, đạt nhưng sát ngưỡng 10%. Xem [kết quả](kiem-chung.md) |
-| 5. Kiểm chứng độc lập | Chạy lại ngày 24/12 với lõi mới: KB-02, 03, 04 lệch 1,4% đến 5,3%. Tốc độ được đổi sau khi đã xem ba ca này nên chúng không còn độc lập. Cần thử thêm ca chưa đụng tới |
+| 5. Kiểm chứng độc lập | Chạy lại ngày 24/12, KB-02, 03, 04 lệch 1,4% đến 5,3%. Tốc độ được đổi sau khi đã xem ba ca này nên chúng không còn độc lập. Cần thử thêm ca chưa đụng tới |
 | 6. Chạy tình huống | Đã chạy KB-11 và KB-12 với 5 nhóm khán giả, nhưng đó là số của lõi cũ, phải chạy lại với lõi mới. Xem [kết quả](nghiem-thu.md) |
 | 7. Nghiệm thu | Có kết luận tạm cho từng kịch bản, chưa có người ký |
 
@@ -30,15 +30,23 @@ flowchart LR
 
 ## Tiến độ sản phẩm
 
-Thứ tự xây các khối trong [kiến trúc](kien-truc.md). Nhánh `main` hiện là prototype.
+Các phần trong [kiến trúc](kien-truc.md) trên nhánh `khan-dai-san-pham`. Các số ở bước 4 và 5 bên trên là kết quả ngày 24/12.
 
 | Thứ tự | Việc | Đã có | Còn thiếu |
 |---|---|---|---|
-| 1 | Khán giả | Đọc vé, quét cổng, camera từ CSV, báo mọi dòng sai; chốt số người; đặt số từng nhóm; 5 nhóm tốc độ, đi theo cặp | AI đếm từ video, người dùng xe lăn |
-| 2 | Mô phỏng | Tốc độ từng nhóm, nhiều lượt cùng lúc, tìm điểm chết, tính vị trí camera; vật rơi khi cháy, đèn LED đổi hướng, cửa mở một phần, ai ra trước | Lối không bậc, độ dốc khán đài |
+| 1 | Khán giả | Nhận vé, quét cổng, camera và sự kiện ở ghế qua CSV hoặc API. Chốt theo giờ, ghép cặp, lấy số xe lăn theo vé. Kín ghế thì đầy khoang | Đếm người từ video thực tế |
+| 2a | Mô phỏng | Đi theo cặp, lách chỗ kẹt, nép vào ghế nhường người ngược chiều. Xe lăn đi lối phẳng. Thử cửa mở một phần, thứ tự ra, vật rơi và đèn LED | Ảnh hưởng của độ dốc thực tế lên tốc độ |
+| 2b | [Vùng cháy](vung-chay.md) | Chặn lối và tìm đường vòng. Chỉ tính khói, khí độc và nhiệt bức xạ khi người dùng nhập số liệu có nguồn | Số liệu cháy của sân, ảnh hưởng của gió và mái |
 | 3 | Đánh giá | Một kết luận cho mỗi kịch bản, tự tính số lượt cần chạy, kết quả từng nhóm, hai phiếu, duyệt phiếu | Người có thẩm quyền ký biên bản |
-| 4 | Chạy đủ 10 lượt trên khán đài Đông | Kết quả ở [nghiệm thu](nghiem-thu.md#5-kết-quả-trên-khán-đài-đông) | Đủ lượt cho KB-11 và KB-12 |
+| 4 | Chạy đủ 10 lượt trên khán đài Đông | Kết quả cũ ở [nghiệm thu](nghiem-thu.md#5-kết-quả-trên-khán-đài-đông) | Chạy lại KB-11 và KB-12 bằng cùng phiên bản lõi |
 | 5 | Bản sao số | 3D chiếu lại từng người, camera, điểm chết, nhận số camera giả lập trực tiếp | Camera thực tế, tự cập nhật kịch bản |
-| 6 | Chạy nhiều máy | Dữ liệu đã ở PostgreSQL từ ngày 23/12 | Hàng đợi, kho file |
-| 7 | Khán đài Đông | Bản vẽ đã đọc được vào phần mềm | Chờ phép dùng bản vẽ, khu xe lăn, so với mốc 8 phút |
-| 8 | Chia khu cho khán đài lớn | Chưa có | KB-07, lệch không quá 5% |
+| 6 | Chạy nhiều máy | Dữ liệu và hàng đợi đã ở PostgreSQL | Kho file dùng chung |
+| 7 | Khán đài Đông | Đọc được bản vẽ, đặt được khoang xe lăn giả định | Chờ phép dùng bản vẽ, xác nhận vị trí khoang và lối phẳng, so với mốc 8 phút |
+| 8 | Chạy chung cả tầng | Trên web có thể chiếu riêng từng khu hoặc ghép các khu để chạy chung. Có đường nối thì người đi bộ sang được lối khu khác | Đối chiếu với cách chia khu ở KB-07, mục tiêu lệch không quá 5% |
+
+### Chạy chung trên web
+
+1. Mở **Cả tầng** khi đã có ít nhất hai khu cùng sân được đặt trên mặt bằng chung. Mặc định web chiếu các lượt chạy riêng cùng lúc.
+2. Ở **Chạy chung các khu**, kỹ sư chọn lối đóng và khu có cháy hoặc vật rơi nếu cần. Chỉ bật LED đổi hướng khi có vật rơi.
+3. Chọn tỷ lệ khán giả, số lượt rồi bấm **Chạy**. Giảm tỷ lệ chỉ để xem thử. Lượt chung vào cùng hàng đợi với lượt một khu.
+4. Chọn phương án ở **Đang chiếu**. Web chiếu lượt lâu nhất đã xong. Xem giờ người cuối ra, số sang khu khác, số chưa ra và điểm chết từng khu. Kiểm tra cả số xe chờ nhân viên.

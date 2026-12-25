@@ -1,16 +1,22 @@
-"""Chạy một phương án sơ tán khán đài: đổi khán đài sang định dạng chung rồi giao cho lõi (core.py)."""
+"""Chạy một phương án sơ tán khán đài: đổi khán đài sang định dạng chung rồi giao cho lõi (core.py).
+
+Nhận: Stand, phương án, seed. Trả: file quỹ đạo của một lượt."""
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 
-from .audience import PARAMS, Person
-from .core import DT, JAM_TIME, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
+from .audience import PARAMS, Person, by_share
+from .core import DT, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
 from .core import run as run_place
 from .from_stand import to_place
+from .fire import Escape, Fire
 from .incident import Guide, Incident
 from .rerouting import choose_doors
+from .signs import guide_wells
+from .squeezing import JAM_TIME
 from .stand import Stand
+from .wheelchair import add_chairs
 from .zones import door_widths
 
 WALK_SPEED = PARAMS["toc_do_chung"][0]
@@ -21,14 +27,16 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         time_gap: float = TIME_GAP, react: bool = True, stall: float = 90,
         wall: float = WALL_PUSH, dt: float = DT, plan: dict[str, str] | None = None,
         people: int | None = None, audience: list[Person] | None = None,
-        scale: float = SCALE, incident: Incident | None = None,
-        params: dict | None = None, way: str = "len",
+        scale: float = SCALE, incident: Incident | Fire | None = None,
+        params: dict | None = None, way: str = "len", chair_speed: float | None = None, chairs: int | None = None,
         on_progress: Callable[[float, int], None] | None = None) -> Result:
     """plan: {khu: cửa} theo phiếu phân luồng; khu không có trong phiếu đi cửa gần nhất.
     people: số khán giả, chọn ngẫu nhiên trong các ghế; bỏ trống = kín ghế.
     audience: danh sách khán giả có nhóm và người đi cùng, thay cho people.
-    incident: vật rơi chặn một khoảng lối bậc lúc đang chạy.
+    incident: vật rơi chặn một khoảng lối bậc, hoặc vùng cháy, lúc đang chạy.
     params, way: xem to_place.
+    chair_speed: mọi xe lăn đi đúng tốc độ này, bỏ trống thì rút theo tài liệu.
+    chairs: số xe lăn có mặt, bỏ trống thì đầy khoang.
     scale: 1 = không phóng to, chỉ dùng để đối chiếu."""
     if unknown := set((plan or {}).values()) - set(open_exits):
         raise ValueError(f"Phieu phan luong dung cua khong mo: {sorted(unknown)}")
@@ -38,7 +46,20 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         if reroute and stand.tunnels:
             raise ValueError("Khán đài có hầm riêng không đổi cửa được sau khi vào lối bậc")
     elif people is not None and people < len(seats):
-        seats = [seats[i] for i in sorted(rng.choice(len(seats), people, replace=False))]
+        picked = sorted(rng.choice(len(seats), people, replace=False))
+        seats = [seats[i] for i in picked]
+    if stand.bays and audience is None:  # có xe lăn thì khán giả cũng phải chia nhóm
+        audience = by_share(stand, None if people is None or people >= len(stand.seats) else [int(i) for i in picked])
+    place = to_place(stand, open_exits, audience, seats, plan, params, way)
+    if stand.bays:
+        place = add_chairs(place, stand, seed, chair_speed, chairs)
+    guide = None
+    if isinstance(incident, Fire):
+        guide = Escape(stand, incident, place)
+    elif incident and stand.wells:
+        guide = guide_wells(stand, incident, place, np.random.default_rng(seed + 10_000))
+    elif incident:
+        guide = Guide(stand, incident, np.random.default_rng(seed + 10_000), open_exits)
     doors = {d: (stand.exits[d].centroid.x, -stand.depth) for d in open_exits}
     widths = door_widths(stand)
 
@@ -48,7 +69,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         return choose_doors(inside, doors, widths, WALK_SPEED, can_switch=lambda p: p[1] <= 0, rng=rng)
 
     return run_place(
-        to_place(stand, open_exits, audience, seats, plan, params, way), out, rng, limit=limit, radius=radius, time_gap=time_gap,
+        place, out, rng, limit=limit, radius=radius, time_gap=time_gap,
         react=react, stall=stall, wall=wall, dt=dt, scale=scale, jam=JAM_TIME,
         change_goal=change if reroute else None, on_progress=on_progress,
-        incident=Guide(stand, incident, np.random.default_rng(seed + 10_000)) if incident else None)
+        incident=guide)

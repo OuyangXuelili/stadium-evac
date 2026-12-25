@@ -1,5 +1,8 @@
 @echo off
 rem Bam dup de chay: cai thu vien neu thieu, mo web, API va chuong trinh chay mo phong, mo trinh duyet.
+rem Cho may khac cung wifi gui du lieu vao API: mo cua so lenh tai day roi go  run.cmd wifi . Trang web van chi mo duoc tren may nay.
+set "HOST=127.0.0.1"
+if /i "%~1"=="wifi" set "HOST=0.0.0.0"
 cd /d "%~dp0backend"
 call uv sync -q
 rem Co file backend\.env thi dung PostgreSQL trong Docker, khong co thi dung SQLite.
@@ -10,7 +13,7 @@ if exist .env (
 )
 rem Mo phong chay o cua so rieng: tat API thi luot dang chay van xong. EVAC_WORKERS la so luot cung luc.
 start "Mo phong - dong cua so nay de dung" cmd /k "uv run --no-sync %ENVFILE% python worker.py"
-start "API - dong cua so nay de tat" cmd /k "set "EVAC_WORKERS=0" && .venv\Scripts\python.exe -m uvicorn api.main:app --port 8001 %ENVFILE%"
+start "API - dong cua so nay de tat" cmd /k "set "EVAC_WORKERS=0" && .venv\Scripts\python.exe -m uvicorn api.main:app --host %HOST% --port 8001 %ENVFILE%"
 cd /d "%~dp0frontend"
 call npm install --silent
 start "Web - dong cua so nay de tat" cmd /k "set "EVAC_API=http://127.0.0.1:8001" && npm run dev -- --port 5174"

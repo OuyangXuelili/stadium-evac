@@ -1,7 +1,8 @@
 """Khán giả: đánh số ghế, 6 nhóm, chia tỷ lệ và ghép cặp người đi kèm.
 
 Tốc độ, tỷ lệ và nguồn của từng số nằm trong thong_so/khan_dai.json.
-"""
+
+Nhận: mặt bằng, tỷ lệ nhóm hoặc danh sách khách. Trả: danh sách Person: ghế, nhóm, người đi cùng."""
 from dataclasses import dataclass
 
 import numpy as np

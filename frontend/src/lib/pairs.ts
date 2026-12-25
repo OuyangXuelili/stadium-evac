@@ -1,3 +1,5 @@
+/** So hai cách đi theo từng cặp lượt cùng seed.
+ * Nhận: hai phương án. Trả: số giây chênh của từng cặp. */
 import type { Option } from './api'
 
 const escaped = (o: Option) =>

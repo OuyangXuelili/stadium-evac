@@ -1,3 +1,5 @@
+/** Tải dữ liệu và gửi biểu mẫu, có dòng chờ và dòng lỗi.
+ * Nhận: đường dẫn API hoặc hàm lưu. Trả: nội dung trang khi đã có dữ liệu. */
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { call } from './api'

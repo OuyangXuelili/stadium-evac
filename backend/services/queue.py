@@ -3,9 +3,11 @@
 Web chỉ ghi lượt chạy với trạng thái queued. Tiến trình chạy mô phỏng (worker.py) tự lấy lượt cũ nhất ra chạy, nên tắt web
 không làm mất lượt nào. Người giữ lượt phải báo còn sống mỗi 10 giây; im quá LOST giây thì lượt quay lại hàng đợi,
 chạy lại từ đầu với đúng seed cũ nên kết quả không đổi.
-"""
+
+Nhận: các lượt trạng thái queued. Trả: lượt được giao cho tiến trình chạy, lượt mất thì trả lại hàng đợi."""
 import ctypes
 import logging
+import multiprocessing
 import os
 import threading
 import time
@@ -79,7 +81,8 @@ def work(org: str, run_id: str, owner: str) -> None:
             if run.engine_version != CORE:
                 raise ValueError("Lõi mô phỏng đã đổi từ lúc tạo lượt này. Hãy tắt mở lại chương trình rồi chạy lại kịch bản")
             actor = SimpleNamespace(organization_id=org, user_id=None, role="engineer")
-            return Workflow(s, actor).job(s.get(Option, run.option_id)), run.seed
+            w, option = Workflow(s, actor), s.get(Option, run.option_id)
+            return w.tier_job(option) if option.request.get("tier") else w.job(option), run.seed
 
     stop = threading.Event()
 
@@ -108,7 +111,9 @@ class Runner:
         self.pool = self.fresh()
 
     def fresh(self):
-        return ProcessPoolExecutor(self.slots, initializer=jobs.start_worker)
+        # spawn: tiến trình con tự mở kết nối database. Mặc định trên Linux là chép nguyên tiến trình cha, dùng chung kết nối
+        # đang mở, làm SQLite báo "database is locked" và PostgreSQL lẫn câu trả lời. Windows luôn là spawn
+        return ProcessPoolExecutor(self.slots, multiprocessing.get_context("spawn"), jobs.start_worker)
 
     def loop(self, until_empty=False) -> None:
         """until_empty: hết lượt chờ thì dừng, để trả RAM cho máy."""

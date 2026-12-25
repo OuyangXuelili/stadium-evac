@@ -45,6 +45,12 @@ Ngày 24/12 nhóm đổi mặt bằng và tốc độ rồi chạy lại cả b�
 - KB-02 và KB-03 vẫn nhanh hơn thực tế, nên mô hình có thể cho thời gian ngắn hơn thực tế khi khán đài vắng.
 - Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Dùng đúng tốc độ đó thì KB-02, 03, 04 nhanh hơn thực tế 13,9 đến 17,3%, không đạt. Vậy mô hình khớp tổng thời gian một phần nhờ các sai lệch bù nhau.
 
+Phiên bản lõi mô phỏng: `e8ad712dc46f`, 12 ký tự đầu của mã SHA-256 tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 24/12:
+
+- 146 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
+- 40 lượt trong bảng trên chạy trước khi đưa lõi vào bản chính, cùng `core.py` và cùng giá trị thông số, chỉ khác phần chữ ghi nguồn nên mã phiên bản khác.
+- Trên bản chính, mỗi ca đã chạy lại seed 1 và ra đúng thời gian cũ: 198,25, 102,5, 75,5 và 67,25 giây, không ai kẹt. Một lượt chỉ để đối chiếu, kết luận đạt lấy theo trung bình 10 lượt.
+
 Cách hiểu và giới hạn: xem [phương pháp luận](phuong-phap-luan.md#kết-quả-bước-2-và-3).
 
 ## 2. Tốc độ xuống cầu thang
@@ -113,12 +119,26 @@ Khu phía Nam khán đài Đông, 1.400 người, một lượt mất 37 phút k
 - Mọi người cùng một nhóm tốc độ, chưa chia 6 nhóm.
 - 1.400 người, chưa phải kín ghế.
 
-## 6. Chưa kiểm chứng
+## 6. Dữ liệu đặt lên bản 3D có lệch không
+
+Đo ngày 24/12/2026 bằng [`scripts/measure_offset.py`](../backend/scripts/measure_offset.py): lấy tọa độ ghế và lối ra trên mặt bằng làm gốc, so với chỗ ghép ba khu, chỗ engine đặt người ở giây 0 và chỗ bản 3D vẽ. Bản 3D được dựng bằng đúng code đang chạy trên web.
+
+| Khu | Ghế | Lối ra | Ghép tầng, engine, ghế và lối ra 3D | Người trên bản 3D |
+|---|---|---|---|---|
+| A | 1.454 | 3 | dưới 0,1 mm | lệch nhiều nhất 5 mm |
+| VIP | 951 | 2 | dưới 0,1 mm | lệch nhiều nhất 5 mm |
+| B | 1.216 | 2 | dưới 0,1 mm | lệch nhiều nhất 5 mm |
+
+5 mm là do vị trí gửi lên web được làm tròn tới xentimét. `tests/test_offset.py` giữ kết quả này và báo lỗi khi đặt sai chỗ một khu.
+
+Phép đo này chỉ nói bản 3D và engine khớp với mặt bằng đã nhập. Nó không nói mặt bằng đã nhập khớp với sân ngoài đời, và độ cao trên 3D chỉ để hiển thị.
+
+## 7. Chưa kiểm chứng
 
 - Chưa có kiểm chứng độc lập cho bộ thông số hiện tại, xem mục 1.
 - Chưa so được ca đóng một cánh cửa (KB-06): chưa dựng được mặt bằng đủ căn cứ từ tài liệu HERMES.
-- Hai người đi cùng: lúc đông mô hình chưa giữ được họ đi sát nhau. Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m. Quy tắc đợi nhau là giả định, chưa có số đo.
+- Hai người đi cùng: lúc đông mô hình chưa giữ được họ đi sát nhau. Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m. Bản sửa ngày 24/12 đã có trong lõi `e8ad712dc46f`, giảm nhưng chưa hết: khi khu phía Nam khán đài Đông kín ghế, 71 trên 303 cặp ở 3 lượt vẫn có lúc cách nhau quá 5 m. Quy tắc đợi nhau là giả định, chưa có số đo. Đọc lại hai lượt 400 người: cả 4 lần tách quá 5 m đều xảy ra ở miệng hầm hoặc trong hầm, vì người đi trước không chờ khi có người ngay sau lưng. Đã sửa trong lõi `8cc6e75e035f`: người đi trước vẫn đi nhưng chậm lại và nép vào. Cùng khu kín ghế, 101 cặp, seed 1 từ 25 cặp tách còn 0, seed 2 từ 26 còn 4. Thời gian thoát 483,5 thành 485,8 giây và 476,2 thành 484,8 giây. Mới có 2 lượt, chưa đủ để kết luận về mốc thời gian.
 - Số người ra theo từng giây, nhóm chưa đếm từ video.
 - Tốc độ trên bậc của người trẻ, trẻ em và người cần hỗ trợ: chưa có số đo, đang lấy bằng người lớn.
-- Thời gian phản ứng 5 đến 70 giây chưa đối chiếu với bài gốc. Các ca so với HERMES để bằng 0.
+- Thời gian phản ứng 5 đến 70 giây, trung vị 26, lấy từ [Aucoin, 2019, bảng 4.1, trang 51](https://yorkspace.library.yorku.ca/server/api/core/bitstreams/6f2b1fa2-899a-4ec1-b03d-9989fca3bdb8/content#page=62). Số này đo lúc hết trận, không phải lúc sơ tán. Các ca so với HERMES để bằng 0.
 - Khoảng cách hàng ghế của khán đài ESPRIT.

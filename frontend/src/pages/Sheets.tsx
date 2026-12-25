@@ -1,3 +1,5 @@
+/** Trang phiếu phân luồng và phiếu hỗ trợ của một phương án.
+ * Nhận: phương án, mặt bằng. Trả: hai phiếu để in, nút gửi duyệt và duyệt. */
 import { useEffect, useState } from 'react'
 import { blockedText, call, clock, isActive, seatName, verdictText, vi, zoneName } from '../lib/api'
 import type { Layout, Me, Option, Support } from '../lib/api'

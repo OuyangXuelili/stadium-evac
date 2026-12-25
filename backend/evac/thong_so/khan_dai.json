@@ -41,11 +41,11 @@
    "toc_do_bac": {
     "len": {
      "gia_tri": 0.77,
-     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+     "nguon": "Giả định: lấy bằng người lớn (SFPE Europe số 19, bảng 2, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4). Có số đo gần bằng: 0,76 m/s, nhóm gộp từ 0,71 (10 người) và 0,86 (5 người), bậc dốc 24,6 độ, Fujiyama và Tyler 2010, bảng 4, https://discovery.ucl.ac.uk/id/eprint/1320711/1/Fujiyama%20PED2010.pdf#page=8"
     },
     "xuong": {
      "gia_tri": 0.71,
-     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này ở bậc khán đài. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
     }
    }
   },
@@ -89,11 +89,11 @@
    "toc_do_bac": {
     "len": {
      "gia_tri": 0.77,
-     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+     "nguon": "Giả định: lấy bằng người lớn vì chưa tìm được số đo ở trẻ em. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
     },
     "xuong": {
      "gia_tri": 0.71,
-     "nguon": "Giả định: lấy bằng người lớn vì chưa có số đo của nhóm này. Số người lớn từ SFPE Europe số 19, bảng 2, đo ở một sân vận động tại Canada, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4"
+     "nguon": "Giả định: lấy bằng người lớn (SFPE Europe số 19, bảng 2, https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4). Nhanh hơn số đo ở trẻ 4 đến 6 tuổi: 0,55 ± 0,12 m/s trên cầu thang trường mầm non, Yao và cộng sự 2023, bảng 4, https://doi.org/10.1016/j.heliyon.2023.e16533"
     }
    }
   },
@@ -129,6 +129,23 @@
    }
   }
  },
+ "xe_lan": {
+  "toc_do": {
+   "gia_tri": [
+    1.08,
+    0.46
+   ],
+   "nguon": "Tài liệu: SFPE Europe số 19, bảng 3, xe lăn điện. Xe đẩy tay 1,17 m/s, lấy số chậm hơn"
+  },
+  "dien_tich": {
+   "gia_tri": 0.73,
+   "nguon": "Tài liệu: Geoerg và cộng sự, 2022, mét vuông một xe lăn chiếm"
+  },
+  "gian_cach": {
+   "gia_tri": 3.0,
+   "nguon": "Giả định: nhân viên cho từng xe vào lối, cách nhau 3 giây"
+  }
+ },
  "toc_do_trong_khoang": {
   "gia_tri": [
    0.5,
@@ -158,7 +175,7 @@
     70.0
    ]
   },
-  "nguon": "Giả định, lấy theo Aucoin, FEMTC 2018 (một sân vận động); cần đọc kỹ bài gốc trước khi trích dẫn"
+  "nguon": "Tài liệu: Aucoin 2019, bảng 4.1, trang 51, đo ở một sân tại Canada lúc hết trận, không phải lúc sơ tán: ngắn nhất 5, trung vị 26, dài nhất 70 giây, https://yorkspace.library.yorku.ca/server/api/core/bitstreams/6f2b1fa2-899a-4ec1-b03d-9989fca3bdb8/content#page=62. Suy ra: dạng lô-ga chuẩn và độ lệch 0,61 do nhóm tính từ mốc 90% (57 giây) trong cùng bảng"
  },
  "moc": {
   "gia_tri": 480,

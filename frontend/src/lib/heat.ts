@@ -1,3 +1,5 @@
+/** Bản đồ nóng.
+ * Nhận: các khung hình của một lượt, mặt bằng. Trả: số giây người đứng chờ ở từng ô. */
 import type { Frames, Layout } from './api'
 
 /** Cạnh mỗi ô, mét */

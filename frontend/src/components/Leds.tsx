@@ -1,8 +1,11 @@
+/** Vật rơi và đèn chỉ dẫn.
+ * Nhận: phương án, sự cố, thời điểm đang chiếu. Trả: kết quả có và không có đèn, hướng đèn, ô nhập chỗ vật rơi. */
 import { useState } from 'react'
-import { call, clock, gapText, vi } from '../lib/api'
-import type { Fallen, Incident, Option, Order, Run } from '../lib/api'
+import { call, clock, gapText, isFire, vi } from '../lib/api'
+import type { Fallen, Incident, Layout, Option, Order, Run } from '../lib/api'
+import { besideWell } from '../lib/scale'
 
-const RANGE = (f: Fallen) => (f.row_from === f.row_to ? `hàng ${f.row_from}` : `hàng ${f.row_from} đến ${f.row_to}`)
+const RANGE = (f: Pick<Fallen, 'row_from' | 'row_to' | 'side'>) => (f.row_from === f.row_to ? `hàng ${f.row_from}` : `hàng ${f.row_from} đến ${f.row_to}`) + (f.side ? `, lối phụ bên ${f.side === 'trai' ? 'trái' : 'phải'}` : '')
 
 /** Kết quả của kịch bản vật rơi: có LED và không LED, từng cặp lượt cùng khán giả. */
 export function FallenResult({ options }: { options: Option[] }) {
@@ -34,11 +37,13 @@ export function FallenResult({ options }: { options: Option[] }) {
 
 /** Đèn đang chỉ gì tại thời điểm đang chiếu. */
 export function LedState({ inc, now }: { inc: Incident; now: number }) {
+  if (isFire(inc)) return now < inc.at ? <p className="note" role="status">Vùng cháy sẽ chặn hàng {inc.row_from} đến {inc.row_to} lúc {clock(inc.at)}.</p>
+    : <p className="bad" role="status">Vùng cháy đã chặn hàng {inc.row_from} đến {inc.row_to}. Ai đang đi về phía đó, tới gần {vi(inc.see ?? 5)} m thì đổi sang lối gần nhất còn thông.</p>
   if (now < inc.at) return <p className="note" role="status">Vật sẽ rơi xuống lối bậc {inc.aisle}, {RANGE(inc)}, lúc {clock(inc.at)}.</p>
   const turned = inc.leds.filter((l) => l.to !== l.aisle)
   const groups = new Map<string, number>()
   for (const l of turned) groups.set(`${l.aisle}|${l.to}|${l.shut ? 1 : 0}`, (groups.get(`${l.aisle}|${l.to}|${l.shut ? 1 : 0}`) ?? 0) + 1)
-  return <p className="bad" role="status">Mất điện, lối bậc {inc.aisle} bị chặn ở {RANGE(inc)}. {!inc.led ? 'Không có LED, khán giả tới gần mới biết.'
+  return <p className="bad" role="status">Mất điện, lối bậc {inc.aisle} bị chặn ở {RANGE(inc)}. {!inc.led ? 'Không có LED, khán giả tới gần hoặc gặp người quay lại mới biết.'
     : inc.lit == null || now < inc.lit ? 'LED chạy pin, đang chờ người trực xác nhận hướng mới.'
     : !groups.size ? 'LED giữ nguyên hướng.'
     : `LED chạy pin: ${[...groups].map(([k, n]) => {
@@ -48,10 +53,10 @@ export function LedState({ inc, now }: { inc: Incident; now: number }) {
 }
 
 /** Vòng ngược của bản sao số: báo chỗ bị chặn, máy tính hướng đèn, người trực xác nhận rồi đèn mới đổi. */
-export function LedDesk({ scenario, run, now, aisles, rows, order, onOrder }: {
-  scenario: string; run: Run; now: number; aisles: number; rows: number; order: Order | null; onOrder: (o: Order | null) => void
+export function LedDesk({ scenario, run, now, layout, rows, order, onOrder }: {
+  scenario: string; run: Run; now: number; layout: Layout; rows: number; order: Order | null; onOrder: (o: Order | null) => void
 }) {
-  const [place, setPlace] = useState({ aisle: 1, row_from: Math.ceil(rows / 2), row_to: Math.min(rows, Math.ceil(rows / 2) + 2) })
+  const [place, setPlace] = useState<Omit<Fallen, 'at'>>({ aisle: 1, row_from: Math.ceil(rows / 2), row_to: Math.min(rows, Math.ceil(rows / 2) + 2) })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function ask(path: string, body: unknown) {
@@ -63,7 +68,7 @@ export function LedDesk({ scenario, run, now, aisles, rows, order, onOrder }: {
   const turned = order?.leds.filter((l) => l.to !== l.aisle) ?? []
   return <div className="whatif">
     <h3>Báo vật rơi và đổi hướng LED</h3>
-    <FallenFields value={place} aisles={aisles} rows={rows} onChange={setPlace} />
+    <FallenFields value={place} layout={layout} rows={rows} onChange={setPlace} />
     <div className="doors">
       <button type="button" disabled={busy} onClick={() => ask('', { ...place, run_id: run.id, at: now })}>Tính hướng đèn lúc {clock(now)}</button>
       {order?.status === 'proposed' && <button type="button" className="primary" disabled={busy} onClick={() => ask('/confirm', {})}>Xác nhận, đổi hướng đèn</button>}
@@ -76,13 +81,17 @@ export function LedDesk({ scenario, run, now, aisles, rows, order, onOrder }: {
   </div>
 }
 
-export function FallenFields<T extends { aisle: number; row_from: number; row_to: number }>({ value, aisles, rows, onChange }: {
-  value: T; aisles: number; rows: number; onChange: (v: T) => void
+export function FallenFields<T extends Omit<Fallen, 'at'>>({ value, layout, rows, onChange }: {
+  value: T; layout: Layout; rows: number; onChange: (v: T) => void
 }) {
   const pick = (n: number, from = 1) => Array.from({ length: n - from + 1 }, (_, i) => <option key={i} value={from + i}>{from + i}</option>)
+  // đổi chỗ thì bên đã chọn có thể không còn nghĩa
+  const set = (v: T) => onChange(v.side && !besideWell(layout, v) ? { ...v, side: '' } : v)
   return <div className="doors">
-    <label>Lối bậc <select value={value.aisle} onChange={(e) => onChange({ ...value, aisle: +e.target.value })}>{pick(aisles)}</select></label>
-    <label>từ hàng <select value={value.row_from} onChange={(e) => onChange({ ...value, row_from: +e.target.value, row_to: Math.max(value.row_to, +e.target.value) })}>{pick(rows)}</select></label>
-    <label>đến hàng <select value={value.row_to} onChange={(e) => onChange({ ...value, row_to: +e.target.value })}>{pick(rows, value.row_from)}</select></label>
+    <label>Lối bậc <select value={value.aisle} onChange={(e) => set({ ...value, aisle: +e.target.value })}>{pick(layout.aisles.length)}</select></label>
+    <label>từ hàng <select value={value.row_from} onChange={(e) => set({ ...value, row_from: +e.target.value, row_to: Math.max(value.row_to, +e.target.value) })}>{pick(rows)}</select></label>
+    <label>đến hàng <select value={value.row_to} onChange={(e) => set({ ...value, row_to: +e.target.value })}>{pick(rows, value.row_from)}</select></label>
+    {besideWell(layout, value) && <label>chặn <select value={value.side ?? ''} onChange={(e) => onChange({ ...value, side: e.target.value as Fallen['side'] })}>
+      <option value="">cả lòng thang và hai lối phụ</option><option value="trai">lối phụ bên trái</option><option value="phai">lối phụ bên phải</option></select></label>}
   </div>
 }

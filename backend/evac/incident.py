@@ -1,16 +1,17 @@
 """Vật rơi từ trên cao chặn một khoảng lối bậc, và đèn LED chỉ đường đi vòng.
 
-Khi cháy, mái và thiết bị treo có thể rơi xuống. Khoảng bị vật rơi che là điểm chết do vật rơi: không ai
-đi qua được nữa. Ở đây chỉ mô phỏng việc mất lối đi, không mô phỏng lửa, khói hay nhiệt.
+Khi cháy, mái và thiết bị treo có thể rơi xuống. Khoảng bị vật rơi che thì không ai đi qua được nữa. Ở đây chỉ mô phỏng việc mất lối đi, không mô phỏng lửa, khói hay nhiệt.
 
 LED gắn hai bên lối bậc. Mỗi bên lối bậc, mỗi phía của chỗ rơi là một nhóm đèn chỉ về một lối bậc.
 Hướng được chọn bằng phép tính hàng chờ dưới đây; AI không tự nghĩ ra hướng đi.
-"""
+Guide dùng cho khán đài có hầm riêng ở từng lối bậc. Khán đài có cầu thang giữa hàng ghế dùng Signs ở signs.py.
+
+Nhận: chỗ vật rơi, lúc rơi, hướng đèn. Trả: đoạn lối bậc bị chặn, đường đi vòng."""
 import itertools
 import math
 from dataclasses import asdict, dataclass
 
-from shapely import Point, Polygon, box
+from shapely import Point, Polygon, box, unary_union
 
 from .hotspots import row_levels
 from .rerouting import FLOW_PER_METRE
@@ -34,6 +35,7 @@ class Incident:
     led: bool = True
     delay: float = DELAY
     follow: float = FOLLOW
+    side: str = ""  # "trai" hoặc "phai": chỉ một trong hai lối phụ cạnh cầu thang; bỏ trống là cả bề ngang lối
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -46,11 +48,30 @@ def fallen_area(stand: Stand, inc: Incident) -> Polygon:
         raise ValueError(f"Không có lối bậc {inc.aisle}")
     if not 1 <= inc.row_from <= inc.row_to <= len(levels):
         raise ValueError(f"Hàng ghế phải từ 1 đến {len(levels)}")
+    if inc.side not in ("", "trai", "phai"):
+        raise ValueError("Bên bị vật rơi chặn chỉ là trái hoặc phải")
     if not stand.tunnels:
         raise ValueError("Kịch bản vật rơi hiện chỉ dùng cho khán đài có hầm riêng ở từng lối bậc")
     left, _, right, _ = stand.aisles[inc.aisle - 1].bounds
     half = (levels[1] - levels[0]) / 2 if len(levels) > 1 else 0.4
-    return box(left - 0.01, levels[inc.row_from - 1] - half, right + 0.01, levels[inc.row_to - 1] + half)
+    low, high = levels[inc.row_from - 1] - half, levels[inc.row_to - 1] + half
+    if stand.wells:
+        return _on_well(stand.wells[inc.aisle - 1], low, high, inc.side)
+    if inc.side:
+        raise ValueError("Chỉ khán đài có cầu thang giữa hàng ghế mới có hai lối phụ để chọn bên")
+    return box(left - 0.01, low, right + 0.01, high)
+
+
+def _on_well(w, low: float, high: float, side: str) -> Polygon:
+    """Vật rơi quanh một cầu thang, từ độ cao low tới high. Ngang cầu thang thì lối gồm lòng thang và hai lối phụ."""
+    beside = max(low, w.mouth), min(high, w.landing)
+    if side:
+        if beside[0] >= beside[1]:
+            raise ValueError("Chỉ hàng ghế ngang cầu thang mới có hai lối phụ để chọn bên")
+        a, b = sorted((w.x + s * v for s in [-1 if side == "trai" else 1] for v in (w.inner, w.outer)))
+        return box(a - 0.01, beside[0], b + 0.01, beside[1])
+    parts = [(w.aisle / 2, low, min(high, w.mouth)), (w.outer, *beside), (w.aisle / 2, max(low, w.landing), high)]
+    return unary_union([box(w.x - half - 0.01, a, w.x + half + 0.01, b) for half, a, b in parts if a < b])
 
 
 def leds(stand: Stand) -> list[dict]:
@@ -72,7 +93,9 @@ def power(count: int) -> dict:
 class Guide:
     """Ai phải đi vòng, vòng sang lối nào. Lõi hỏi hàm này mỗi 2 giây sau khi vật rơi."""
 
-    def __init__(self, stand: Stand, inc: Incident, rng):
+    def __init__(self, stand: Stand, inc: Incident, rng, open_exits: list[str] | None = None):
+        """open_exits: các lối đang mở, bỏ trống là mở hết. Không bao giờ chỉ người sang lối đang đóng."""
+        self.open = {int(d) for d in (stand.exits if open_exits is None else open_exits)}
         self.stand, self.inc, self.at = stand, inc, inc.at
         self.area = fallen_area(stand, inc)
         self.levels = [float(v) for v in row_levels(stand)]
@@ -91,7 +114,7 @@ class Guide:
         return any(a.bounds[0] <= x <= a.bounds[2] for a in self.stand.aisles)
 
     def usable(self, y: float) -> list[int]:
-        return [i for i in range(1, len(self.stand.lanes) + 1) if i != self.inc.aisle or not self.above(y)]
+        return [i for i in range(1, len(self.stand.lanes) + 1) if i in self.open and (i != self.inc.aisle or not self.above(y))]
 
     def beside(self, x: float, y: float) -> list[int]:
         """Lối bậc còn dùng được kề bên trái và kề bên phải."""
@@ -136,9 +159,9 @@ class Guide:
                 best = cost, dict(zip(keys, pick))
         return best[1] if best else {}
 
-    def __call__(self, people: dict[int, tuple[tuple[float, float], str]], time: float) -> dict[int, tuple]:
+    def __call__(self, people: dict[int, tuple], time: float) -> dict[int, tuple]:
         """{người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
-        now = {a: (p, int(g)) for a, (p, g) in people.items()}
+        now = {a: (p, int(g)) for a, (p, g, *_) in people.items() if g in self.stand.exits}  # xe lăn đi lối phẳng riêng
         out = {}
         if self.inc.led and self.signs is None and time >= self.at + self.inc.delay:
             self.signs, self.lit = self.choose(now), time

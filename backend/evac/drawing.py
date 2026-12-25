@@ -3,7 +3,8 @@
 Người dùng chỉ ra layer nào là hành lang, lối đi, ghế, cửa. Kết quả được đưa về mét, gốc
 tọa độ ở chân khán đài: ghế nằm trên (y > 0), hành lang và cửa nằm dưới (y < 0).
 Phần đi lại trong hàng ghế không có trong bản vẽ, nên được suy ra từ vị trí ghế.
-"""
+
+Nhận: file DXF, layer nào là gì. Trả: Stand."""
 import io
 import math
 import unicodedata
@@ -12,7 +13,9 @@ import ezdxf
 from ezdxf import recover
 from shapely import LineString, MultiPoint, Point, Polygon, STRtree, affinity, box, polygonize, prepare, unary_union
 
+from . import stairwell
 from .stand import Stand, StandSpec, build_stand
+from .wheelchair import with_bays
 
 ROLES = {"concourse": "hành lang", "aisles": "lối đi", "seats": "ghế", "doors": "cửa", "obstacles": "vật cản"}
 WORDS = {
@@ -229,6 +232,15 @@ def build_drawing(d: dict) -> Stand:
     walkable = unary_union(parts)
     if walkable.geom_type != "Polygon":
         raise DrawingError("Có phần khán đài không nối được với hành lang")
+    _reachable(walkable, points, exits)
+    if any(math.isclose(a[1], b[0], abs_tol=0.3) or b[0] < a[1]
+           for a, b in zip(sorted(d["doors"]), sorted(d["doors"])[1:])):
+        raise DrawingError("Hai cửa chồng hoặc quá sát nhau")
+    return Stand(walkable, aisles, [tuple(s) for s in d["seats"]], exits, x1 - x0, depth,
+                 _own_tunnels(floor, aisles, exits, depth))
+
+
+def _reachable(walkable, points, exits) -> None:
     room = walkable.buffer(-0.16)  # người có bán kính 0,15 m vẫn phải lọt qua
     main = max(getattr(room, "geoms", [room]), key=lambda g: g.area)
     prepare(main)
@@ -237,11 +249,6 @@ def build_drawing(d: dict) -> Stand:
     if not all(reach.contains(p) for p in points) or not all(
             reach.intersects(e) for e in exits.values()):
         raise DrawingError("Có ghế hoặc cửa bị chặn đường, người không đi qua được")
-    if any(math.isclose(a[1], b[0], abs_tol=0.3) or b[0] < a[1]
-           for a, b in zip(sorted(d["doors"]), sorted(d["doors"])[1:])):
-        raise DrawingError("Hai cửa chồng hoặc quá sát nhau")
-    return Stand(walkable, aisles, [tuple(s) for s in d["seats"]], exits, x1 - x0, depth,
-                 _own_tunnels(floor, aisles, exits, depth))
 
 
 def _own_tunnels(floor, aisles, exits, depth) -> bool:
@@ -250,6 +257,27 @@ def _own_tunnels(floor, aisles, exits, depth) -> bool:
     return 1 < len(aisles) == len(exits) == len(getattr(cut, "geoms", [cut]))
 
 
+def build_wells(d: dict) -> Stand:
+    """Khán đài có cầu thang giữa hàng ghế."""
+    wells = stairwell.wells_from(d)
+    if error := stairwell.problems(d, wells):
+        raise DrawingError(error)
+    walkable = stairwell.floor(d, wells)
+    if walkable.geom_type != "Polygon":
+        raise DrawingError("Có phần khán đài không nối được với cầu thang")
+    exits = {str(k): stairwell.goal_of(w) for k, w in enumerate(wells, 1)}
+    aisles = [box(w.x - w.aisle / 2, 0, w.x + w.aisle / 2, d["top"]) for w in wells]
+    _reachable(walkable, [Point(p) for p in d["seats"]], exits)
+    return Stand(walkable, aisles, [tuple(p) for p in d["seats"]], exits, d["width"], 0.0, True, wells)
+
+
 def stand_from(spec: dict) -> Stand:
-    """Mặt bằng từ bản vẽ hoặc từ các kích thước nhập tay."""
+    """Mặt bằng từ bản vẽ, từ mô tả cầu thang giữa hàng ghế hoặc từ các kích thước nhập tay."""
+    if "stairs" in spec:
+        return build_wells(spec)
+    if spec.get("bays"):
+        try:
+            return with_bays(build_drawing(spec), spec["bays"])
+        except ValueError as e:
+            raise DrawingError(str(e)) from e
     return build_drawing(spec) if "concourse" in spec else build_stand(StandSpec(**spec))

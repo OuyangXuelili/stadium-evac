@@ -1,6 +1,10 @@
+"""Nối web với engine: kiểm mặt bằng và yêu cầu chạy, đọc bản vẽ, gộp kết quả nhiều lượt.
+
+Nhận: mô tả mặt bằng, file DXF, các lượt đã chạy. Trả: hình vẽ, phiếu đề xuất, phương án mới, số liệu gộp. CORE là mã của lõi mô phỏng."""
 import hashlib
 import json
 import uuid
+from dataclasses import asdict
 from datetime import UTC
 from functools import lru_cache
 from pathlib import Path
@@ -17,7 +21,7 @@ from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_
 from evac import cameras
 from evac.hotspots import combine
 from db import Option, Run
-from .situation import Incident, Priority
+from .situation import Fire, Hazard, Priority
 from .acceptance import MAX_RUNS, MIN_RUNS, conclude
 
 # lõi gồm cả file thông số: đổi một con số cũng là lõi khác
@@ -79,6 +83,20 @@ Point = tuple[float, float]
 Ring = Annotated[list[Point], Field(min_length=3, max_length=2000)]
 
 
+class Bay(BaseModel):
+    """Khoang xe lăn, mỗi chỗ gồm người dùng xe lăn và người đi cùng. Xem evac/wheelchair.py."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    left: float
+    right: float
+    rear: float = Field(ge=0)
+    depth: float = Field(gt=0, le=20)
+    lane: float
+    lane_width: float
+    wall: float
+    places: int = Field(ge=1, le=50)
+    door: str
+
+
 class Drawing(BaseModel):
     """Mặt bằng đọc từ bản vẽ, đơn vị mét. Xem evac/drawing.py."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -88,6 +106,45 @@ class Drawing(BaseModel):
     aisles: list[tuple[float, float, float]] = Field(min_length=1, max_length=40)
     seats: list[Point] = Field(min_length=1, max_length=MAX_PEOPLE)
     doors: list[Point] = Field(min_length=1, max_length=24)
+    # không có khoang thì không ghi ra, để mô tả của các mặt bằng đã lưu giữ nguyên
+    bays: list[Bay] = Field([], max_length=10, exclude_if=lambda v: not v)
+
+    @model_validator(mode="after")
+    def check(self):
+        built = self.build()
+        if self.bays:  # ghế nhường chỗ cho khoang: bỏ hẳn khỏi mô tả, để số thứ tự ghế ở web và ở lõi luôn là một
+            self.seats = built.seats
+        return self
+
+    def build(self) -> Stand:
+        return stand_of(self.model_dump(exclude={"source"}))
+
+    def door_names(self) -> list[str]:
+        return [str(i + 1) for i in range(len(self.doors))]
+
+
+class Stairs(BaseModel):
+    """Một cầu thang giữa hàng ghế. Xem evac/stairwell.py."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    x: float
+    aisle: float
+    width: float
+    side: float
+    mouth: float
+    wall: float
+    back: float
+    landing: float
+
+
+class Wells(BaseModel):
+    """Khán đài có cầu thang đi xuống nằm giữa các hàng ghế, đơn vị mét."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    source: str = Field("", max_length=120)
+    width: float = Field(gt=2, le=400)
+    top: float = Field(gt=2, le=100)
+    row_clear: float = Field(0.55, ge=0.4, le=1.5)
+    stairs: list[Stairs] = Field(min_length=1, max_length=2)
+    seats: list[Point] = Field(min_length=1, max_length=MAX_PEOPLE)
 
     @model_validator(mode="after")
     def check(self):
@@ -98,13 +155,19 @@ class Drawing(BaseModel):
         return stand_of(self.model_dump(exclude={"source"}))
 
     def door_names(self) -> list[str]:
-        return [str(i + 1) for i in range(len(self.doors))]
+        return [str(i + 1) for i in range(len(self.stairs))]
+
+
+def _kind(v) -> str:
+    if isinstance(v, dict):
+        return "stairs" if "stairs" in v else "drawing" if "concourse" in v else "size"
+    return "stairs" if isinstance(v, Wells) else "drawing" if isinstance(v, Drawing) else "size"
 
 
 # chọn loại theo nội dung, để lỗi báo đúng chỗ thay vì lỗi của cả hai loại
 AnySpec = Annotated[
-    Annotated[Spec, Tag("size")] | Annotated[Drawing, Tag("drawing")],
-    Discriminator(lambda v: "drawing" if isinstance(v, Drawing) or isinstance(v, dict) and "concourse" in v else "size"),
+    Annotated[Spec, Tag("size")] | Annotated[Drawing, Tag("drawing")] | Annotated[Wells, Tag("stairs")],
+    Discriminator(_kind),
 ]
 
 
@@ -154,7 +217,7 @@ class Situation(BaseModel):
 class OptionRequest(Situation):
     people: int | None = Field(None, ge=1)  # bỏ trống = kín ghế
     mode: Literal["nearest", "plan", "reroute", "led"] = "nearest"
-    incident: Incident | None = None  # vật rơi khi cháy, lấy từ kịch bản
+    incident: Hazard | None = None  # vùng cháy hoặc vật rơi, lấy từ kịch bản
     plan: dict[str, str] | None = None  # bỏ trống khi mode = plan: dùng đề xuất của hệ thống
     priority: Priority | None = None  # ai được ra trước; bỏ trống = không ưu tiên ai
     # số lượt chạy; mọi phương án đều dùng seed 1..n để so sánh từng cặp
@@ -199,7 +262,8 @@ def stats(runs: list[dict]) -> dict | None:
             if any(e["total_time"] is None for e in each):
                 continue
             result[name] = {"people": first["people"], "total_time": spread([e["total_time"] for e in each]),
-                            "t95": fmean(e["t95"] for e in each), "remaining": fmean(e["remaining"] for e in each)}
+                            "t95": fmean(e["t95"] for e in each), "remaining": fmean(e["remaining"] for e in each),
+                            **{k: fmean(e[k] for e in each) for k in ("speed", "start", "switched", "paired", "apart") if all(k in e for e in each)}}
             if first.get("limit"):  # khu có thời hạn riêng: đạt khi ai cũng ra và lượt chậm nhất vẫn trong thời hạn
                 result[name] |= {"limit": first["limit"], "within": all(
                     not e["remaining"] and e["total_time"] <= first["limit"] for e in each)}
@@ -209,7 +273,10 @@ def stats(runs: list[dict]) -> dict | None:
     return {
         "hotspots": combine(spots) if spots else None,
         "incident": {"runs": len(fallen), **{k: fmean(f[k] for f in fallen) for k in ("hit", "cut_off", "rerouted", "last_out")},
-                     "last_max": max(f["last_out"] for f in fallen)} if fallen else None,
+                     "last_max": max(f["last_out"] for f in fallen),
+                     "exposure": {k: fmean(f["exposure"][k] for f in fallen) for k in fallen[0]["exposure"]} if all(f.get("exposure") for f in fallen) else None,
+                     } if fallen else None,
+        "chairs": next((d["chairs"] for d in done if d.get("chairs")), None),  # chỗ xe lăn, và bao nhiêu xe phải chờ nhân viên
         "count": len(good),
         "stuck": len(done) - len(good),
         "total_time": spread([d["total_time"] for d in good]) if good else None,
@@ -227,7 +294,7 @@ def verdict(runs: list[dict], result: dict | None, limit: float | None) -> dict:
              if r["status"] == "done" and r["summary"] and not r["summary"].get("remaining")]
     return conclude(times, len(runs), result["stuck"] if result else 0, limit,
                     active=any(r["status"] in ("queued", "running") for r in runs),
-                    hotspots=(result or {}).get("hotspots") or [], pairs=(result or {}).get("pairs"))
+                    hotspots=(result or {}).get("hotspots") or [], pairs=(result or {}).get("pairs"), chairs=(result or {}).get("chairs"))
 
 
 def layout(body: Situation) -> dict:
@@ -245,6 +312,8 @@ def describe_layout(stand: Stand, opened: list[str], seats: list[int] | None = N
         "bounds": stand.walkable.bounds,
         "seats": stand.seats if here is None else here,
         "tunnels": stand.tunnels,
+        "wells": [asdict(w) for w in stand.wells],
+        "bays": list(stand.bays),
         "zones": zone_sizes(stand, here),
         "usual": nearest_plan(stand, opened),
         "choices": exit_choices(stand, opened),
@@ -272,7 +341,7 @@ def build_option(body: OptionRequest, scenario, audience: list[dict] | None = No
     seats = len(stand.seats)
     if body.people and body.people > seats:
         raise HTTPException(422, f"Khán đài chỉ có {seats} chỗ")
-    if body.mode == "led" and not body.incident:
+    if body.mode == "led" and (not body.incident or isinstance(body.incident, Fire)):
         raise HTTPException(422, "LED đổi hướng chỉ chạy trong kịch bản có vật rơi")
     if stand.tunnels and body.mode == "reroute":
         raise HTTPException(422, "Khán đài này không đổi lối ra được sau khi đã vào lối bậc")

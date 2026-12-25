@@ -90,6 +90,7 @@ dd.list { font-size: 16px; font-weight: 400; letter-spacing: 0; line-height: 1.6
 .map canvas { pointer-events: none; }
 .floor { fill: var(--floor); }
 .stair { fill: var(--stair); }
+.bay { fill: var(--focus); fill-opacity: 0.25; }
 .door .hit { fill: transparent; }
 .door.shut .leaf { fill: var(--bad); }
 .door text { font: 700 .78px 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif; fill: #fff; }
@@ -121,6 +122,8 @@ table { border-collapse: collapse; width: 100%; margin-bottom: 16px; font-varian
 th, td { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--grid); }
 tbody th { font-weight: 400; }
 .num { text-align: right; }
+.whole { white-space: nowrap; }
+td .timebar { min-width: 110px; margin-top: 6px; }
 .scroll { overflow-x: auto; }
 .groups { max-width: 620px; }
 .groups td { vertical-align: middle; }
@@ -157,9 +160,10 @@ progress { display: block; width: min(320px, 100%); margin-top: 4px; accent-colo
 .live > label { display: inline-flex; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
 .whatif { margin: 32px 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 24px; max-width: none; color: var(--ink2); font-size: 15px; }
+.legend label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
 .dot, .swatch { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; }
 .swatch { border-radius: 0; }
-.dot.seat { background: var(--seat); } .dot.sit { background: var(--sit); } .dot.move { background: var(--move); } .dot.wait { background: var(--wait); }
+.dot.seat { background: var(--seat); } .dot.seat-vip { background: var(--seat-vip); } .dot.link { background: var(--link); } .dot.sit { background: var(--sit); } .dot.move { background: var(--move); } .dot.wait { background: var(--wait); }
 .swatch.s0 { background: var(--s0); } .swatch.s1 { background: var(--s1); }
 .ramp { display: inline-block; width: 120px; height: 10px; margin: 0 6px; background: linear-gradient(90deg, var(--floor), var(--heat)); }
 
@@ -221,5 +225,12 @@ circle.s0 { fill: var(--s0); } circle.s1 { fill: var(--s1); }
 }
 
 .fallen { fill: var(--bad); }
+.pick { fill: transparent; cursor: crosshair; }
+.groups button:disabled { opacity: 1; color: var(--ink2); border-style: dashed; cursor: default; }
 .fire { display: grid; gap: 12px; }
-.entry .check, .stack .fire .check { display: flex; flex-direction: row; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.entry .check, .stack label.check:has(input) { display: flex; flex-direction: row; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.level { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; width: 100%; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--rim); border-radius: 12px; }
+.level legend { padding: 0 6px; font-weight: 600; }
+.level label { color: var(--ink2); font-size: 15px; }
+.level input { width: 100%; }
+.level button { align-self: end; }

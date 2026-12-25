@@ -1,3 +1,5 @@
+/** Trang mặt bằng của khu đang chọn.
+ * Nhận: mặt bằng, nguồn, mốc. Trả: bản 2D và 3D, nút xác nhận mặt bằng. */
 import { useState } from 'react'
 import { chooseStand, clock, vi } from '../lib/api'
 import type { Me, Product, ScenarioRow } from '../lib/api'
@@ -30,13 +32,14 @@ export function StandPage({ data, me, reload }: { data: Product; me: Me; reload:
         : <Lazy3D className="tall" allSeats layout={layout} blocked={[]} slope={facts.slope ?? 0} plan={layout.usual} label={`Mô hình 3D ${stand.name}`} />}
       <dl className="facts">
         <div><dt>Ghế trong mô phỏng</dt><dd>{vi(layout.seats.length)}{facts.design_seats && <small>thiết kế ghi {vi(facts.design_seats)}</small>}</dd></div>
-        <div><dt>Hàng ghế</dt><dd>{rows}<small>{(facts.slope ?? 0) < 0 ? 'hàng 1 cao nhất, sát lối ra' : 'hàng 1 gần lối ra nhất'}</small></dd></div>
-        {facts.limit && <div><dt>Phải ra tới hành lang trong</dt><dd>{clock(facts.limit)}<small>{facts.limit_source}</small></dd></div>}
+        <div><dt>Hàng ghế</dt><dd>{rows}<small>{layout.wells.length ? 'hàng 1 sát sân' : (facts.slope ?? 0) < 0 ? 'hàng 1 cao nhất, sát lối ra' : 'hàng 1 gần lối ra nhất'}</small></dd></div>
+        {facts.limit && <div><dt>{layout.wells.length ? 'Phải ra xong trong' : 'Phải ra tới hành lang trong'}</dt><dd>{clock(facts.limit)}<small>{facts.limit_source}</small></dd></div>}
         <div><dt>Khối ghế và lối ra</dt><dd className="list">{Array.from({ length: blocks }, (_, i) => <span key={i}>Khối {i + 1}: {vi(inBlock(i + 1))} ghế{blocks === exits.length && `, ra lối ${exits[i]}`}</span>)}</dd></div>
       </dl>
     </section>
     <p className="note">Màu ghế là lối ra của khối đó. Kéo để xoay, giữ Ctrl và lăn chuột để phóng to, bấm vào một ghế để nhìn từ ghế đó.{facts.slope ? ` Độ dốc ${Math.abs(facts.slope)} độ đo trên bản vẽ mặt cắt, chỉ để hiển thị, chưa tính vào thời gian.` : ''}</p>
-    {blocks === exits.length && <p>Mỗi khối có đường hầm riêng. Lối ra của khối bị chặn thì khán giả phải đi ngang theo hàng ghế sang khối bên cạnh.</p>}
+    {layout.wells.length > 0 && <p>Khu này ra bằng cầu thang riêng nằm giữa hàng ghế, đi xuống tầng dưới. Độ dốc cầu thang trong hình là giả định 30 độ.</p>}
+    {blocks === exits.length && !layout.wells.length && <p>Mỗi khối có đường hầm riêng. Lối ra của khối bị chặn thì khán giả phải đi ngang theo hàng ghế sang khối bên cạnh.</p>}
 
     <div className="bar"><h2>Kết quả các kịch bản</h2><a href="#/kich-ban">Mở trang kịch bản</a></div>
     <Load<ScenarioRow[]> key={stand.id} path="/scenarios">{(items) => items.length
