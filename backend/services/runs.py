@@ -8,12 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import update
 
 from db import Approval, Option, Run
+from evac.wheelchair import waiting
 
 from .acceptance import MAX_RUNS
 from .access import check
 from .auth import audit, require
 from .results import Results
-from .simulation import CORE, MIN_RUNS, OptionRequest, build_option
+from .simulation import CORE, MIN_RUNS, OptionRequest, build_option, stand_of
 from .situation import Priority
 
 
@@ -35,7 +36,13 @@ class Runs(Results):
         audience = self.audience(scenario)
         if body.mode == "plan" and not body.plan:
             body = body.model_copy(update={"plan": self.suggest(scenario, version, audience)})
-        request = OptionRequest(spec=packed.spec, people=scenario.people,
+        people = scenario.people
+        if not people:
+            stand = stand_of(packed.spec)
+            opened = [d for d in stand.exits if d not in packed.blocked]
+            people = (packed.chairs or 0) - waiting(stand, opened, packed.chairs)
+            check(people > 0, "Tất cả khán giả đang chờ nhân viên, không có ai để mô phỏng")
+        request = OptionRequest(spec=packed.spec, people=people,
                                 blocked=scenario.blocked, incident=scenario.incident, **body.model_dump())
         option = build_option(request, scenario, audience)
         option.input_hash = packed.fingerprint()
@@ -49,7 +56,11 @@ class Runs(Results):
 
     def job(self, option):
         """Mọi thứ một lượt chạy cần. Mặt bằng và khán giả đã chốt nên không đổi được nữa."""
-        packed = self.engine_input(option.scenario_id, option.request.get("priority"))
+        priority = option.request.get("priority")
+        packed = self.engine_input(option.scenario_id, priority)
+        if packed.chairs is not None and option.input_hash != packed.fingerprint():
+            # Phương án cũ chạy đầy khoang, mọi vé xe lăn nằm trong waiting.
+            packed = self.engine_input(option.scenario_id, priority, legacy=True)
         check(option.input_hash in (None, packed.fingerprint()), "Dữ liệu đầu vào đã khác lúc tạo phương án, hãy chạy lại kịch bản")
         return {**option.request, **packed.for_engine()}
 

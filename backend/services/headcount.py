@@ -13,6 +13,7 @@ from fastapi import HTTPException
 
 from evac.audience import GROUPS, SHARES, SPEEDS, by_share, seat_labels
 from evac.stand import Stand
+from evac.wheelchair import places
 
 TOLERANCE = 0.05
 MAX_CSV = 2 * 1024 * 1024
@@ -316,11 +317,26 @@ def mix(stand: Stand, counts: dict[str, int], fill: bool = False, classes: list[
 
 
 def walkers(people: list[dict]) -> list[dict]:
-    """Người được mô phỏng. Người dùng xe lăn và người đi kèm ở lại chờ nhân viên, vì mặt bằng
-    chưa có khu xe lăn và lối không bậc."""
+    """Người đi bộ được mô phỏng. Người dùng xe lăn và người đi kèm tính riêng, xem in_bays và left_waiting."""
     out = {p["seat"] for p in people if p["group"] == "wheelchair"}
     out |= {p["mate"] for p in people if p["seat"] in out and p["mate"] is not None}
     return [p for p in people if p["seat"] not in out]
+
+
+def in_bays(stand: Stand, source: str, groups: dict, people: list[dict]) -> int | None:
+    """Bao nhiêu xe lăn ở trong khoang của mặt bằng. None: đầy khoang, khi kín ghế hoặc không đặt số.
+    Có file vé thì theo đúng số vé xe lăn, kể cả bằng 0; nhiều hơn số chỗ thì phần dư chờ nhân viên."""
+    if not stand.bays or source == "full" or source == "mix" and "wheelchair" not in groups:
+        return None
+    asked = groups["wheelchair"] if source == "mix" else sum(p["group"] == "wheelchair" for p in people)
+    return min(asked, places(stand))
+
+
+def left_waiting(people: list[dict], chairs: int | None) -> list[dict]:
+    """Người dùng xe lăn và người đi cùng không được mô phỏng: không có khoang, hoặc khoang hết chỗ."""
+    riders = [p for p in people if p["group"] == "wheelchair"][chairs or 0:]
+    out = {p["seat"] for p in riders} | {p["mate"] for p in riders if p["mate"] is not None}
+    return [p for p in people if p["seat"] in out]
 
 
 def group_sizes(people: list[dict]) -> dict[str, int]:

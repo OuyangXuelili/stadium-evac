@@ -57,6 +57,18 @@ export type TierArea = {
   replay: null | { scenario_id: string; name: string; people: number; old_core: boolean; hotspots: Hotspot[] | null; runs: { id: string; seed: number; total_time: number; remaining: number }[] }
 }
 export type WholeTier = { venue: string; areas: TierArea[] }
+/** Một lượt chạy chung cả tầng. by_area: vùng bị chặn và đèn của từng khu, theo tọa độ riêng của khu */
+export type TierRun = {
+  id: string; seed: number; status: Run['status']; error: string | null; remaining: number; sim_time: number; total_time: number | null; chairs_waiting: number | null
+  incident: null | Hazard & { led?: boolean; lit?: number | null; hit: number; cut_off: number; rerouted: number; exposure?: Exposure; by_area: Record<string, { area: Point[]; leds: Lamp[] }> }
+}
+/** Phương án chạy chung: người khu này sang được lối ra của khu bên cạnh. Tên lối có mã khu đứng trước. */
+export type TierOption = {
+  id: string; name: string; created: string; people: number; shut: string[]; where: string | null; incident: Hazard | null; led: boolean; share: number
+  areas: Record<string, { people: number; limit: number | null; last_out: number; last_min: number; last_max: number; remaining: number; to_other: number }>
+  exits: Record<string, number>; hotspots: Record<string, Hotspot[]>; stuck: number; stale: boolean; old_core: boolean; runs: TierRun[]
+}
+export type TierFrames = { fps: number; areas: Record<string, Frames['frames']> }
 export type Product = {
   venue: string
   stand: { id: string; name: string }
@@ -125,14 +137,26 @@ export type AtRow = { area: string; seat_class: SeatClass; status: 'trong_ghe' |
 /** Một dòng sai trong file nhập */
 export type Issue = { file: 'tickets' | 'gate' | 'camera' | 'events'; line: number; message: string }
 /** Vật rơi chặn một khoảng lối bậc. Hàng 1 gần lối ra nhất, at là giây sau hiệu lệnh. */
-export type Fallen = { aisle: number; row_from: number; row_to: number; at: number }
+export type Fallen = { aisle: number; row_from: number; row_to: number; at: number
+  /** Chỉ khu có cầu thang giữa hàng ghế: vật rơi chặn một trong hai lối phụ cạnh cầu thang, bỏ trống là chặn cả bề ngang */
+  side?: '' | 'trai' | 'phai' }
 /** Vùng cháy chọn trên mặt bằng, mét theo trục ngang. Không đi qua được từ giây at. */
 export type FireArea = { kind: 'fire'; left: number; right: number; row_from: number; row_to: number; at: number
   /** Mét, tới gần chừng này thì biết lối đã bị chặn. Lượt cũ không có, khi đó là 5. */
-  see?: number }
+  see?: number
+  /** Khói, khí độc, nhiệt do người dùng nhập. Không có thì chỉ tính mất lối đi. */
+  air?: Air | null }
+/** Đám cháy từ giây at tới mốc kế tiếp. null là chưa có số, phần đó không được tính. */
+export type AirLevel = { at: number } & Record<'power' | 'reach' | 'smoke' | 'co' | 'co2' | 'o2', number | null>
+/** source: số lấy từ đâu. radiative: phần công suất thành bức xạ, từ 0 đến 1. */
+export type Air = { source: string; radiative: number | null; levels: AirLevel[] }
+/** Bao nhiêu người đi trong khói, thấy dưới 10 m, chịu nhiệt trên 2,5 kW/m², không tự đi được vì khí độc. */
+export type Exposure = Record<'in_smoke' | 'dim' | 'hot' | 'down' | 'max_dose' | 'max_heat', number>
 export type Hazard = Fallen | FireArea
 export const isFire = (h?: object | null): h is FireArea => !!h && 'kind' in h && h.kind === 'fire'
-export type Lamp = { id: string; aisle: number; side: 'trai' | 'phai' | 'ham'; at: Point; to: number; shut: boolean }
+export type Lamp = { id: string; aisle: number | string; side: 'trai' | 'phai' | 'ham'; at: Point; to: number | string; shut: boolean
+  /** Mũi tên quay về đâu trên mặt bằng, vectơ đơn vị. Khu có hầm riêng không có, tự suy từ lối */
+  dir?: Point }
 export type Incident = Hazard & {
   led: boolean; area: Point[]; lit: number | null; leds: Lamp[]
   power: { count: number; watt: number; hours: number; total_watt: number; battery_wh: number } | null
@@ -144,7 +168,7 @@ export type Slice = { people: number; total_time: Spread; t95: number; limit?: n
 /** Cách đi của một nhóm người: tốc độ đường phẳng, lúc đứng dậy, số người đổi lối, số người có cặp và bị cách xa. Lượt cũ không có. */
 export type GroupSlice = Slice & { speed?: number; start?: number; switched?: number; paired?: number; apart?: number }
 export type Stats = {
-  incident?: { runs: number; hit: number; cut_off: number; rerouted: number; last_out: number; last_max: number } | null
+  incident?: { runs: number; hit: number; cut_off: number; rerouted: number; last_out: number; last_max: number; exposure?: Exposure | null } | null
   hotspots: Hotspot[] | null
   count: number
   stuck: number
@@ -270,6 +294,8 @@ export const narrowText = (all?: Narrowed[] | null) => (all ?? []).map((n) => `.
 /** Các cách đi đem so trong một kịch bản: có vật rơi thì so có LED và không LED; có cháy thì so với lúc không cháy. */
 export const modesOf = (incident?: Hazard | null): Mode[] => (isFire(incident) ? ['nearest'] : incident ? ['nearest', 'led'] : ['nearest', 'plan'])
 export const fallenText = (f?: Hazard | null) => (isFire(f) ? `. Cháy ở hàng ${f.row_from} đến ${f.row_to}, từ mét ${vi(f.left, 1)} đến ${vi(f.right, 1)}, lúc ${clock(f.at)}` : f ? `. Vật rơi chặn lối bậc ${f.aisle}, hàng ${f.row_from} đến ${f.row_to}, lúc ${clock(f.at)}` : '')
+/** Câu ngắn nói lượt chạy chung là tình huống gì. */
+export const tierText = (o: TierOption) => `${blockedText(o.shut)}${o.where ? `. Khu ${o.where}: ${fallenText(o.incident).slice(2)}` : ''}${o.led ? ', có LED đổi hướng' : ''}`
 /** Chênh lệch giây: số dương là LED nhanh hơn. */
 export const gapText = (s: number) => (Math.round(s) === 0 ? 'bằng nhau' : `${s > 0 ? 'nhanh hơn' : 'chậm hơn'} ${Math.abs(Math.round(s))} giây`)
 export const GROUPS: Record<Group, string> = {

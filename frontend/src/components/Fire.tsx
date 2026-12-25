@@ -2,9 +2,11 @@
  * Nhận: vùng đang chọn, các phương án có và không có cháy. Trả: vùng mới, các bảng so sánh. */
 import { useState } from 'react'
 import { call, clock, GROUPS, vi } from '../lib/api'
+import { AirFields, ExposureRows } from './Smoke'
 import type { FireArea, Group, Option, ScenarioPage } from '../lib/api'
 
-const NO_SMOKE = 'Chỉ tính việc mất lối đi. Chưa mô phỏng lửa lan, khói, nhiệt và ngạt vì chưa có số liệu có nguồn.'
+const NO_SMOKE = 'Chỉ tính việc mất lối đi, chưa tính khói và nhiệt vì chưa nhập số liệu đám cháy.'
+const WITH_SMOKE = 'Khói, khí độc và nhiệt tính theo số đã nhập. Kết quả không dùng để nói khán đài an toàn hay không.'
 
 export function FireFields({ value, rows, bounds, onChange }: { value: FireArea; rows: number; bounds: [number, number]; onChange: (v: FireArea) => void }) {
   const number = (label: string, v: number, min: number, max: number, step: number, set: (n: number) => FireArea) => <label>{label}
@@ -18,7 +20,8 @@ export function FireFields({ value, rows, bounds, onChange }: { value: FireArea;
     </div>
     <label><span>Không đi qua được sau hiệu lệnh (giây)</span><input type="number" required min={1} max={1800} value={value.at || ''} onChange={(e) => onChange({ ...value, at: e.target.valueAsNumber || 0 })} /></label>
     <label><span>Tới gần bao nhiêu mét thì biết lối bị chặn</span><input type="number" required min={1} max={50} value={value.see || ''} onChange={(e) => onChange({ ...value, see: e.target.valueAsNumber || 0 })} /></label>
-    <p className="note">Bấm lên khán đài để dời vùng cháy. Vùng chạm vào lối bậc nào thì lối đó mất cả bề rộng. Mức 10 m lấy theo tầm nhìn thiết kế cho không gian lớn, không phải số đo hành vi. {NO_SMOKE}</p>
+    <p className="note">Bấm lên khán đài để dời vùng cháy. Vùng chạm vào lối bậc nào thì lối đó mất cả bề rộng. Mức 10 m lấy theo tầm nhìn thiết kế cho không gian lớn, không phải số đo hành vi. {!value.air && NO_SMOKE}</p>
+    <AirFields value={value.air ?? null} from={value.at} onChange={(air) => onChange({ ...value, air })} />
   </>
 }
 
@@ -37,10 +40,11 @@ export function FireResult({ after, before }: { after?: Option; before?: Option 
         <tr><th scope="row">Còn trong vùng cháy lúc vùng bị chặn</th><td>–</td><td className={seen.hit ? 'bad' : ''}>{vi(seen.hit, 1)} người</td></tr>
         <tr><th scope="row">Hết đường ra, cần cứu hộ</th><td>–</td><td className={seen.cut_off ? 'bad' : ''}>{vi(seen.cut_off, 1)} người</td></tr>
         <tr><th scope="row">Đổi sang lối khác</th><td>–</td><td>{vi(seen.rerouted, 1)} người</td></tr>
+        {seen.exposure && <ExposureRows seen={seen.exposure} />}
         <tr><th scope="row">Số lượt</th><td>{before?.stats ? before.stats.count + before.stats.stuck : 0}</td><td>{seen.runs}</td></tr>
       </tbody></table></div>
     {before?.old_core && <p className="note">Lượt không cháy chạy bằng phiên bản mô phỏng cũ, cần chạy lại trước khi so.</p>}
-    <p className="note">Người còn trong vùng cháy được đếm riêng, không coi là đã thoát và mô phỏng không kết luận họ ra sao. {NO_SMOKE}</p>
+    <p className="note">Người còn trong vùng cháy được đếm riêng, không coi là đã thoát và mô phỏng không kết luận họ ra sao. {seen.exposure ? WITH_SMOKE : NO_SMOKE}</p>
   </section>
 }
 

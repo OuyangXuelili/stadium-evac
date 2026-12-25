@@ -63,7 +63,7 @@ class Scenarios(Crowds):
         if body.people and body.people > capacity:
             raise HTTPException(422, f"Khán đài chỉ có {capacity} chỗ")
         return self.add(Scenario, version_id=key, name=body.name,
-                        blocked=situation.blocked, people=body.people or capacity,
+                        blocked=situation.blocked, people=capacity if body.people is None else body.people,
                         headcount_id=body.headcount_id, narrowed=narrowed or None,
                         incident=body.incident and body.incident.model_dump())
 
@@ -99,16 +99,18 @@ class Scenarios(Crowds):
         built = stand_of(spec)
         return door_plan(built, opened, people and [built.seats[p["seat"]] for p in people], dataset.seats(self.s, version.id))
 
-    def engine_input(self, key, priority=None):
+    def engine_input(self, key, priority=None, *, legacy=False):
         """Gói dữ liệu của một kịch bản, dựng từ các bảng đã chốt."""
         data = self.scenario(key)
         scenario, version = data["scenario"], data["version"]
-        crowd = dataset.people(self.s, self.find(Headcount, scenario.headcount_id).id) if scenario.headcount_id else None
+        head = self.find(Headcount, scenario.headcount_id) if scenario.headcount_id else None
+        crowd = head and dataset.people(self.s, head.id)
         with readable():
             return engine_input.build(
                 version.spec, scenario.blocked, scenario.people, crowd, crowd and counting.walkers(crowd),
                 crowd and dataset.seats(self.s, version.id), dataset.areas(self.s, version.id),
-                scenario.narrowed, scenario.incident, Priority(**priority) if priority else None)
+                scenario.narrowed, scenario.incident, Priority(**priority) if priority else None,
+                self.chairs(head, crowd) if head and not legacy else None)
 
     def guests(self, key, priority=None):
         """Từng người trong kịch bản: ghế, nhóm, mức ra và lối đề xuất. Lấy đúng gói dữ liệu engine nhận nên số người luôn khớp."""

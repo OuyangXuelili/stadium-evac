@@ -2,8 +2,8 @@
  * Nhận: mặt bằng, kết quả, tọa độ mét. Trả: màu, số, mã khu. */
 import type { Fallen, FireArea, Layout, Outcome, Point } from './api'
 
-/** Màu của một lối ra, dùng chung ở mọi trang */
-export const exitColor = (door: string) => `--e${((+door - 1) % 4) + 1}`
+/** Màu của một lối ra, dùng chung ở mọi trang. Ở cả tầng tên lối có mã khu đứng trước, như A-3 */
+export const exitColor = (door: string) => `--e${((+door.split('-').pop()! - 1) % 4) + 1}`
 /** Cùng một thang cho mọi thanh trên trang, để so bằng mắt được. */
 export const barEnd = (outcomes: (Outcome | undefined)[], limit = 0) =>
   Math.max(limit * 1.35, 60, ...outcomes.map((o) => (o?.stats?.total_time?.max ?? 0) * 1.05))
@@ -42,11 +42,28 @@ export function fallenArea(layout: Layout, f: Omit<Fallen, 'at'> | FireArea): Po
   const xs = 'aisle' in f ? span(aisles[f.aisle - 1]) : [f.left, f.right, ...aisles.map(span).filter(([l, r]) => l < f.right && r > f.left).flat()]
   const half = ys.length > 1 ? (ys[1] - ys[0]) / 2 : 0.4
   const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), ys[f.row_from - 1] - half, ys[Math.min(f.row_to, ys.length) - 1] + half]
+  const w = 'aisle' in f ? layout.wells[f.aisle - 1] : undefined
+  if (w && 'aisle' in f) {
+    const inner = w.width / 2 + 0.165
+    const outer = inner + w.side
+    const [low, high] = [Math.max(b, w.mouth), Math.min(t, w.landing)]
+    if (f.side) return low < high ? [f.side === 'trai' ? rect(w.x - outer, low, w.x - inner, high) : rect(w.x + inner, low, w.x + outer, high)] : []
+    return [[w.aisle / 2, b, Math.min(t, w.mouth)], [outer, low, high], [w.aisle / 2, Math.max(b, w.landing), t]]
+      .filter(([, y0, y1]) => y0 < y1).map(([half, y0, y1]) => rect(w.x - half, y0, w.x + half, y1))
+  }
   if ('left' in f && layout.wells.length) {
     const hit = passages(layout).filter(([x0, y0, x1, y1]) => x0 < f.right && x1 > f.left && y0 < t && y1 > b)
     return [rect(f.left, b, f.right, t), ...hit.map(([x0, y0, x1, y1]) => rect(x0, Math.max(y0, b), x1, Math.min(y1, t)))]
   }
   return [rect(l, b, r, t)]
+}
+
+/** Hàng ghế này ngang cầu thang, tức có hai lối phụ để chọn bên. */
+export function besideWell({ wells, seats }: Layout, f: Pick<Fallen, 'aisle' | 'row_from' | 'row_to'>) {
+  const ys = [...new Set(seats.map((p) => p[1]))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2)
+  const w = wells[f.aisle - 1]
+  const half = ys.length > 1 ? (ys[1] - ys[0]) / 2 : 0.4
+  return !!w && ys[f.row_from - 1] - half < w.landing && ys[Math.min(f.row_to, ys.length) - 1] + half > w.mouth
 }
 
 /** Vùng cháy cỡ w × số hàng quanh một điểm, không ra ngoài khán đài. */

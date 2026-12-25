@@ -80,14 +80,13 @@ export function Scenarios({ items, heads, product, me }: { items: ScenarioRow[];
               setFire(fire ? null : fireAround((sides[0] + sides[1]) / 2, middle, { kind: 'fire', left: 0, right: 4, row_from: 1, row_to: 4, at: 60, see: 10 }, sides, product.rows))
             }} />Cháy, chọn vùng trên mặt bằng</label>
             {fire && <FireFields value={fire} rows={product.rows} bounds={sides} onChange={setFire} />}
-            {product.layout.wells.length > 0 && <p className="note">Khu này chưa thử được vật rơi có đèn LED, vì cầu thang nằm giữa hàng ghế.</p>}
           </div> : <p className="note">Vùng cháy và vật rơi chỉ thử được ở khán đài mà mỗi lối bậc có hầm hoặc cầu thang riêng.</p>}
-          {product.layout.tunnels && !product.layout.wells.length && <div className="fire">
+          {product.layout.tunnels && <div className="fire">
             <label className="check"><input type="checkbox" checked={!!fallen} onChange={() => {
               setFire(null)
               setFallen(fallen ? null : { aisle: 1, row_from: middle, row_to: Math.min(product.rows, middle + 2), at: 120 })
             }} />Cháy, có vật từ trên cao rơi xuống lối bậc</label>
-            {fallen && <><FallenFields value={fallen} aisles={product.layout.aisles.length} rows={product.rows} onChange={setFallen} />
+            {fallen && <><FallenFields value={fallen} layout={product.layout} rows={product.rows} onChange={setFallen} />
               <label><span>Rơi sau hiệu lệnh (giây)</span><input type="number" min={1} max={1800} required value={fallen.at || ''} onChange={(e) => setFallen({ ...fallen, at: e.target.valueAsNumber || 0 })} /></label>
               <p className="note">Vùng đỏ trên hình là chỗ không đi qua được nữa. Khi chạy, trang so hai cách: có LED và không có LED.</p></>}
           </div>}

@@ -47,7 +47,7 @@ const busy = (options: Option[]) => (options.some(isActive) ? 3000 : 0)
 
 function Page({ path, me }: { path: string; me: Me }) {
   if (path === '/tai-khoan' && me.role === 'admin') return <Load<Member[]> path="/members">{(items, reload) => <Members items={items} me={me} reload={reload} />}</Load>
-  if (path === '/ca-tang') return <Load<TierData> path="/product/tier">{(data) => <WholeTier data={data} />}</Load>
+  if (path === '/ca-tang') return <Load<TierData> path="/product/tier">{(data) => <WholeTier data={data} me={me} />}</Load>
   if (path === '/phieu') return <Load<Option[]> path="/approvals">{(items) => <SheetList items={items} />}</Load>
   if (path === '/khan-gia') return <Load<Headcount[]> path="/headcounts">{(items, reload) => <Audience items={items} me={me} reload={reload} />}</Load>
   const id = path.match(/^\/kich-ban\/(\w+)$/)?.[1]

@@ -1,16 +1,21 @@
-"""Phần tình huống của một kịch bản: vùng cháy, vật rơi, cửa đóng bớt cánh, ai được ra trước, khu nào đi cửa nào.
+"""Phần tình huống của một kịch bản: vùng cháy (kèm khói, nhiệt nếu có số), vật rơi, cửa đóng bớt cánh, ai được ra trước, khu nào đi cửa nào.
 
 Nhận: vùng cháy hoặc chỗ vật rơi, bề rộng cửa còn lại, thứ tự ra. Trả: tình huống đã kiểm, hoặc lỗi 422."""
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_serializer, model_validator
 
-from evac import fire, incident as fallen
+from evac import exposure, fire, incident as fallen
 from evac.stand import Stand
 from evac.zones import crossing, exit_choices, suggest_plan, zone_of
 
 NEEDY = ("assisted", "wheelchair")
 MIN_DOOR = 0.8  # mét, cùng mức với evac/drawing.py
+
+
+def _without_empty(saved: dict, name: str) -> dict:
+    """Trường thêm sau mà để trống thì không ghi ra, để mã băm của kịch bản đã lưu từ trước không đổi."""
+    return {k: v for k, v in saved.items() if k != name or v}
 
 
 class Incident(BaseModel):
@@ -21,19 +26,63 @@ class Incident(BaseModel):
     row_from: int = Field(ge=1, le=100)
     row_to: int = Field(ge=1, le=100)
     at: float = Field(120, ge=1, le=1800)  # giây sau hiệu lệnh
+    side: Literal["", "trai", "phai"] = ""  # chỉ khu có cầu thang giữa hàng ghế: chặn một trong hai lối phụ cạnh cầu thang
+
+    @model_serializer(mode="wrap")
+    def brief(self, dump):
+        return _without_empty(dump(self), "side")
 
     def area(self, stand: Stand):
         return fallen.fallen_area(stand, self.for_engine())
 
     def for_engine(self, led: bool = False) -> fallen.Incident:
-        return fallen.Incident(**self.model_dump(), led=led)
+        return fallen.Incident(**{"side": self.side} | self.model_dump(), led=led)
 
     def aisles(self, stand: Stand) -> set[int]:
         return {self.aisle}
 
 
+class AirLevel(BaseModel):
+    """Đám cháy từ giây at tới mốc kế tiếp. Không có giá trị mặc định: số nào chưa có thì bỏ trống, phần đó không được tính."""
+    model_config = ConfigDict(extra="forbid")
+    at: float = Field(ge=0, le=1800)  # giây sau hiệu lệnh
+    power: float | None = Field(None, ge=0, le=1_000_000)  # kW
+    reach: float | None = Field(None, ge=0, le=500)  # mét, khói lan tới đâu tính từ mép vùng cháy
+    smoke: float | None = Field(None, ge=0, le=100)  # hệ số tắt của khói, 1/m
+    co: float | None = Field(None, ge=0, le=100_000)  # ppm
+    co2: float | None = Field(None, ge=0, le=100)  # % thể tích
+    o2: float | None = Field(None, ge=0, le=21)  # % thể tích
+
+
+class Air(BaseModel):
+    """Khói, khí độc, nhiệt của đám cháy, do người dùng nhập. source: số lấy từ đâu, bắt buộc ghi."""
+    model_config = ConfigDict(extra="forbid")
+    source: str = Field(min_length=3, max_length=300)
+    radiative: float | None = Field(None, gt=0, le=1)  # phần công suất thành bức xạ
+    levels: list[AirLevel] = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def check(self):
+        times = [v.at for v in self.levels]
+        if times != sorted(set(times)):
+            raise ValueError("Các mốc khói và nhiệt phải theo thứ tự thời gian, không trùng giây")
+        gases = [v for v in self.levels if any(x is not None for x in (v.smoke, v.co, v.co2, v.o2))]
+        if any(v.reach is None for v in gases):
+            raise ValueError("Có khói hoặc khí độc thì phải ghi khói lan tới bao nhiêu mét")
+        if any(v.co2 is not None and v.co is None for v in self.levels):
+            raise ValueError("CO2 chỉ dùng để tính cùng CO, hãy ghi cả CO")
+        if any(v.power for v in self.levels) and self.radiative is None:
+            raise ValueError("Có công suất cháy thì phải ghi bao nhiêu phần thành bức xạ")
+        if not gases and not any(v.power for v in self.levels):
+            raise ValueError("Phải có ít nhất một số về khói, khí độc hoặc công suất cháy")
+        return self
+
+    def for_engine(self) -> exposure.Air:
+        return exposure.Air(tuple(exposure.Level(**v.model_dump()) for v in self.levels), self.radiative)
+
+
 class Fire(BaseModel):
-    """Vùng cháy chọn trên mặt bằng, không đi qua được từ giây at. Chỉ là mất lối đi: không mô phỏng lửa lan, khói, nhiệt, ngạt."""
+    """Vùng cháy chọn trên mặt bằng, không đi qua được từ giây at. Lửa không lan. Có air thì tính thêm khói, khí độc và nhiệt."""
     model_config = ConfigDict(extra="forbid")
     kind: Literal["fire"]
     left: float  # mét, theo trục ngang của mặt bằng
@@ -42,12 +91,17 @@ class Fire(BaseModel):
     row_to: int = Field(ge=1, le=100)
     at: float = Field(60, ge=1, le=1800)  # giây sau hiệu lệnh
     see: float = Field(fire.SEE, ge=1, le=50)  # mét, tới gần chừng này thì biết lối đã bị chặn
+    air: Air | None = None
+
+    @model_serializer(mode="wrap")
+    def brief(self, dump):
+        return _without_empty(dump(self), "air")
 
     def area(self, stand: Stand):
         return fire.fire_area(stand, self.for_engine())
 
     def for_engine(self, led: bool = False) -> fire.Fire:
-        return fire.Fire(**self.model_dump(exclude={"kind"}))
+        return fire.Fire(**self.model_dump(exclude={"kind", "air"}), air=self.air and self.air.for_engine())
 
     def aisles(self, stand: Stand) -> set[int]:
         """Lối bậc của khu có cháy; cháy giữa hai lối thì lấy lối gần nhất."""
@@ -61,6 +115,11 @@ _HAZARD = TypeAdapter(Hazard)
 def hazard(saved: dict | None) -> Hazard | None:
     """Đọc lại sự cố đã lưu cùng kịch bản."""
     return _HAZARD.validate_python(saved) if saved else None
+
+
+def accounted(seen: dict) -> int:
+    """Số người không ra được vì chính sự cố: ở đúng chỗ, hết đường ra, không tự đi được vì khí độc. Còn lại là kẹt."""
+    return seen["hit"] + seen["cut_off"] + (seen.get("exposure") or {}).get("down", 0)
 
 
 class Narrowed(BaseModel):

@@ -228,4 +228,9 @@ circle.s0 { fill: var(--s0); } circle.s1 { fill: var(--s1); }
 .pick { fill: transparent; cursor: crosshair; }
 .groups button:disabled { opacity: 1; color: var(--ink2); border-style: dashed; cursor: default; }
 .fire { display: grid; gap: 12px; }
-.entry .check, .stack .fire .check { display: flex; flex-direction: row; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.entry .check, .stack label.check:has(input) { display: flex; flex-direction: row; gap: 8px; align-items: center; min-height: 32px; cursor: pointer; }
+.level { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; width: 100%; min-width: 0; margin: 0; padding: 12px 14px; border: 1px solid var(--rim); border-radius: 12px; }
+.level legend { padding: 0 6px; font-weight: 600; }
+.level label { color: var(--ink2); font-size: 15px; }
+.level input { width: 100%; }
+.level button { align-self: end; }

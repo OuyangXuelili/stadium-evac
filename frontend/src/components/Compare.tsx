@@ -160,8 +160,8 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
       return f ? [{ name: nameOf(option), slot, fps: f.fps, counts: f.frames }] : []
     })} />
 
-    {engineer && runs[0] && layout.tunnels && !layout.wells.length && !fire && <LedDesk scenario={runs[0].option.scenario_id} run={runs[0].run} now={Math.min(now, end)}
-      aisles={layout.aisles.length} rows={rowCount} order={order} onOrder={setOrder} />}
+    {engineer && runs[0] && layout.tunnels && !fire && <LedDesk scenario={runs[0].option.scenario_id} run={runs[0].run} now={Math.min(now, end)}
+      layout={layout} rows={rowCount} order={order} onOrder={setOrder} />}
     <GroupBehaviour runs={runs.map(({ option }) => ({ name: nameOf(option), option }))} picked={group} onPick={setGroup} />
     {group && <p className="note">Trên hình chỉ {GROUPS[group].toLowerCase()} được tô màu, các nhóm khác để nhạt.{runs.some((r) => loaded[r.run.id]?.frames[0]?.[0]?.length === 3) && ' Lượt chạy bằng phiên bản cũ chưa ghi nhóm nên không tô được.'}</p>}
     <h2>Điểm chết của mặt bằng</h2>

@@ -111,7 +111,7 @@ export function Scenario({ data, options, rows, me, reload }: {
   const [again, setAgain] = useState(false)
   return <>
     <a href="#/kich-ban">Mọi kịch bản</a>
-    <h1>{scenario.name}<small>{vi(scenario.people)} người được mô phỏng{layout.bays.length > 0 && `, thêm ${vi(layout.bays.reduce((n, b) => n + b.places, 0))} xe lăn có người đi cùng`}. {blockedText(scenario.blocked)}{narrowText(scenario.narrowed)}{fallenText(scenario.incident)}{headcount?.source === 'sample' && '. Dữ liệu giả lập'}</small></h1>
+    <h1>{scenario.name}<small>{vi(scenario.people)} người được mô phỏng{layout.bays.length > 0 && `, cộng xe lăn trong khoang`}. {blockedText(scenario.blocked)}{narrowText(scenario.narrowed)}{fallenText(scenario.incident)}{headcount?.source === 'sample' && '. Dữ liệu giả lập'}</small></h1>
     {stale && <p className="bad">Mặt bằng đã đổi. Kịch bản này chỉ để đối chiếu, không chạy hay duyệt được nữa.</p>}
     {outside > 0 && <p className="bad">Kết quả chưa gồm {vi(outside)} người dùng xe lăn và đi kèm. Xem phiếu hỗ trợ.</p>}
     {latest.length > 0 && <section className="verdicts">{latest.map((o) => <div key={o.id} className="lane big">

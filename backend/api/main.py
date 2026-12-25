@@ -14,7 +14,7 @@ from sqlalchemy import delete
 from api import feeds, intakes
 from services import auth
 from services.simulation import AnySpec, Situation, import_drawing, layout, stand_of, stats as stats
-from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, Workflow
+from services.workflow import Name, Reading, Report, RunInput, ScenarioInput, TierInput, Workflow
 from services import headcount as counting
 from services import dataset, queue
 from db import LoginSession, Option, Run, StandVersion, Venue, migrate, session
@@ -403,6 +403,22 @@ class Rejection(BaseModel):
 @api.post("/options/{key}/reject")
 def reject(w: Service, key: str, body: Rejection):
     return w.transition(key, "reject", body.reason.strip())
+
+
+@api.get("/product/tier/options")
+def tier_options(w: Service):
+    """Các phương án chạy chung cả tầng."""
+    return w.tier_options()
+
+
+@api.post("/product/tier/options", status_code=202)
+def run_tier(w: Service, body: TierInput):
+    return w.run_tier(body)
+
+
+@api.post("/product/tier/options/{key}/cancel")
+def cancel_tier(w: Service, key: str):
+    return w.cancel_tier(key)
 
 
 @api.get("/runs/{key}")

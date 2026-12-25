@@ -7,6 +7,7 @@ from time import time
 from fastapi import HTTPException
 
 from db import Headcount, StandVersion
+from evac.wheelchair import places
 
 from . import dataset, headcount as counting
 from .access import check
@@ -25,11 +26,18 @@ class Crowds(Stands):
         result = {c.name: getattr(item, c.name) for c in Headcount.__table__.columns if c.name != "people"}
         groups = item.groups or {}
         ready = item.chosen is not None
-        walking = len(counting.walkers(dataset.people(self.s, item.id))) if groups.get("wheelchair") and ready else sum(groups.values())
+        walking = sum(groups.values())
+        if groups.get("wheelchair") and ready:
+            people = dataset.people(self.s, item.id)
+            walking -= len(counting.left_waiting(people, self.chairs(item, people)))
         return result | {"total": sum(groups.values()) if ready else None,
                          "simulated": walking if ready else None,
                          "events": item.source in ("files", "sample", "api") and dataset.event_span(self.s, item.id),
                          "stale": current is not None and item.version_id != current}
+
+    def chairs(self, item, people):
+        """Số xe lăn chạy trong khoang theo lần chốt này, None là đầy khoang."""
+        return counting.in_bays(stand_of(self.find(StandVersion, item.version_id).spec), item.source, item.groups or {}, people)
 
     def create_headcount(self, name, source, files=None, counts=None, fill=False):
         require(self.actor, "engineer")
@@ -39,13 +47,32 @@ class Crowds(Stands):
                          name=name, source=source, created=time(), notes=[], chosen=None)
         dataset.fill_seats(self.s, version)
         if source in ("full", "mix"):
-            people = counting.full(built) if source == "full" else counting.mix(
-                built, counts, fill, dataset.classes(self.s, version.id))
+            # có khoang thì xe lăn ở trong khoang, không chiếm ghế nào của khán đài
+            groups = dict(counts or {})
+            bay = groups.pop("wheelchair", None) if source == "mix" and built.bays else None
+            if bay is not None and not 0 <= bay <= places(built):
+                raise HTTPException(422, f"Khoang xe lăn chỉ có {places(built)} chỗ")
+            if bay and not fill:
+                # Như mix không có khoang, người đi kèm nằm trong số người lớn đã đặt.
+                if groups.get("adult", 0) < bay:
+                    raise HTTPException(422, f"Cần ít nhất {bay} người lớn đi cùng xe lăn")
+                groups["adult"] -= bay
+            if source == "full":
+                people = counting.full(built)
+            elif bay and not fill and groups == {"adult": 0}:
+                people = []
+            else:
+                people = counting.mix(built, groups, fill, dataset.classes(self.s, version.id))
             item.chosen, item.groups = "full", counting.group_sizes(people)
+            if bay is not None:
+                item.groups["wheelchair"] = bay
+                if bay:
+                    item.groups["adult"] = item.groups.get("adult", 0) + bay
             item.notes = ["Số người từng nhóm do người lập kịch bản đặt, không phải khán giả thật"] if source == "mix" else ["Kín ghế, chia nhóm theo tỷ lệ trong nghiên cứu, chưa phải khán giả thật của sân"]
             self.s.add(item)
             self.s.flush()
-            dataset.save_audience(self.s, item, people, "share")
+            if people:
+                dataset.save_audience(self.s, item, people, "share")
         else:
             found = counting.count(built, files["tickets"], files.get("gate"), files.get("camera"),
                                    dataset.classes(self.s, version.id), files.get("events"))

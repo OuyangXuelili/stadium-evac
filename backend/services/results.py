@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from db import Approval, DATA, Headcount, Option, Run, Scenario, Stand, StandVersion, Venue
 from evac.audience import seat_labels
+from evac.wheelchair import filled
 from evac.zones import usual_exit, zone_of
 
 from . import dataset
@@ -89,23 +90,32 @@ class Results(Scenarios):
         data = self.scenario(option.scenario_id)
         scenario = data["scenario"]
         check(scenario.headcount_id, "Kịch bản này không có danh sách khán giả")
-        people = dataset.people(self.s, self.find(Headcount, scenario.headcount_id).id)
+        head = self.find(Headcount, scenario.headcount_id)
+        people = dataset.people(self.s, head.id)
         built = stand_of(data["version"].spec)
         labels = seat_labels(built)
         opened = [d for d in built.exits if d not in scenario.blocked]
         plan, rows = option.request.get("plan") or {}, []
+        chairs = self.chairs(head, people)
+        doors = iter(b["door"] for b in filled(built, chairs) for _ in range(b["places"]))
+        outside = 0
         for p in people:
             if p["group"] not in ("assisted", "wheelchair"):
                 continue
             x, y = built.seats[p["seat"]]
             chair = p["group"] == "wheelchair"
+            if chair:
+                door = next(doors, None)
+                outside += door is None
+                if door not in opened:
+                    door = None
+            else:
+                door = plan.get(zone_of(built, x, y)) or usual_exit(built, x, opened)
             rows.append({"seat": labels[p["seat"]], "need": p["group"],
                          "mate": labels[p["mate"]] if p["mate"] is not None else None,
-                         "exit": None if chair else plan.get(zone_of(built, x, y)) or usual_exit(built, x, opened),
-                         "staff": chair or p["mate"] is None})
+                         "exit": door, "staff": door is None or p["mate"] is None})
         rows.sort(key=lambda r: (r["need"] != "wheelchair", not r["staff"], r["seat"]))
-        return {"rows": rows, "staff": sum(r["staff"] for r in rows),
-                "outside": sum(r["need"] == "wheelchair" for r in rows)}
+        return {"rows": rows, "staff": sum(r["staff"] for r in rows), "outside": outside}
 
     def get_run(self, key):
         run = self.s.scalar(select(Run).join(Option).where(

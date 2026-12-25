@@ -21,10 +21,11 @@ from evac.audience import Person
 from evac.simulate import run as simulate
 from evac.drawing import stand_from
 from evac.viewer import analyse
-from evac.wheelchair import waiting
+from evac.wheelchair import places, waiting
 
 from db import DATA, Option, Run, engine, session
 
+from . import tier
 from .situation import hazard
 
 log = logging.getLogger(__name__)
@@ -108,13 +109,17 @@ def _execute(org: str, run_id: str, owner: str, request: dict, seed: int, db: Pa
             last = time.monotonic()
             save(org, run_id, owner, sim_time=sim_time, remaining=remaining)
 
+    if request.get("tier"):
+        done = tier.execute(request, seed, db, tier.film_of(run_id), progress)
+        return save(org, run_id, owner, status="done", sim_time=done["total_time"], remaining=done["remaining"], summary=done)
     stand = stand_from(request["spec"])
     opened = [d for d in stand.exits if d not in request["blocked"]]
     result = simulate(
         stand, opened, db, reroute=request["mode"] == "reroute", seed=seed,
         limit=TIME_LIMIT, plan=request["plan"], people=request["people"], on_progress=progress,
-        audience=[Person(**p) for p in request["audience"]] if request.get("audience") else None,
-        incident=hazard(request["incident"]).for_engine(led=request["mode"] == "led") if request.get("incident") else None)
+        audience=[Person(**p) for p in request["audience"]] if request.get("audience") is not None else None,
+        incident=hazard(request["incident"]).for_engine(led=request["mode"] == "led") if request.get("incident") else None,
+        chairs=request.get("chairs"))
     save(org, run_id, owner, sim_time=result.total_time, remaining=result.remaining)
     detail = analyse(stand, db, opened)
     marks = {}
@@ -139,7 +144,7 @@ def _execute(org: str, run_id: str, owner: str, request: dict, seed: int, db: Pa
         **marks,
         "incident": detail["incident"],
         "pairs": detail["pairs"],
-        "chairs": {"places": sum(b["places"] for b in stand.bays), "waiting": waiting(stand, opened)} if stand.bays else None,
+        "chairs": {"places": places(stand), "waiting": waiting(stand, opened, request.get("chairs"))} if stand.bays else None,
         "hotspots": detail["hotspots"],
         "cameras": detail["cameras"],
     })

@@ -1,4 +1,6 @@
 """Khoang xe lăn có lối phẳng riêng. Mặt bằng và vị trí khoang ở đây là giả định, chỉ để thử."""
+from dataclasses import replace
+
 import pytest
 
 from evac import cameras
@@ -8,7 +10,8 @@ from evac.fire import Fire
 from evac.incident import Incident
 from evac.simulate import run
 from evac.viewer import analyse
-from evac.wheelchair import waiting
+from evac.place import PlaceError
+from evac.wheelchair import filled, waiting
 from services.simulation import Drawing
 
 FEET = (3, 15)
@@ -82,6 +85,22 @@ def test_crowd_without_list_still_has_groups(stand, tmp_path):
     db = tmp_path / "a.sqlite"
     assert run(stand, ["1", "2"], db, people=20).evacuated == 24
     assert analyse(stand, db, ["1", "2"])["groups"]["wheelchair"]["people"] == 4
+
+
+def test_only_the_wheelchairs_that_came_are_simulated(stand, tmp_path):
+    """So xe theo ve, khong phai luc nao cung day khoang."""
+    audience = by_share(stand, list(range(0, len(stand.seats), 4)))
+    for came in (0, 3):
+        result = run(stand, ["1", "2"], tmp_path / f"{came}.sqlite", audience=audience, chairs=came)
+        assert result.evacuated == len(audience) + came and result.remaining == 0
+    assert waiting(stand, ["2"], 3) == 3 and waiting(stand, ["1", "2"], 3) == 0
+    with pytest.raises(PlaceError, match="4 chỗ"):
+        run(stand, ["1", "2"], tmp_path / "c.sqlite", audience=audience, chairs=5)
+
+
+def test_two_bays_fill_in_order(stand):
+    two = replace(stand, bays=(stand.bays[0] | {"places": 2}, stand.bays[0] | {"places": 4}))
+    assert [b["places"] for b in filled(two, 3)] == [2, 1] and [b["places"] for b in filled(two)] == [2, 4]
 
 
 @pytest.mark.parametrize("bay, message", [({"places": 20}, "không đủ chỗ"), ({"door": "9"}, "không có trong mặt bằng"),

@@ -273,7 +273,9 @@ def stats(runs: list[dict]) -> dict | None:
     return {
         "hotspots": combine(spots) if spots else None,
         "incident": {"runs": len(fallen), **{k: fmean(f[k] for f in fallen) for k in ("hit", "cut_off", "rerouted", "last_out")},
-                     "last_max": max(f["last_out"] for f in fallen)} if fallen else None,
+                     "last_max": max(f["last_out"] for f in fallen),
+                     "exposure": {k: fmean(f["exposure"][k] for f in fallen) for k in fallen[0]["exposure"]} if all(f.get("exposure") for f in fallen) else None,
+                     } if fallen else None,
         "chairs": next((d["chairs"] for d in done if d.get("chairs")), None),  # chỗ xe lăn, và bao nhiêu xe phải chờ nhân viên
         "count": len(good),
         "stuck": len(done) - len(good),

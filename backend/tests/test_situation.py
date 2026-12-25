@@ -1,6 +1,8 @@
-"""Moi kich ban trong timeline deu dung duoc goi du lieu, va goi do khop voi engine."""
+"""Nhận: kịch bản và vé giả định. Trả: kiểm tra gói dữ liệu và kết quả từ engine."""
+import hashlib
 import json
 from collections import Counter
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -13,6 +15,7 @@ from services import dataset, headcount as counting
 from services.engine_input import EngineInput
 from services.simulation import Drawing
 from services.situation import Incident, Priority, lane_of, narrow, rank
+from services.workflow import Workflow
 
 from .test_api import client, engineer, login, wait  # noqa: F401
 from .test_tunnels import tunnel_spec
@@ -234,6 +237,64 @@ def test_fire_area_before_and_after(client, version):  # noqa: F811
     assert all(len(p) == 4 for p in first) and Counter(p[3] for p in first)[GROUPS.index("child")] == groups["child"]["people"]
     for wrong in ({"row_to": 99}, {"right": left - 1}, {"right": 999}, {"kind": "smoke"}, {"at": 0}, {"see": 0}):
         assert scenario(client, version, head, incident=fire | wrong).status_code == 422
+
+
+def test_wheelchairs_come_from_the_tickets(client):  # noqa: F811
+    """Ve ghi bao nhieu xe lan thi engine nhan bay nhieu, qua so cho cua khoang thi phan du cho nhan vien."""
+    made, before = add_version(Drawing(**bay_spec()).model_dump(mode="json"))
+    try:
+        header = "ma_ve,khoi,hang,ghe,loai_ve,ho_tro,ma_ve_di_kem"
+        for riders, runs in ((0, 0), (2, 2), (6, 4)):
+            lines = [header, "A,1,1,1,nguoi_lon,,"]
+            for i in range(riders):
+                lines += [f"X{i},1,{i + 2},1,nguoi_lon,xe_lan,K{i}", f"K{i},1,{i + 2},2,nguoi_lon,,"]
+            files = {"tickets": ("ve.csv", "\n".join(lines), "text/csv")}
+            head = client.post("headcounts", data={"name": f"{riders} xe", "source": "files"}, files=files).json()
+            assert head["total"] == 1 + 2 * riders and head["simulated"] == 1 + 2 * runs, head
+            key = scenario(client, made, head).json()["id"]
+            found = pack(client, key)
+            assert found["chairs"] == runs and found["people"] == 1 and len(found["waiting"]) == 2 * (riders - runs)
+            done = wait(client, client.post(f"scenarios/{key}/runs", json={"mode": "nearest", "repeats": 1}).json()["id"])
+            run = done["runs"][0]
+            assert run["status"] == "done", run["error"]
+            assert run["summary"]["evacuated"] == 1 + runs and run["remaining"] == 0
+            sheet = client.get(f"options/{done['id']}/support").json()
+            assert sheet["staff"] == sheet["outside"] == riders - runs
+            assert sum(row["exit"] == "1" for row in sheet["rows"]) == runs
+            if riders == 0:
+                # Cùng danh sách vé, phương án lưu trước khi có trường chairs luôn chạy đầy khoang.
+                old = {k: v for k, v in found.items() if k != "chairs"}
+                text = json.dumps(old, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+                digest = hashlib.sha256(text.encode()).hexdigest()
+                assert digest != done["input_hash"] and EngineInput(**old).fingerprint() == digest
+                with db.session() as s:
+                    w = Workflow(s, SimpleNamespace(organization_id="initial", role="engineer"))
+                    option = SimpleNamespace(scenario_id=key, input_hash=digest, request=done["request"])
+                    assert w.job(option)["chairs"] is None
+        head = crowd(client, wheelchair=3)
+        mixed = pack(client, scenario(client, made, head).json()["id"])
+        assert mixed["chairs"] == 3 and head["simulated"] == head["total"] == mixed["people"] + 6
+        assert pack(client, scenario(client, made, crowd(client, wheelchair=0)).json()["id"])["chairs"] == 0
+        assert "chairs" not in pack(client, scenario(client, made, crowd(client, child=1)).json()["id"])
+        full = client.post("headcounts", data={"name": "Kín ghế", "source": "full"}).json()
+        assert "chairs" not in pack(client, scenario(client, made, full).json()["id"])
+        fixed = client.post("headcounts", data={"name": "Đặt nhóm", "source": "mix",
+                                               "groups": json.dumps({"adult": 3, "wheelchair": 2})}).json()
+        assert fixed["simulated"] == fixed["total"] == 5
+        assert pack(client, scenario(client, made, fixed).json()["id"])["people"] == 1
+        pair = "\n".join([header, "X,1,2,1,nguoi_lon,xe_lan,K", "K,1,2,2,nguoi_lon,,"])
+        head = client.post("headcounts", data={"name": "Một cặp", "source": "files"}, files={"tickets": ("ve.csv", pair, "text/csv")}).json()
+        key = scenario(client, made, head).json()["id"]
+        found = pack(client, key)
+        assert found["people"] == 0 and found["audience"] == [] and found["chairs"] == 1
+        done = wait(client, client.post(f"scenarios/{key}/runs", json={"mode": "nearest", "repeats": 1}).json()["id"])
+        assert done["runs"][0]["summary"]["evacuated"] == 1, done["runs"]
+        over = client.post("headcounts", data={"name": "qua", "source": "mix", "groups": json.dumps({"adult": 5, "wheelchair": 5})})
+        assert over.status_code == 422, over.text
+    finally:
+        with db.session() as s:
+            s.get(db.Organization, "initial").stand_id = before
+            s.commit()
 
 
 def test_wheelchair_bay_runs_from_the_web(client, version):  # noqa: F811

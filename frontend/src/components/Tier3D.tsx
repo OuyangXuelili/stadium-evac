@@ -2,14 +2,17 @@
  * Nhận: các khu kèm vị trí trên mặt bằng chung, khung hình của từng khu. Trả: khung 3D xoay được, nút góc nhìn từng khu. */
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import type { Frames, TierArea } from '../lib/api'
+import type { Frames, Hotspot, Incident, TierArea } from '../lib/api'
 import { vi } from '../lib/api'
-import { bayPlate, chairPlaces, css, openStage, overlay, paint, pitchSide, placePeople, putArea, standBody } from '../lib/scene3d'
+import { hazard, phaseOf } from '../lib/hazard3d'
+import { bayPlate, chairPlaces, css, free, openStage, overlay, paint, pitchSide, placePeople, putArea, standBody } from '../lib/scene3d'
 
 type People = Frames['frames'][number]
 const VIEWS = { back: 'Từ hành lang', pitch: 'Từ sân cỏ', top: 'Từ trên' }
 type View = keyof typeof VIEWS
-type Stage = { show: (people: (People | undefined)[]) => void; bays: (on: boolean) => void; spots: (on: boolean) => void; cameras: (on: boolean) => void; look: (view: View, area?: number) => void }
+type Stage = { show: (people: (People | undefined)[]) => void; bays: (on: boolean) => void; spots: (on: boolean) => void; cameras: (on: boolean) => void; look: (view: View, area?: number) => void
+  /** Sự cố của từng khu, vẽ lại khi vật rơi hoặc đèn đổi hướng */
+  incident: (all: (Incident | undefined)[], now: number) => void }
 
 /** Nhãn lớn đặt trên một khu, chữ đổi được. */
 function banner(color: string) {
@@ -29,7 +32,7 @@ function banner(color: string) {
   } }
 }
 
-function build(box: HTMLElement, areas: TierArea[]): { stage: Stage; dispose: () => void } {
+function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots?: Record<string, Hotspot[]>): { stage: Stage; dispose: () => void } {
   const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink2').trim()
   const parts = areas.map((a) => {
     const place = a.facts.place!
@@ -45,11 +48,11 @@ function build(box: HTMLElement, areas: TierArea[]): { stage: Stage; dispose: ()
   const view = openStage(box, left - 20, () => look('back'))
   const bays = new THREE.Group()
   const made = parts.map(({ a, place, base, left: l, right: r }) => {
-    const { group, height, seats, crowd } = standBody(a.layout, [], a.facts.slope ?? 0, ground - base, place.code.length > 1 ? place.code + ' ' : place.code)
+    const { group, height, seats, crowd } = standBody(a.layout, shut.filter((d) => d.startsWith(`${place.code}-`)).map((d) => d.slice(place.code.length + 1)), a.facts.slope ?? 0, ground - base, place.code.length > 1 ? place.code + ' ' : place.code)
     putArea(group, place, base)
     // nhãn lối ra lớn hơn vì đứng xa hơn
     group.traverse((o) => { if (o instanceof THREE.Sprite) o.scale.multiplyScalar(1.7) })
-    const spots = overlay(a.layout, height, [], 0, a.replay?.hotspots?.filter((h) => h.dead), place.code.length > 1 ? place.code + ' ' : place.code)
+    const spots = overlay(a.layout, height, [], 0, (hotspots ? hotspots[place.code] : a.replay?.hotspots)?.filter((h) => h.dead), place.code.length > 1 ? place.code + ' ' : place.code)
     // cả tầng chỉ hiện camera đếm người; camera bao quát xem ở từng kịch bản
     const cameras = overlay(a.layout, height, a.cameras.cameras.filter((c) => c.kind === 'count'), a.cameras.angle)
     spots.traverse((o) => { if (o instanceof THREE.Sprite) o.scale.multiplyScalar(1.7) })
@@ -91,8 +94,26 @@ function build(box: HTMLElement, areas: TierArea[]): { stage: Stage; dispose: ()
     view.aim(new THREE.Vector3((l + r) / 2, ground / 2, -(n + f) / 2),
       name === 'top' ? [0, 1, 0.001] : name === 'pitch' ? (p ? [0.05, 1, -0.75] : [0.08, 0.55, -1]) : [-0.08, 0.85, 0.9], distance, 260)
   }
+  let drawn = ''
+  let marks: THREE.Group[] = []
   return { stage: {
     look,
+    incident(all, now) {
+      const key = all.map((inc) => inc && phaseOf(inc, now)).join() + JSON.stringify(all.map((inc) => inc?.area))
+      if (key === drawn) return
+      drawn = key
+      for (const m of marks) {
+        m.removeFromParent()
+        free(m)
+      }
+      marks = all.flatMap((inc, i) => {
+        if (!inc) return []
+        const group = hazard(inc, phaseOf(inc, now), made[i].height, true)
+        made[i].group.add(group)
+        return [group]
+      })
+      view.draw()
+    },
     bays(on) {
       bays.visible = on
       view.draw()
@@ -117,21 +138,24 @@ function build(box: HTMLElement, areas: TierArea[]): { stage: Stage; dispose: ()
 }
 
 /** Nhiều khu trong một khung hình, mỗi khu ở đúng chỗ của nó trên mặt bằng chung. people: khung hình của từng khu, cùng thứ tự với areas. */
-export default function Tier3D({ areas, people, showBays, showSpots, showCameras, label }: { areas: TierArea[]; people: (People | undefined)[]; showBays: boolean; showSpots: boolean; showCameras: boolean; label: string }) {
+export default function Tier3D({ areas, people, showBays, showSpots, showCameras, shut, incidents, now, hotspots, label }: { areas: TierArea[]; people: (People | undefined)[]; showBays: boolean; showSpots: boolean; showCameras: boolean
+  /** Lối bị chặn, tên kèm mã khu. hotspots: chỗ ùn của lượt chạy chung, bỏ trống thì lấy theo từng khu */
+  shut: string[]; incidents: (Incident | undefined)[]; now: number; hotspots?: Record<string, Hotspot[]>; label: string }) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     try {
-      const made = build(box.current!, areas)
+      const made = build(box.current!, areas, shut, hotspots)
       stage.current = made.stage
       return made.dispose
     } catch { queueMicrotask(() => setFailed(true)) }
-  }, [areas])
-  useEffect(() => { stage.current?.show(people) }, [areas, people])
-  useEffect(() => { stage.current?.bays(showBays) }, [areas, showBays])
-  useEffect(() => { stage.current?.spots(showSpots) }, [areas, showSpots])
-  useEffect(() => { stage.current?.cameras(showCameras) }, [areas, showCameras])
+  }, [areas, shut, hotspots])
+  useEffect(() => { stage.current?.show(people) }, [areas, shut, hotspots, people])
+  useEffect(() => { stage.current?.bays(showBays) }, [areas, shut, hotspots, showBays])
+  useEffect(() => { stage.current?.spots(showSpots) }, [areas, shut, hotspots, showSpots])
+  useEffect(() => { stage.current?.cameras(showCameras) }, [areas, shut, hotspots, showCameras])
+  useEffect(() => { stage.current?.incident(incidents, now) }, [areas, shut, hotspots, incidents, now])
   if (failed) return <p className="error">Trình duyệt này không mở được 3D.</p>
   return <div className="stage tall">
     <div ref={box} className="canvas" role="img" aria-label={label} />

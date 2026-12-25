@@ -2,10 +2,10 @@
  * Nhận: mặt bằng, vị trí từng người, camera, điểm chết, sự cố. Trả: khung 3D xoay được. */
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { isFire } from '../lib/api'
 import type { CameraPlan, Frames, Hotspot, Incident, Layout, Plan } from '../lib/api'
+import { hazard, phaseOf } from '../lib/hazard3d'
 import { exitColor, zoneAt } from '../lib/scale'
-import { bayPlate, blockOf, blockSigns, chairPlaces, css, free, openStage, overlay, pitchSide, placePeople, sign, standBody } from '../lib/scene3d'
+import { bayPlate, blockOf, blockSigns, chairPlaces, css, free, openStage, overlay, pitchSide, placePeople, standBody } from '../lib/scene3d'
 import type { Height } from '../lib/scene3d'
 
 type Props = {
@@ -102,61 +102,6 @@ function build(box: HTMLElement, { layout, blocked, slope }: Pick<Props, 'layout
   return { stage, dispose: view.dispose }
 }
 
-/** Vùng cháy, vật rơi và đèn LED. Mũi tên lấy màu của lối đang chỉ tới; đèn ở phía bị chặn mà chưa đổi hướng thì tắt. */
-function hazard(inc: Incident, phase: Phase, height: Height, showLeds: boolean) {
-  const group = new THREE.Group()
-  const red = css('--bad')
-  const xs = inc.area.map((p) => p[0])
-  const ys = inc.area.map((p) => p[1])
-  const [l, r, b, t] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-  if (isFire(inc)) {
-    // tấm đỏ trong suốt nằm theo độ dốc, chỉ cho biết vùng không đi qua được, không phải hình ngọn lửa
-    const [h0, h1] = [b, t].map((y) => Math.max(height(l, y), height(r, y))) // giữa vùng có thể là lòng cầu thang, thấp hơn hàng ghế
-    const on = phase !== 'before'
-    const [deep, thick] = [Math.hypot(t - b, h1 - h0) / (t - b), on ? 1.1 : 0.08]
-    const shape = new THREE.Shape(inc.area.map(([x, y]) => new THREE.Vector2(x - (l + r) / 2, (y - (b + t) / 2) * deep)))
-    const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2), new THREE.MeshBasicMaterial({ color: css('--heat'), transparent: true, opacity: on ? 0.6 : 0.3, depthWrite: false }))
-    plate.position.set((l + r) / 2, (h0 + h1) / 2 + (on ? 0.6 : 0.15), -(b + t) / 2)
-    plate.rotation.x = Math.atan2(h1 - h0, t - b) - Math.PI / 2
-    const text = sign(on ? 'Vùng cháy' : 'Sẽ cháy', `#${css('--heat').getHexString()}`, 380)
-    text.position.set((l + r) / 2, Math.max(h0, h1) + 2.6, -(b + t) / 2)
-    group.add(plate, text)
-  } else if (phase !== 'before') {
-    // vị trí từng thanh cố định theo thứ tự, để hình không nhảy khi vẽ lại
-    const beam = new THREE.MeshStandardMaterial({ color: '#7d5a4a', roughness: 1 })
-    const n = Math.max(4, Math.round((t - b) * 3))
-    for (let i = 0; i < n; i++) {
-      const y = b + ((i + 0.5) / n) * (t - b)
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry((r - l) * 1.05, 0.16, 0.22), beam)
-      mesh.position.set((l + r) / 2, height((l + r) / 2, y) + 0.25 + 0.18 * (i % 3), -y)
-      mesh.rotation.set(0.2 * ((i % 2) * 2 - 1), 0.55 * (((i * 7) % 5) / 2 - 1), 0.22 * (((i * 3) % 5) / 2 - 1))
-      group.add(mesh)
-    }
-    const text = sign('Vật rơi', `#${red.getHexString()}`)
-    text.scale.set(3.6, 1.17, 1)
-    text.position.set((l + r) / 2, height((l + r) / 2, (b + t) / 2) + 2.6, -(b + t) / 2)
-    group.add(text)
-  }
-  if (showLeds) for (const lamp of inc.leds) {
-    const to = phase === 'lit' ? lamp.to : lamp.aisle
-    const off = phase === 'fallen' && lamp.shut
-    const [x, y] = lamp.at
-    const paint = new THREE.MeshBasicMaterial({ color: off ? css('--sit') : css(exitColor(String(to))) })
-    const side = lamp.side === 'trai' ? -0.12 : lamp.side === 'phai' ? 0.12 : 0
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.7, 0.14), paint)
-    strip.position.set(x + side, height(x, y) + 0.35, -y)
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.75, 4), paint)
-    arrow.position.set(x + side, height(x, y) + 1, -y)
-    // mũi tên nằm ngang: sang lối khác thì chỉ dọc hàng ghế, không thì chỉ xuống lối ra
-    if (to === lamp.aisle) arrow.rotation.x = Math.PI / 2
-    else arrow.rotation.z = to > lamp.aisle ? -Math.PI / 2 : Math.PI / 2
-    group.add(strip, arrow)
-  }
-  return group
-}
-
-type Phase = 'before' | 'fallen' | 'lit'
-
 function clear(s: Stage, group: THREE.Group) {
   s.scene.remove(group)
   free(group)
@@ -224,7 +169,7 @@ export default function Stand3D({ layout, blocked, slope, people, plan, cameras,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, shut, slope, cameras, marks])
 
-  const phase: Phase = !incident || now < incident.at ? 'before' : incident.lit != null && now >= incident.lit ? 'lit' : 'fallen'
+  const phase = phaseOf(incident, now)
   const key = incident && JSON.stringify([incident.area, incident.leds])
   useEffect(() => {
     const s = stage.current

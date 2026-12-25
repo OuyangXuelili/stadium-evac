@@ -4,13 +4,16 @@ Nhận: số đếm camera, chỗ vật rơi. Trả: số mới nhất, lệnh �
 import gzip
 import json
 from time import time
+from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from db import DATA, LiveCount, Option, Run, Scenario
+from evac.from_stand import to_place
 from evac.incident import Guide
+from evac.signs import guide_wells, where_people_go
 
 from .access import check, readable
 from .auth import audit, require
@@ -34,6 +37,7 @@ class Report(BaseModel):
     aisle: int
     row_from: int
     row_to: int
+    side: Literal["", "trai", "phai"] = ""
 
 
 class Live(Scenarios):
@@ -66,14 +70,16 @@ class Live(Scenarios):
         path = DATA / f"{body.run_id}.frames.json.gz"
         check(run and path.exists(), "Lượt chạy này chưa có dữ liệu chiếu lại")
         stand = stand_of(self.scene(data["scenario"], data["version"])[0])
+        opened = [d for d in stand.exits if d not in data["scenario"].blocked]
         with readable():
-            guide = Guide(stand, Incident(aisle=body.aisle, row_from=body.row_from, row_to=body.row_to,
-                                          at=max(1, body.at)).for_engine(led=True), None,
-                          [d for d in stand.exits if d not in data["scenario"].blocked])
+            fallen = Incident(aisle=body.aisle, row_from=body.row_from, row_to=body.row_to, side=body.side, at=max(1, body.at)).for_engine(led=True)
+            place = to_place(stand, opened) if stand.wells else None
+            guide = guide_wells(stand, fallen, place, None) if place else Guide(stand, fallen, None, opened)
         with gzip.open(path, "rt", encoding="utf-8") as f:
             film = json.load(f)
         frame = film["frames"][min(len(film["frames"]) - 1, int(body.at * film["fps"]))]
-        guide.signs = guide.choose({i: ((x, y), guide.cell(x)[0]) for i, (x, y, *_) in enumerate(frame)})
+        spots = [(x, y) for x, y, *_ in frame]
+        guide.signs = guide.choose(where_people_go(stand, place, spots) if place else {i: (p, guide.cell(p[0])[0]) for i, p in enumerate(spots)})
         data["scenario"].led_order = {"status": "proposed", "at": body.at, "people": len(frame), "by": None, **guide.report()}
         return data["scenario"].led_order
 
