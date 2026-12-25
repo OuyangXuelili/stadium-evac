@@ -1,17 +1,17 @@
 """Vật rơi từ trên cao chặn một khoảng lối bậc, và đèn LED chỉ đường đi vòng.
 
-Khi cháy, mái và thiết bị treo có thể rơi xuống. Khoảng bị vật rơi che là điểm chết do vật rơi: không ai
-đi qua được nữa. Ở đây chỉ mô phỏng việc mất lối đi, không mô phỏng lửa, khói hay nhiệt.
+Khi cháy, mái và thiết bị treo có thể rơi xuống. Khoảng bị vật rơi che thì không ai đi qua được nữa. Ở đây chỉ mô phỏng việc mất lối đi, không mô phỏng lửa, khói hay nhiệt.
 
 LED gắn hai bên lối bậc. Mỗi bên lối bậc, mỗi phía của chỗ rơi là một nhóm đèn chỉ về một lối bậc.
 Hướng được chọn bằng phép tính hàng chờ dưới đây; AI không tự nghĩ ra hướng đi.
+Guide dùng cho khán đài có hầm riêng ở từng lối bậc. Khán đài có cầu thang giữa hàng ghế dùng Signs ở signs.py.
 
 Nhận: chỗ vật rơi, lúc rơi, hướng đèn. Trả: đoạn lối bậc bị chặn, đường đi vòng."""
 import itertools
 import math
 from dataclasses import asdict, dataclass
 
-from shapely import Point, Polygon, box
+from shapely import Point, Polygon, box, unary_union
 
 from .hotspots import row_levels
 from .rerouting import FLOW_PER_METRE
@@ -35,6 +35,7 @@ class Incident:
     led: bool = True
     delay: float = DELAY
     follow: float = FOLLOW
+    side: str = ""  # "trai" hoặc "phai": chỉ một trong hai lối phụ cạnh cầu thang; bỏ trống là cả bề ngang lối
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -47,13 +48,30 @@ def fallen_area(stand: Stand, inc: Incident) -> Polygon:
         raise ValueError(f"Không có lối bậc {inc.aisle}")
     if not 1 <= inc.row_from <= inc.row_to <= len(levels):
         raise ValueError(f"Hàng ghế phải từ 1 đến {len(levels)}")
-    if stand.wells:
-        raise ValueError("Khán đài có cầu thang giữa hàng ghế chưa dùng được kịch bản vật rơi")
+    if inc.side not in ("", "trai", "phai"):
+        raise ValueError("Bên bị vật rơi chặn chỉ là trái hoặc phải")
     if not stand.tunnels:
         raise ValueError("Kịch bản vật rơi hiện chỉ dùng cho khán đài có hầm riêng ở từng lối bậc")
     left, _, right, _ = stand.aisles[inc.aisle - 1].bounds
     half = (levels[1] - levels[0]) / 2 if len(levels) > 1 else 0.4
-    return box(left - 0.01, levels[inc.row_from - 1] - half, right + 0.01, levels[inc.row_to - 1] + half)
+    low, high = levels[inc.row_from - 1] - half, levels[inc.row_to - 1] + half
+    if stand.wells:
+        return _on_well(stand.wells[inc.aisle - 1], low, high, inc.side)
+    if inc.side:
+        raise ValueError("Chỉ khán đài có cầu thang giữa hàng ghế mới có hai lối phụ để chọn bên")
+    return box(left - 0.01, low, right + 0.01, high)
+
+
+def _on_well(w, low: float, high: float, side: str) -> Polygon:
+    """Vật rơi quanh một cầu thang, từ độ cao low tới high. Ngang cầu thang thì lối gồm lòng thang và hai lối phụ."""
+    beside = max(low, w.mouth), min(high, w.landing)
+    if side:
+        if beside[0] >= beside[1]:
+            raise ValueError("Chỉ hàng ghế ngang cầu thang mới có hai lối phụ để chọn bên")
+        a, b = sorted((w.x + s * v for s in [-1 if side == "trai" else 1] for v in (w.inner, w.outer)))
+        return box(a - 0.01, beside[0], b + 0.01, beside[1])
+    parts = [(w.aisle / 2, low, min(high, w.mouth)), (w.outer, *beside), (w.aisle / 2, max(low, w.landing), high)]
+    return unary_union([box(w.x - half - 0.01, a, w.x + half + 0.01, b) for half, a, b in parts if a < b])
 
 
 def leds(stand: Stand) -> list[dict]:

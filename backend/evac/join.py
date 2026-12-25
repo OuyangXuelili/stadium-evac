@@ -64,6 +64,7 @@ def join(parts: list[Part], links: list[tuple[float, float, float, float]] = (),
         diem={k: v for m in moved for k, v in m.diem.items()}, doan={k: v for m in moved for k, v in m.doan.items()},
         dich={k: v for m in moved for k, v in m.dich.items()}, gia_lap=any(m.gia_lap for m in moved),
         moc=None, ve={"moc_tung_khu": {p.code: p.place.moc for p in parts}, "noi": [list(b) for b in links],
-                      "hang": sorted({q.cho[1] for m in moved for q in m.nguoi})})
+                      "hang": sorted({q.cho[1] for m in moved for q in m.nguoi}),
+                      "dat": {p.code: [p.x, p.y, p.turn] for p in parts}, "san": {p.code: m.vung for p, m in zip(parts, moved)}})
     check(whole)
     return whole

@@ -7,12 +7,14 @@ from pathlib import Path
 import numpy as np
 
 from .audience import PARAMS, Person, by_share
-from .core import DT, JAM_TIME, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
+from .core import DT, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
 from .core import run as run_place
 from .from_stand import to_place
 from .fire import Escape, Fire
 from .incident import Guide, Incident
 from .rerouting import choose_doors
+from .signs import guide_wells
+from .squeezing import JAM_TIME
 from .stand import Stand
 from .wheelchair import add_chairs
 from .zones import door_widths
@@ -26,7 +28,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         wall: float = WALL_PUSH, dt: float = DT, plan: dict[str, str] | None = None,
         people: int | None = None, audience: list[Person] | None = None,
         scale: float = SCALE, incident: Incident | Fire | None = None,
-        params: dict | None = None, way: str = "len", chair_speed: float | None = None,
+        params: dict | None = None, way: str = "len", chair_speed: float | None = None, chairs: int | None = None,
         on_progress: Callable[[float, int], None] | None = None) -> Result:
     """plan: {khu: cửa} theo phiếu phân luồng; khu không có trong phiếu đi cửa gần nhất.
     people: số khán giả, chọn ngẫu nhiên trong các ghế; bỏ trống = kín ghế.
@@ -34,6 +36,7 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
     incident: vật rơi chặn một khoảng lối bậc, hoặc vùng cháy, lúc đang chạy.
     params, way: xem to_place.
     chair_speed: mọi xe lăn đi đúng tốc độ này, bỏ trống thì rút theo tài liệu.
+    chairs: số xe lăn có mặt, bỏ trống thì đầy khoang.
     scale: 1 = không phóng to, chỉ dùng để đối chiếu."""
     if unknown := set((plan or {}).values()) - set(open_exits):
         raise ValueError(f"Phieu phan luong dung cua khong mo: {sorted(unknown)}")
@@ -49,10 +52,12 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         audience = by_share(stand, None if people is None or people >= len(stand.seats) else [int(i) for i in picked])
     place = to_place(stand, open_exits, audience, seats, plan, params, way)
     if stand.bays:
-        place = add_chairs(place, stand, seed, chair_speed)
+        place = add_chairs(place, stand, seed, chair_speed, chairs)
     guide = None
     if isinstance(incident, Fire):
         guide = Escape(stand, incident, place)
+    elif incident and stand.wells:
+        guide = guide_wells(stand, incident, place, np.random.default_rng(seed + 10_000))
     elif incident:
         guide = Guide(stand, incident, np.random.default_rng(seed + 10_000), open_exits)
     doors = {d: (stand.exits[d].centroid.x, -stand.depth) for d in open_exits}

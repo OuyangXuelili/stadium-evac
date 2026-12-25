@@ -1,4 +1,4 @@
-"""Nguoi khu nay sang loi ra cua khu khac. Mat bang o day la gia dinh, chi de thu."""
+"""Nhận: hai khu giả định nối bằng hành lang. Trả: kiểm tra việc đổi lối và kết quả từng khu."""
 from dataclasses import replace
 
 import numpy as np
@@ -6,12 +6,13 @@ import pytest
 from shapely import Polygon, box
 
 from evac.audience import by_share
+from evac.core import RADIUS
 from evac.crossing import Blocked, chair_goals, close_doors, with_corridor
 from evac.drawing import stand_from
 from evac.from_stand import to_place
 from evac.join import Part, join
 from evac.place import PlaceError
-from evac.tier import run_tier, thin
+from evac.tier import Closure, run_tier, thin
 from evac.wheelchair import add_chairs
 
 from .test_wheelchair import bay_spec
@@ -67,10 +68,27 @@ def test_joint_run_counts_who_crossed(tier, tmp_path):
     assert a["last_out"] > free["areas"]["A"]["last_out"]
 
 
+def test_sample_can_leave_an_area_empty(tier, tmp_path):
+    people = [next(p for p in tier.nguoi if p.khu.startswith(code) and p.di_cung is None) for code in ("A-", "B-")]
+    done = run_tier(replace(tier, nguoi=people), tmp_path / "sample.sqlite", seed=3, share=0.1)
+    assert done["people"] == done["areas"]["A"]["people"] == 1
+    assert done["areas"]["B"] == {"people": 0, "remaining": 0, "to_other": 0, "last_out": 0.0,
+                                  "limit": tier.ve["moc_tung_khu"]["B"]}
+
+
+def test_blocked_area_hits_the_edge_of_a_wheelchair(tmp_path):
+    tier = two(bays=True)
+    chair = next(p for p in tier.nguoi if p.than)
+    x, y = chair.cho
+    area = box(x - RADIUS, y + (RADIUS + chair.than) / 2, x + RADIUS, y + chair.than)
+    done = run_tier(tier, tmp_path / "edge.sqlite", share=0.1, closure=Closure(area, 0))
+    assert done["incident"]["hit"] == 1 and done["remaining"] == 1
+
+
 def test_fire_on_a_stair_sends_people_around(tmp_path):
     """Chay loi bac A-2 luc 5 giay: khong ai con di qua vung chay, nguoi khong ra duoc chi la nguoi trong vung hoac bi co lap."""
     tier = two(full_rows=True)
-    done = run_tier(tier, tmp_path / "a.sqlite", share=0.5, fire=(14.3, 1.5, 15.7, 3.5), at=5.0)
+    done = run_tier(tier, tmp_path / "a.sqlite", share=0.5, closure=Closure(box(14.3, 1.5, 15.7, 3.5), 5.0))
     incident = done["incident"]
     assert incident["rerouted"] > 0 and done["remaining"] == incident["hit"] + incident["cut_off"]
     with pytest.raises(PlaceError, match="nằm trên mặt bằng"):

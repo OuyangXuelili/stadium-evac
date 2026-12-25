@@ -7,6 +7,8 @@ Nhận: vùng đi được, người, đích, tính bằng mét và giây. Trả
 from importlib.metadata import version
 from types import SimpleNamespace
 
+import math
+
 import jupedsim as jps
 import shapely
 from shapely import affinity
@@ -52,6 +54,7 @@ class Crowd:
 
     def __init__(self, area, dt: float, scale: float = 1, out=None, every: int = 1):
         self.k, self.floor, self.points, self.exits = scale, area, [], []
+        self.open = area  # phần sàn còn đi được, nhỏ đi sau close_area
         self.writer = _Writer(area, scale, output_file=out, every_nth_frame=every) if out else None
         self.sim = jps.Simulation(
             model=jps.CollisionFreeSpeedModelV2(), geometry=enlarge(area, scale), dt=dt,
@@ -89,6 +92,7 @@ class Crowd:
         rest = self.floor.difference(shapely.unary_union([area, *(e.buffer(0.05) for e in lost)]))
         parts = sorted(getattr(rest, "geoms", [rest]), key=lambda g: -g.area)
         main, bits = parts[0], parts[1:]
+        self.open = main
         # điểm nằm đúng trên mép cũng bị coi là ở ngoài nên phải nằm hẳn bên trong 2 cm
         inner = shapely.unary_union([g.buffer(-0.02) for g in parts])
         loose = [shapely.Point(p) for p in self.points]
@@ -123,11 +127,30 @@ class Crowd:
     def send(self, person: int, route) -> None:
         self.sim.switch_agent_journey(person, *route)
 
+    def step_aside(self, person: int, x: float, y: float):
+        """Tạm đứng sang chỗ này. Trả về thứ cần đưa lại cho resume() để đi tiếp đường cũ."""
+        agent = self.sim.agent(person)
+        before, side = (agent.journey_id, agent.stage_id), self.point_route(x, y, 0.02)
+        self.send(person, side)
+        return before, side[0]
+
+    def resume(self, person: int, kept) -> None:
+        before, side = kept
+        if self.sim.agent(person).journey_id == side:  # trong lúc đứng nép mà đã được chỉ đường khác thì đi đường đó
+            self.send(person, before)
+
     def _real(self, position):
         return position[0] / self.k, position[1] / self.k
 
     def place(self, person: int) -> tuple[float, float]:
         return self._real(self.sim.agent(person).position)
+
+    def heading(self, person: int) -> tuple[float, float, float]:
+        """Hướng từ chỗ đứng tới điểm đang đi tới (vectơ đơn vị), và còn cách điểm đó bao nhiêu mét."""
+        agent = self.sim.agent(person)
+        dx, dy = agent.target[0] - agent.position[0], agent.target[1] - agent.position[1]
+        far = math.hypot(dx, dy) or 1.0
+        return dx / far, dy / far, far / self.k
 
     def places(self) -> dict[int, tuple[float, float]]:
         return {a.id: self._real(a.position) for a in self.sim.agents()}

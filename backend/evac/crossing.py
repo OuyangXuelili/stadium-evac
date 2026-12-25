@@ -11,8 +11,9 @@ from dataclasses import replace
 
 from shapely import LineString, Point, Polygon, unary_union
 
-from .detour import Detour
+from .detour import Detour, News, turn_back
 from .engine import overlaps
+from .exposure import Air, nearby
 from .fire import SEE
 from .place import Diem, Doan, Place, PlaceError, check
 
@@ -102,20 +103,23 @@ def close_doors(place: Place, shut: list[str], levels: list[float] | None = None
     return moved
 
 
+def on_floor(place: Place, area: Polygon, at: float) -> None:
+    if not math.isfinite(at) or at < 0 or area.is_empty or not place.area.intersects(area):
+        raise PlaceError("Vùng bị chặn phải nằm trên mặt bằng và bắt đầu từ giây 0 trở đi")
+
+
 class Blocked:
     """Một vùng sàn không đi qua được nữa từ giây `at`. Lõi hỏi hàm này mỗi 2 giây: ai đổi sang đường nào, kể cả sang khu khác.
     Giống Escape của fire.py nhưng chỉ cần Place, nên dùng được cho mặt bằng đã ghép."""
 
-    def __init__(self, place: Place, area: Polygon, at: float, see: float = SEE, levels: list[float] | None = None):
-        if not math.isfinite(at) or at < 0 or area.is_empty or not place.area.intersects(area):
-            raise PlaceError("Vùng bị chặn phải nằm trên mặt bằng và bắt đầu từ giây 0 trở đi")
-        self.area, self.at, self.see = area, at, see
+    def __init__(self, place: Place, area: Polygon, at: float, see: float = SEE, levels: list[float] | None = None, air: Air | None = None):
+        on_floor(place, area, at)
+        self.area, self.at, self.see, self.air, self.news = area, at, see, air, News()
         self.chairs, self.detour = chair_goals(place), Detour(for_walkers(place), area, levels or rows_of(place))
 
     def __call__(self, people: dict[int, tuple], time: float) -> dict[int, tuple]:
-        near = {a: (p, parts) for a, (p, goal, parts) in people.items() if goal not in self.chairs and self.area.distance(Point(p)) <= self.see}
-        found = {a: self.detour.find(*p) for a, (p, parts) in near.items() if self.detour.cut(*p, parts)}
-        return {a: way for a, way in found.items() if way}
+        walking = {a: v for a, v in people.items() if v[1] not in self.chairs}
+        return turn_back(self.detour, self.news, walking, lambda p: nearby(self.area, p, self.see, self.air, time))
 
     def report(self) -> dict:
         return {"kind": "fire", "at": self.at, "see": self.see, "area": [list(p) for p in self.area.exterior.coords],

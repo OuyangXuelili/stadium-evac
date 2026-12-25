@@ -14,7 +14,34 @@ from .place import Place
 
 NEAR = 0.05  # mét, sai số khi hỏi một đường thẳng có nằm trọn trên sàn không
 INSET = 0.3  # mét: điểm rẽ vào một lối phải nằm sâu trong lối chừng này, không thì tới nơi mà chưa được tính là đã vào
+TELL = 2.0  # mét, giả định: người quay lại đi ngang trong khoảng này thì báo cho người đang đi tới biết lối đã bị chặn.
+# Không có điều này thì hai dòng người đi ngược chiều kẹt cứng trong một hàng ghế: người chưa biết cứ đẩy tới
+WALKED = 1.0  # mét, giả định: quay lại và đi được chừng này thì người khác mới nhìn ra là đang quay lại
 LINK = 2.0  # mét: hết đoạn này sang đầu đoạn kia gần hơn mức này và không vướng gì thì coi là nối nhau, ví dụ ở chỗ rẽ
+
+
+class News:
+    """Tin lối bị chặn truyền miệng: người đã quay lại và đi được một đoạn thì báo cho người họ gặp."""
+
+    def __init__(self):
+        self.turned = {}  # {người đã đổi đường: chỗ đứng lúc đổi}
+
+    def hear(self, people: dict[int, tuple]) -> None:
+        """people như lõi đưa vào. Gọi một lần mỗi lượt hỏi, trước khi dùng told()."""
+        self.tellers = [people[a][0] for a, was in self.turned.items() if a in people and math.dist(people[a][0], was) >= WALKED]
+
+    def told(self, spot) -> bool:
+        return any(math.dist(spot, other) <= TELL for other in self.tellers)
+
+
+def turn_back(detour: "Detour", news: News, people: dict[int, tuple], knows) -> dict[int, tuple]:
+    """{người: đường mới} cho ai đang đi về phía bị chặn và đã biết: tự thấy (knows) hoặc gặp người quay lại."""
+    news.hear(people)
+    out = {}
+    for a, (spot, _, parts) in people.items():
+        if (knows(spot) or news.told(spot)) and detour.cut(*spot, parts) and (way := detour.find(*spot)):
+            news.turned[a], out[a] = spot, way
+    return out
 
 
 class Detour:
@@ -68,7 +95,8 @@ class Detour:
         """(chỗ gặp đường tim kéo dài, chỗ gần nhất nằm trong lối) khi đi ngang từ (x, y) vào đoạn này."""
         track = self.tracks[name]
         (x0, y0), (x1, y1) = track[1:3] if len(track) > 2 else track
-        t = ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2)
+        long = (x1 - x0) ** 2 + (y1 - y0) ** 2
+        t = ((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / long if long else 0.0  # đoạn quá ngắn thì hai đầu trùng nhau ở giữa
         at = lambda v: (x0 + v * (x1 - x0), y0 + v * (y1 - y0))  # noqa: E731
         return at(t), at(min(1.0, max(0.0, t)))
 
@@ -81,7 +109,12 @@ class Detour:
         return self.area.intersects(LineString(line))
 
     def find(self, x: float, y: float) -> tuple[tuple[float, float], tuple[str, ...], str] | None:
-        """(điểm đi tới đầu tiên, các đoạn, đích) nhanh nhất mà không qua vùng bị chặn. Không có thì None.
+        """(điểm đi tới đầu tiên, các đoạn, đích) nhanh nhất mà không qua vùng bị chặn. Không có thì None."""
+        best = self.search(x, y)
+        return best and best[1]
+
+    def search(self, x: float, y: float) -> tuple[float, tuple] | None:
+        """(quãng đường quy ra mét đường phẳng, đường như find trả về). Không có thì None.
         Đoạn đầu phải có đường bao, không thì lõi không biết lúc nào người đã vào đoạn."""
         best = None
         for name, (later, way, goal) in self.after.items():
@@ -97,4 +130,4 @@ class Detour:
                 if (self.floor.covers(walk) if walk.length else self.floor.covers(Point(x, y))) and not self.area.intersects(LineString(rest)):
                     best = cost, (spot, (name, *way), goal)
                     break
-        return best and best[1]
+        return best

@@ -93,19 +93,39 @@ def rng_for(seed: int, bay: int):
     return np.random.default_rng([seed, 1000 + bay])
 
 
-def waiting(stand: Stand, open_exits) -> int:
+def places(stand: Stand) -> int:
+    return sum(b["places"] for b in stand.bays)
+
+
+def filled(stand: Stand, count: int | None = None) -> list[dict]:
+    """Các khoang, "places" là số xe có mặt. count: tổng số xe, bỏ trống thì đầy khoang.
+    Vé không ghi xe nào ở khoang nào nên xếp đầy khoang trước rồi mới sang khoang sau, đây là giả định."""
+    if count is None:
+        return list(stand.bays)
+    if not 0 <= count <= places(stand):
+        raise PlaceError(f"Có {count} xe lăn nhưng các khoang chỉ có {places(stand)} chỗ")
+    out = []
+    for b in stand.bays:
+        here = min(count, b["places"])
+        out.append(b | {"places": here})
+        count -= here
+    return out
+
+
+def waiting(stand: Stand, open_exits, count: int | None = None) -> int:
     """Số xe lăn phải chờ nhân viên tại khoang vì lối không bậc của khoang bị đóng."""
-    return sum(b["places"] for b in stand.bays if b["door"] not in open_exits)
+    return sum(b["places"] for b in filled(stand, count) if b["door"] not in open_exits)
 
 
-def add_chairs(place: Place, stand: Stand, seed: int, slow: float | None = None) -> Place:
-    """Thêm các khối xe lăn vào nơi sơ tán đã có khán giả. Khoang có lối ra bị đóng thì không thêm, xem waiting()."""
+def add_chairs(place: Place, stand: Stand, seed: int, slow: float | None = None, count: int | None = None) -> Place:
+    """Thêm các khối xe lăn vào nơi sơ tán đã có khán giả. Khoang có lối ra bị đóng thì không thêm, xem waiting().
+    count: số xe có mặt, bỏ trống thì đầy khoang."""
     if place.nguoi and place.nguoi[0].nhom is None:
         raise PlaceError("Khoang xe lăn cần danh sách khán giả có chia nhóm")
     points, parts, goals, people = dict(place.diem), dict(place.doan), dict(place.dich), []
     params = place.thong_so
-    for n, b in enumerate(stand.bays, 1):
-        if b["door"] in place.chan:
+    for n, b in enumerate(filled(stand, count), 1):
+        if b["door"] in place.chan or not b["places"]:
             continue
         name, rear, middle = f"xe-lan-{n}", b["rear"], b["lane"] + b["lane_width"] / 2
         left, _, right, line = stand.exits[b["door"]].bounds

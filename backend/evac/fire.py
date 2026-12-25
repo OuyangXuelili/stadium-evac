@@ -1,15 +1,16 @@
 """Vùng cháy trên khán đài: từ giây đã chọn không ai đi qua được, người chưa ra phải tìm lối khác.
 
-Chỉ mô phỏng việc mất lối đi. KHÔNG mô phỏng lửa lan, khói, nhiệt hay ngạt vì chưa có nguồn số liệu. Vùng cháy đứng yên.
-Người còn trong vùng lúc bắt đầu chặn được đếm riêng, không kết luận họ ra sao: muốn kết luận phải có liều khói tích lũy (FED), như FDS+Evac.
+Vùng cháy đứng yên, không mô phỏng lửa lan. Khói, khí độc và nhiệt chỉ tính khi người dùng nhập số của đám cháy, xem exposure.py.
+Người còn trong vùng lúc bắt đầu chặn được đếm riêng, không kết luận họ ra sao.
 Muốn thay bằng mô hình cháy khác thì viết một lớp có cùng at, area, cách gọi và report() như Escape; lõi (core.py) giữ nguyên.
 
 Nhận: vùng cháy trên mặt bằng, lúc bắt đầu chặn. Trả: ai phải đổi sang lối nào, và vùng bị chặn để vẽ."""
 from dataclasses import asdict, dataclass
 
-from shapely import Point, Polygon, box, unary_union
+from shapely import Polygon, box, unary_union
 
-from .detour import Detour
+from .detour import Detour, News, turn_back
+from .exposure import Air, nearby
 from .hotspots import row_levels
 from .place import Place
 from .stairwell import passages
@@ -28,6 +29,7 @@ class Fire:
     row_to: int
     at: float  # giây sau hiệu lệnh
     see: float = SEE  # mét
+    air: Air | None = None  # số liệu khói và nhiệt người dùng nhập, bỏ trống thì chỉ tính mất lối đi
 
 
 def aisles_hit(stand: Stand, fire: Fire) -> list[int]:
@@ -61,11 +63,11 @@ class Escape:
 
     def __init__(self, stand: Stand, fire: Fire, place: Place | None = None):
         """place: mặt bằng đã đổi sang định dạng chung, để biết lối nào đang đóng. Bắt buộc với khán đài có cầu thang giữa hàng ghế."""
-        self.stand, self.fire, self.at, self.area = stand, fire, fire.at, fire_area(stand, fire)
+        self.stand, self.fire, self.at, self.air, self.area = stand, fire, fire.at, fire.air, fire_area(stand, fire)
         self.left, self.low, self.right, self.high = self.area.bounds
         self.levels, self.hit = [float(v) for v in row_levels(stand)], set(aisles_hit(stand, fire))
         self.shut = set(place.chan) if place else set()
-        self.detour = Detour(place, self.area, self.levels) if stand.wells else None
+        self.detour, self.news = Detour(place, self.area, self.levels) if stand.wells else None, News()
 
     def ways(self, x: float, y: float) -> tuple[float, list[int]]:
         """Hàng ghế để đi ngang, và các lối bậc tới được từ đó mà không phải qua vùng cháy."""
@@ -85,14 +87,12 @@ class Escape:
         """people: {người: (chỗ đứng, đích, các đoạn còn phải đi)}.
         Trả {người: (điểm vào lối bậc, các đoạn, đích)} cho những người đổi hướng lúc này."""
         if self.detour:
-            near = {a: (p, parts) for a, (p, _, parts) in people.items() if self.area.distance(Point(p)) <= self.fire.see}
-            found = {a: self.detour.find(*p) for a, (p, parts) in near.items() if self.detour.cut(*p, parts)}
-            return {a: way for a, way in found.items() if way}
+            return turn_back(self.detour, self.news, people, lambda p: nearby(self.area, p, self.fire.see, self.air, time))
         out, lanes = {}, self.stand.lanes
         for a, ((x, y), goal, *_) in people.items():
             if goal not in self.stand.exits:  # xe lăn đi lối phẳng riêng
                 continue
-            if y <= 0 or self.area.distance(Point(x, y)) > self.fire.see:
+            if y <= 0 or not nearby(self.area, (x, y), self.fire.see, self.air, time):
                 continue
             row, ways = self.ways(x, y)
             if int(goal) in ways or not ways:
@@ -102,5 +102,5 @@ class Escape:
         return out
 
     def report(self) -> dict:
-        return {"kind": "fire", **asdict(self.fire), "aisles": sorted(self.hit), "area": [list(p) for p in self.area.exterior.coords],
+        return {"kind": "fire", **{k: v for k, v in asdict(self.fire).items() if k != "air"}, "aisles": sorted(self.hit), "area": [list(p) for p in self.area.exterior.coords],
                 "lit": None, "leds": [], "power": None, "obeyed": 0, "asked": 0}

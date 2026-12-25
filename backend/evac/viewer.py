@@ -17,7 +17,8 @@ STUCK = 0.2  # m/s, chậm hơn mức này coi như đang đứng chờ
 APART = 5.0  # mét, giả định: xa hơn mức này coi như lạc người đi cùng
 
 
-def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
+def moving(db: Path):
+    """(quỹ đạo, từng người ở từng khung hình kèm cột stuck: 0 đang đi, 1 đứng chờ, 2 còn ngồi, ghi chú của lượt, số khung mỗi giây)."""
     traj = pedpy.load_trajectory_from_jupedsim_sqlite(trajectory_file=db)
     fps = traj.frame_rate
     speed = pedpy.compute_individual_speed(
@@ -31,6 +32,11 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     reaction = {int(k): v for k, v in notes["reaction"].items()}
     # 2 = còn ngồi, chưa phản ứng; không tính vào thời gian đứng chờ
     data.loc[data.frame / fps < data.id.map(reaction), "stuck"] = 2
+    return traj, data, notes, fps
+
+
+def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
+    traj, data, notes, fps = moving(db)
 
     # mật độ 2 m cuối ngay trước chỗ nghẽn: chân lối bậc nếu có hầm riêng, không thì trước cửa
     peak, peak_door = 0.0, ""
@@ -64,7 +70,7 @@ def analyse(stand: Stand, db: Path, open_exits: list[str]) -> dict:
     left_at = sorted(last)
     d = data[data.stuck == 1]
     ends = traj.data.sort_values("frame").groupby("id").last()
-    stuck_at = [(float(ends.x[a]), float(ends.y[a])) for a in notes["stuck"] if a not in notes.get("hit", [])]
+    stuck_at = [(float(ends.x[a]), float(ends.y[a])) for a in notes["stuck"] if a not in notes.get("hit", []) + notes.get("down", [])]
     when, door_of = cameras.crossings(stand, traj.data.frame, traj.data.id, traj.data.x, traj.data.y, fps)
     crossed = {}
     for a, t in when.items():

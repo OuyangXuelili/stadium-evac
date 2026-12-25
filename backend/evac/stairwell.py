@@ -191,3 +191,10 @@ def route(wells, walkable: Polygon, x: float, y: float, door: str) -> tuple[tupl
     if level == "mieng":
         return (w.x, w.wall + 0.4), [f"thang-{k}"]
     return (w.x, y), [f"duoi-{k}", f"thang-{k}"]
+
+
+def parts_at(wells, walkable: Polygon, x: float, y: float, door: str) -> list[str]:
+    """Các đoạn còn phải qua của một người đang ở giữa đường, không chỉ người còn ngồi ghế."""
+    if any(abs(x - w.x) <= w.width / 2 and w.wall < y <= w.back for w in wells):  # đã vào lòng cầu thang
+        return [f"thang-{min(range(len(wells)), key=lambda i: abs(wells[i].x - x)) + 1}"]
+    return route(wells, walkable, x, y, door)[1]
