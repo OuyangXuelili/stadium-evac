@@ -72,26 +72,65 @@ k(n) = t'(0,95; n−1; z(0,95) × √n) ÷ √n                            t' l�
 
 **Ví dụ:** 10 lượt, trung bình 400 giây, s = 8 giây. Thời gian nghiệm thu là 400 + 6,99 × 8 = 456 giây, trong mốc 480 nên đạt. Nếu s = 15 giây thì ra 505 giây, chưa kết luận được và phải chạy thêm.
 
+### Vì sao bắt đầu ở 10 lượt
+
+Mỗi lượt là một lần sơ tán với tốc độ và lúc đứng dậy khác nhau, nên vài lượt đầu có thể tình cờ nhanh hoặc chậm. NIST không quy định số lượt ít nhất. Nhóm chọn 10 vì hai lý do:
+
+- **Ít hơn 10 thì chưa biết các lượt chênh nhau bao nhiêu.** Khi đó công thức phải cộng phần dự phòng rất lớn: 5 lượt là 10,09 lần độ lệch chuẩn, 10 lượt còn 6,99 lần.
+- **Đủ cặp để so hai cách đi.** Phiếu phải nhanh hơn ở cả 10 cặp cùng seed. Nếu phiếu không có tác dụng, chuyện này chỉ xảy ra do may rủi 1 lần trên 1.024.
+
+**10 lượt là mức bắt đầu xét, thường chưa đủ để kết luận.** Trong 40 lượt của trận 153 người, 10 lượt đầu còn sai số 6,7%, đến lượt 14 mới xuống dưới 5% (lượt 13 là 5,3%). Cả 10 lượt cùng trong mốc cũng chưa nói được nhiều: một phương án có 5% số lần vượt mốc vẫn qua trót lọt 10 lượt với xác suất 60% (0,95^10).
+
+### Vì sao dừng ở 65 lượt
+
+Phải có mức dừng, vì phương án sát mốc có thể chạy thêm mãi mà vẫn chưa rõ. Tới mức này, nhóm bỏ công thức và nhìn thẳng vào lượt lâu nhất, không cần giả định thời gian phân bố thế nào.
+
+- Nếu phương án có từ 5% số lần vượt mốc trở lên, xác suất cả 65 lượt đều trong mốc chỉ còn tối đa 3,6% (0,95^65).
+- Tính riêng lần xét cuối thì 59 lượt đã xuống dưới 5% (4,8%). Nhưng quy tắc còn xét lại từ lượt 10, mỗi lần xét thêm một cơ hội đạt nhầm. Với hệ số 2,4 và dãy lệch 1,5, trần 59 cho đạt nhầm 6,0%, trần 62 là 5,2%, trần 65 là 4,5%.
+
+65 không phải con số duy nhất dùng được: trần 64 cũng cho 4,7%. Nhóm giữ 65 vì đó là mức đã đem thử và còn dư một chút.
+
 ### Vì sao có số 2,4 và 65
 
-Dùng thẳng k của NIST thì sai ở hai chỗ:
+NIST chỉ cho công thức `k(n)`. **2,4 và 65 là do nhóm tự chọn**, bằng phép thử sau: tạo 6.000 phương án có mức 95% nằm **đúng ở mốc**, tức là chưa đáng đạt, rồi xét lại sau từng lượt từ lượt 10. Đếm xem bao nhiêu phương án bị kết luận đạt sai.
 
-- **Thời gian không phân bố chuẩn.** 40 lượt của trận 153 người lệch về phía chậm: độ lệch (skewness) 0,86, kiểm định Shapiro cho p = 0,02.
-- **Xét nhiều lần.** Chạy 10 lượt, chưa đạt thì chạy thêm rồi xét lại. Càng xét nhiều lần càng dễ gặp lúc tình cờ đạt.
-
-Nhóm thử 7 cặp hệ số và số lượt tối đa, rồi chọn cặp ít tốn lượt nhất trong số các cặp vẫn có xác suất kết luận sai dưới 5% khi dãy lệch tới 1,5. Bảng dưới ghi 3 cặp. Số tính lại ngày 23/12 trên 40 lượt chạy bằng lõi đã sửa, lựa chọn không đổi. Cách thử: tạo 6.000 phương án có mức 95% nằm **đúng ở mốc**, tức là chưa đáng đạt, rồi xét lại sau từng lượt từ lượt 10. Đếm xem bao nhiêu lần bị kết luận đạt sai:
+Nhóm thử 7 cặp hệ số và số lượt tối đa, giữ các cặp có xác suất sai dưới 5% khi dãy lệch tới 1,5, rồi chọn cặp ít tốn lượt khi phương án còn dư nhiều. Ví dụ cặp 3 và 62 cũng dưới 5%, nhưng phương án dư 4 độ lệch chuẩn phải chạy trung bình 37 lượt thay vì 18. Bảng dưới ghi 3 trong 7 cặp, và thêm dòng đầu là k của NIST để so. Số tính lại ngày 25/12 trên 40 lượt chạy bằng lõi đã sửa:
 
 | Hệ số, số lượt tối đa | Như 40 lượt đã chạy (dùng để chọn) | Lệch 0,5 | Lệch 1,0 | Lệch 1,5 | Lệch 2,0 |
 |---|---|---|---|---|---|
+| 1,0 và 65 (dùng thẳng k của NIST) | 48,6% | 32,4% | 43,0% | 49,0% | 52,8% |
 | 1,6 và 59 | 13,4% | 6,2% | 8,6% | 15,4% | 23,7% |
 | 2,0 và 59 | 7,3% | 5,2% | 5,5% | 8,0% | 12,8% |
 | **2,4 và 65 (đang dùng)** | **4,4%** | **3,8%** | **3,5%** | **4,5%** | 6,8% |
 
-Mức đang dùng giữ xác suất kết luận sai dưới 5% khi độ lệch không quá 1,5. Lệch hơn nữa thì vượt 5%, nên mỗi kịch bản phải xem lại hình dạng của dãy thời gian.
+"Lệch" là độ lệch về phía chậm (skewness): số càng lớn thì càng hay có lượt chậm bất thường.
 
 **Cái giá:** phương án dư 1 độ lệch chuẩn cần trung bình 60 lượt, dư 4 độ lệch chuẩn cần 18 lượt. Càng sát mốc càng tốn máy.
 
-Chạy lại phép thử này: bài thử `test_whole_procedure_rarely_passes_a_bad_option` trong [`test_acceptance.py`](../backend/tests/test_acceptance.py).
+### Vì sao dùng cách này, không dùng hai cách kia
+
+Câu cần trả lời là *hầu hết các lần sơ tán có kịp mốc không*, và nhóm vừa chạy vừa xét để đỡ tốn máy. Cách nghiệm thu phải chịu được cả hai điều đó.
+
+**Cách 1, đã bỏ: dừng khi trung bình đổi dưới 1%.**
+
+- **Đo nhầm thứ.** Càng nhiều lượt thì một lượt mới càng ít kéo được trung bình, nên "đổi dưới 1%" không có nghĩa là trung bình đã đúng. Trong 40 lượt đã chạy, cách này dừng ngay ở lượt 6, lúc sai số còn 12,5%. Xáo thứ tự 40 lượt đó 6.000 lần thì 88% số lần dừng khi sai số vẫn trên 5%.
+- **Không trả lời câu hỏi.** Trung bình ổn định chỉ cho biết một lần sơ tán điển hình, không cho biết những lần chậm có vượt mốc không.
+
+**Cách 2, đã bỏ: dùng thẳng k của NIST.** Công thức hỏi đúng câu, nhưng ở đây có hai điều kiện không khớp:
+
+- **Thời gian không phân bố chuẩn.** Trang của NIST viết cho phân bố chuẩn. 40 lượt của trận 153 người lệch về phía chậm: skewness 0,86, kiểm định Shapiro cho p = 0,02. Với dãy như vậy, chỉ xét một lần ở lượt 10 đã đạt nhầm 25%, thay vì 5%.
+- **Xét nhiều lần.** Trang của NIST không nói tới việc chạy thêm rồi xét lại. Càng xét nhiều lần càng dễ gặp lúc tình cờ đạt: ngay cả khi thời gian phân bố chuẩn, xét lại sau từng lượt tới lượt 65 cũng đưa đạt nhầm từ 5% lên 18%.
+
+Hai điều cộng lại thành 48,6% ở dòng đầu bảng trên. **Cách đang dùng** giữ công thức của NIST, nhân thêm 2,4 để bù cho cả hai, và ở lượt 65 chuyển sang lượt lâu nhất.
+
+### Chỗ yếu của cách này
+
+- **Chỉ giữ xác suất kết luận sai dưới 5% khi độ lệch không quá 1,5.** Lệch 2,0 thì lên 6,8%. Mỗi kịch bản phải xem lại hình dạng của dãy thời gian.
+- **10 lượt thường chưa đủ**, nên đừng trích kết quả 10 lượt như kết luận nếu web còn báo thiếu lượt.
+- **2,4 được chọn trên chính 40 lượt của một trận 153 người.** Dãy đó không phải bằng chứng độc lập cho quy tắc, và trận đông hơn có thể có dãy thời gian khác.
+- **5% là xác suất sai của phép thống kê, trong phạm vi mô hình.** Mô hình lệch với thực tế bao nhiêu là chuyện khác, xem mục 1 và mục 5.
+
+Bài thử `test_whole_procedure_rarely_passes_a_bad_option` trong [`test_acceptance.py`](../backend/tests/test_acceptance.py) chạy lại phép thử cho cặp đang dùng, với độ lệch 0,1, 1,0 và 1,5, và báo hỏng nếu đạt nhầm từ 5,5% trở lên (chừa 0,5 điểm cho dao động của phép thử). Các dòng còn lại trong bảng và số của hai cách đã bỏ tính bằng script riêng, chưa có trong repo.
 
 ## 4. Quy tắc kết luận
 
