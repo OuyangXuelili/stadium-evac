@@ -141,13 +141,13 @@ Bên trong có hàm con `change`, chỉ dùng khi khán giả được tự đ�
 
 | Điều | Loại |
 |---|---|
-| So với thí nghiệm ESPRIT arena, 10 lượt mỗi ca, ngày 24/12: KB-01 chậm hơn 4,6% và 9,8% so với hai lần đo, KB-02 nhanh hơn 3,7%, KB-03 nhanh hơn 5,3%, KB-04 chậm hơn 1,4% ([kiểm chứng](../kiem-chung.md)) | Đã đo, nhưng trên lõi `e8ad712dc46f`. Lõi hiện tại đã khác và chưa chạy lại đủ 40 lượt |
+| So với thí nghiệm ESPRIT arena, 10 lượt mỗi ca, ngày 26/12, lõi `7134fbfa3fb2`: KB-01 chậm hơn 4,6% và 9,8% so với hai lần đo, KB-02 nhanh hơn 3,7%, KB-03 nhanh hơn 5,3%, KB-04 chậm hơn 1,4% ([kiểm chứng](../kiem-chung.md)) | Đã đo. KB-01 sát ngưỡng 10% |
 | Tốc độ theo tuổi, tốc độ người lớn và người già trên bậc: đo khán giả ở Canada | Đã đo, ở nơi khác, lúc ra về bình thường |
 | Lúc đứng dậy: 5 đến 70 giây, giữa là 26 giây | Đã đo lúc hết trận, dùng cho sơ tán là giả định |
 | Bán kính người 0,15 m và khoảng cách 0,8 giây | Chỉnh theo chính ca KB-01, nên KB-01 không phải bằng chứng độc lập |
 | Tốc độ trên bậc của người trẻ, trẻ em, người cần đi kèm: lấy bằng người lớn | Giả định |
 | Chờ người đi cùng khi cách quá 2 m, kẹt 10 giây thì lách, vướng 10 giây thì nhường | Giả định |
-| Người đi cùng có bị tách khi đông không. Bản sửa mới thử 2 lượt | Chưa kiểm chứng |
+| Người đi cùng có bị tách khi đông không. Bản sửa ngày 26/12 mới thử 3 cặp lượt cỡ 495 người: ít cặp bị tách hơn, thời gian ra hết dài thêm 1,6 đến 7,2% | Đang chạy đủ 10 lượt |
 
 - Chưa có kiểm chứng độc lập. Nhóm đã xem kết quả KB-02, 03, 04 trước khi chọn bộ tốc độ.
 - Mặt bằng phẳng: bậc chỉ làm đi chậm lại, không tính vấp ngã, mệt hay xô đẩy.

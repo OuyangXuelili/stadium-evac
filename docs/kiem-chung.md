@@ -1,6 +1,6 @@
 # Kết quả kiểm chứng
 
-Cập nhật 24/12/2026. Các số dưới đây lấy từ lượt chạy đã lưu, không làm tròn trước khi tính trung bình.
+Cập nhật 26/12/2026. Các số dưới đây lấy từ lượt chạy đã lưu, không làm tròn trước khi tính trung bình.
 
 ## 1. So với thực nghiệm
 
@@ -45,11 +45,11 @@ Ngày 24/12 nhóm đổi mặt bằng và tốc độ rồi chạy lại cả b�
 - KB-02 và KB-03 vẫn nhanh hơn thực tế, nên mô hình có thể cho thời gian ngắn hơn thực tế khi khán đài vắng.
 - Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Dùng đúng tốc độ đó thì KB-02, 03, 04 nhanh hơn thực tế 13,9 đến 17,3%, không đạt. Vậy mô hình khớp tổng thời gian một phần nhờ các sai lệch bù nhau.
 
-Phiên bản lõi mô phỏng: `e8ad712dc46f`, 12 ký tự đầu của mã SHA-256 tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 24/12:
+Phiên bản lõi mô phỏng: `7134fbfa3fb2`, 12 ký tự đầu của mã SHA-256 tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 26/12:
 
-- 146 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
-- 40 lượt trong bảng trên chạy trước khi đưa lõi vào bản chính, cùng `core.py` và cùng giá trị thông số, chỉ khác phần chữ ghi nguồn nên mã phiên bản khác.
-- Trên bản chính, mỗi ca đã chạy lại seed 1 và ra đúng thời gian cũ: 198,25, 102,5, 75,5 và 67,25 giây, không ai kẹt. Một lượt chỉ để đối chiếu, kết luận đạt lấy theo trung bình 10 lượt.
+- 40 lượt trong bảng trên chạy lại từ đầu trên lõi này, sau khi gộp phần nhiều chỗ cháy, vật rơi và sửa lỗi tách cặp. Trung bình, nhanh nhất và chậm nhất trùng với 40 lượt ngày 24/12 trên lõi `e8ad712dc46f`. Bốn ca này không có cặp đi cùng và không có sự cố, nên phần vừa gộp không làm đổi kết quả là điều mong đợi, không phải bằng chứng mới.
+- Không lượt nào còn người kẹt.
+- 292 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
 
 Cách hiểu và giới hạn: xem [phương pháp luận](phuong-phap-luan.md#kết-quả-bước-2-và-3).
 
