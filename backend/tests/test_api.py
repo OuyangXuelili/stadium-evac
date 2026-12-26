@@ -18,8 +18,8 @@ def client():
         from db import User, session
         from services.auth import Account, provision
         with session() as s:
-            if not s.query(User).filter_by(email=credentials("admin")["email"]).count():
-                for role in ("admin", "engineer", "viewer", "reviewer"):
+            for role in ("admin", "engineer", "viewer", "reviewer"):
+                if not s.query(User).filter_by(email=credentials(role)["email"]).count():  # file khac co the da tao truoc
                     provision(s, "initial", Account(**credentials(role), role=role))
         yield c
 

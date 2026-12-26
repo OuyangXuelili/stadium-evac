@@ -22,7 +22,7 @@ from evac.from_stand import to_place
 from evac.hotspots import combine
 from evac.join import Part, join
 from evac.place import Place
-from evac.tier import Closure, prepare, run_tier
+from evac.tier import Closure, Closures, prepare, run_tier
 from evac.tier_view import analyse_tier
 from evac.wheelchair import add_chairs
 
@@ -31,15 +31,16 @@ from .access import check, readable
 from .auth import audit, require
 from .results import Results
 from .simulation import CORE, stand_of
-from .situation import Fire, Hazard, accounted, hazard
+from .situation import Fire, Hazard, Several, accounted, each, has_fallen, hazard
 
 
 class TierInput(BaseModel):
-    """shut: tên lối kèm mã khu, ví dụ "A-3". incident khai theo mặt bằng riêng của khu `where`, giống ở kịch bản một khu."""
+    """shut: tên lối kèm mã khu, ví dụ "A-3". incident khai theo mặt bằng riêng của khu `where`, giống ở kịch bản một khu.
+    Nhiều chỗ cháy, vật rơi thì where là danh sách, mỗi chỗ một mã khu theo đúng thứ tự."""
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
     shut: list[str] = []
-    where: str | None = None
+    where: str | list[str] | None = None
     incident: Hazard | None = None
     led: bool = False
     headcounts: dict[str, str] = {}  # {mã khu: lần chốt số người}; khu không có ở đây thì kín ghế
@@ -50,7 +51,10 @@ class TierInput(BaseModel):
     def whole(self):
         if bool(self.incident) != bool(self.where):
             raise ValueError("Có cháy hoặc vật rơi thì phải ghi ở khu nào")
-        if self.led and (not self.incident or isinstance(self.incident, Fire)):
+        many = isinstance(self.incident, Several)
+        if many != isinstance(self.where, list) or many and len(self.where) != len(self.incident.items):
+            raise ValueError("Mỗi chỗ cháy hoặc vật rơi phải ghi ở khu nào")
+        if self.led and not has_fallen(self.incident):
             raise ValueError("LED đổi hướng chỉ chạy khi có vật rơi")
         return self
 
@@ -69,15 +73,22 @@ def joined(tier: dict, seed: int = 1) -> tuple[Place, dict]:
     return join(parts, [tuple(b) for b in tier["links"]]), stands
 
 
-def closure_of(request: dict, stands: dict) -> Closure | None:
+def codes_of(where: str | list[str] | None) -> list[str]:
+    return where if isinstance(where, list) else [where] if where else []
+
+
+def closure_of(request: dict, stands: dict) -> Closure | Closures | None:
     """Vùng bị chặn đưa từ mặt bằng của một khu sang mặt bằng chung."""
     found = hazard(request.get("incident"))
-    if not found:
-        return None
-    at = next(a for a in request["tier"]["areas"] if a["code"] == request["where"])
+    parts = [_closure(h, code, request, stands) for h, code in zip(each(found), codes_of(request["where"]))]
+    return Closures(parts) if len(parts) > 1 else parts[0] if parts else None
+
+
+def _closure(found, code: str, request: dict, stands: dict) -> Closure:
+    at = next(a for a in request["tier"]["areas"] if a["code"] == code)
     part, ring = Part(at["code"], None, at["x"], at["y"], at["turn"]), found.area(stands[at["code"]]).exterior.coords
     fire = isinstance(found, Fire)
-    return Closure(Polygon([part.at(p) for p in ring]), found.at, "fire" if fire else "fallen", request["led"],
+    return Closure(Polygon([part.at(p) for p in ring]), found.at, "fire" if fire else "fallen", request["led"] and not fire,
                    **({"see": found.see, "air": found.air and found.air.for_engine()} if fire else {}), facts={**found.model_dump(), "where": at["code"]})
 
 
@@ -132,7 +143,7 @@ class Tiers(Results):
             links += [[k["left"], k["near"], k["right"], k["far"]] for k in stand.facts.get("links") or []]
         check(len(areas) > 1, "Chưa đủ hai khu có vị trí trên mặt bằng chung")
         codes = {a["code"] for a in areas}
-        check(not (set(body.headcounts) | {body.where or areas[0]["code"]}) - codes, "Có mã khu không thuộc tầng này")
+        check(not (set(body.headcounts) | set(codes_of(body.where))) - codes, "Có mã khu không thuộc tầng này")
         return {"mode": "tier", "name": body.name, "shut": sorted(set(body.shut)), "where": body.where, "share": body.share, "led": body.led,
                 "incident": body.incident and body.incident.model_dump(), "tier": {"areas": areas, "links": links}}
 

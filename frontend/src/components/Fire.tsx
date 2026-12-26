@@ -8,19 +8,21 @@ import type { FireArea, Group, Option, ScenarioPage } from '../lib/api'
 const NO_SMOKE = 'Chỉ tính việc mất lối đi, chưa tính khói và nhiệt vì chưa nhập số liệu đám cháy.'
 const WITH_SMOKE = 'Khói, khí độc và nhiệt tính theo số đã nhập. Kết quả không dùng để nói khán đài an toàn hay không.'
 
+/** Tròn tới 0,1 m, vì 7,1 + 0,1 ra 7,199… thì ô nhập coi 11,1 là số sai và form không gửi được. */
+const tenth = (n: number) => Math.round(n * 10) / 10
+
 export function FireFields({ value, rows, bounds, onChange }: { value: FireArea; rows: number; bounds: [number, number]; onChange: (v: FireArea) => void }) {
   const number = (label: string, v: number, min: number, max: number, step: number, set: (n: number) => FireArea) => <label>{label}
     <input type="number" required min={min} max={max} step={step} value={Number.isFinite(v) ? v : ''} onChange={(e) => onChange(set(e.target.valueAsNumber))} /></label>
   return <>
     <div className="doors">
-      {number('từ mét', value.left, bounds[0], value.right - 0.1, 0.1, (left) => ({ ...value, left }))}
-      {number('đến mét', value.right, value.left + 0.1, bounds[1], 0.1, (right) => ({ ...value, right }))}
+      {number('từ mét', value.left, bounds[0], tenth(value.right - 0.1), 0.1, (left) => ({ ...value, left }))}
+      {number('đến mét', value.right, tenth(value.left + 0.1), bounds[1], 0.1, (right) => ({ ...value, right }))}
       {number('từ hàng', value.row_from, 1, value.row_to, 1, (row_from) => ({ ...value, row_from }))}
       {number('đến hàng', value.row_to, value.row_from, rows, 1, (row_to) => ({ ...value, row_to }))}
     </div>
-    <label><span>Không đi qua được sau hiệu lệnh (giây)</span><input type="number" required min={1} max={1800} value={value.at || ''} onChange={(e) => onChange({ ...value, at: e.target.valueAsNumber || 0 })} /></label>
     <label><span>Tới gần bao nhiêu mét thì biết lối bị chặn</span><input type="number" required min={1} max={50} value={value.see || ''} onChange={(e) => onChange({ ...value, see: e.target.valueAsNumber || 0 })} /></label>
-    <p className="note">Bấm lên khán đài để dời vùng cháy. Vùng chạm vào lối bậc nào thì lối đó mất cả bề rộng. Mức 10 m lấy theo tầm nhìn thiết kế cho không gian lớn, không phải số đo hành vi. {!value.air && NO_SMOKE}</p>
+    <p className="note">Vùng chạm vào lối bậc nào thì lối đó mất cả bề rộng. Mức 10 m lấy theo tầm nhìn thiết kế cho không gian lớn, không phải số đo hành vi. {!value.air && NO_SMOKE}</p>
     <AirFields value={value.air ?? null} from={value.at} onChange={(air) => onChange({ ...value, air })} />
   </>
 }

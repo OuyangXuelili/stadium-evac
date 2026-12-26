@@ -38,7 +38,18 @@ def to_local(place: Place, code: str, x, y):
 
 
 def _incident(place: Place, seen: dict) -> dict[str, dict]:
-    """{khu: vùng bị chặn và các đèn nằm trong khu}. Khu không có gì thì không có mặt."""
+    """{khu: vùng bị chặn và các đèn nằm trong khu}. Khu không có gì thì không có mặt.
+    Nhiều chỗ bị chặn (several.py) thì mỗi khu có items, stages như trong báo cáo, chỉ gồm phần nằm trong khu."""
+    if seen.get("kind") == "several":
+        out = {}
+        empty = lambda: {"area": [], "leds": [], "items": [], "stages": [{**s, "leds": []} for s in seen["stages"]]}  # noqa: E731
+        for item in seen["items"]:
+            for code, part in _incident(place, item).items():
+                out.setdefault(code, empty())["items"].append(item | {"area": part["area"]})
+        for i, stage in enumerate(seen["stages"]):
+            for code, part in _incident(place, {"leds": stage["leds"]}).items():
+                out.setdefault(code, empty())["stages"][i]["leds"] = part["leds"]
+        return out
     out = {}
     if seen.get("area"):
         ring = np.array(seen["area"])

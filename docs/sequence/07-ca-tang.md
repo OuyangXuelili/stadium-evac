@@ -31,7 +31,7 @@ sequenceDiagram
   E-->>T: Place trước và sau khi đóng lối
   opt Có cháy hoặc vật rơi
     T->>T: closure_of: đổi vị trí sang tọa độ chung
-    T->>E: Closure.guide(place, rng): thử dựng
+    T->>E: Closure.guide, nhiều chỗ thì Closures.guide: thử dựng
   end
   T->>B: Option không gắn kịch bản, các Run queued
   T-->>KS: 202, đã xếp hàng
@@ -60,7 +60,7 @@ sequenceDiagram
   O->>T: execute(request, seed, db, film, on_progress)
   T->>T: joined(request["tier"], seed), closure_of
   T->>E: run_tier(place, out, seed, share, shut, closure)
-  E->>E: prepare, Closure.guide
+  E->>E: prepare, Closure.guide hoặc Closures.guide
   E->>C: run_place(place, out, rng, limit, incident)
   C-->>E: Result
   E->>E: summary: ai ngồi khu nào, ra lối nào
@@ -88,6 +88,7 @@ Có hai hàm cùng tên `run_tier`. `Tiers.run_tier` ở `services/tier.py` nh�
 | `Part` | Một khu và chỗ đặt của nó trên mặt bằng chung, quay 0 hoặc 180 độ | `evac/join.py` |
 | `Place` | Cả tầng sau khi ghép | `evac/place.py` |
 | `Closure` | Vùng sàn mất đi, theo tọa độ chung | `evac/tier.py` |
+| `Closures` | Nhiều vùng trong cùng một lượt, có thể ở nhiều khu | `evac/tier.py` |
 | `Blocked` | Phản xạ của khán giả khi thấy cháy, được sang cả khu khác | `evac/crossing.py` |
 | `Signs` | Đèn LED cho cả tầng khi có vật rơi | `evac/signs.py` |
 | `PlaceError` | Lý do các khu không ghép được | `evac/place.py` |

@@ -28,6 +28,7 @@ Chiều gọi: `frontend` → `api` → `services` → `evac`. `evac` là engine
 | [`evac/place.py`](../backend/evac/place.py) | Định dạng chung cho mọi nơi cần sơ tán | dữ liệu của bộ chuyển | Place: vùng, điểm, đoạn, đích, người |
 | [`evac/rerouting.py`](../backend/evac/rerouting.py) | Quy tắc tự đổi sang cửa ít đông hơn | vị trí người, hàng chờ ở từng cửa | người nào đổi sang cửa nào |
 | [`evac/signs.py`](../backend/evac/signs.py) | Chọn đường vòng sau khi vật rơi ở khu có cầu thang giữa hàng ghế hoặc trên cả tầng | mạng lối đi, chỗ và lúc vật rơi, có dùng LED hay không | đường mới của từng người, hướng từng đèn |
+| [`evac/several.py`](../backend/evac/several.py) | Nhiều vùng cháy, nhiều chỗ vật rơi trong một lượt, mỗi chỗ một giờ | Place, các chỗ bị chặn kèm giờ | ai đổi đường, từng chỗ và từng chặng để vẽ và báo cáo |
 | [`evac/simulate.py`](../backend/evac/simulate.py) | Chạy một phương án sơ tán khán đài: đổi khán đài sang định dạng chung rồi giao cho lõi (core.py) | Stand, phương án, seed | file quỹ đạo của một lượt |
 | [`evac/squeezing.py`](../backend/evac/squeezing.py) | Cho người kẹt lâu ở đầu hàng xoay vai lách qua khi phía trước trống | Walkers, người đang nép chờ bạn | ai đang lách, ai đã qua chỗ kẹt |
 | [`evac/stairwell.py`](../backend/evac/stairwell.py) | Khán đài có cầu thang đi xuống nằm giữa các hàng ghế, mỗi lối bậc một cầu thang | vị trí và kích thước cầu thang | điểm, đoạn và đường đi của từng ghế |
@@ -92,6 +93,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`components/Acceptance.tsx`](../frontend/src/components/Acceptance.tsx) | Kết luận của một kịch bản | các phương án đã chạy | đạt hay chưa, dùng phiếu nào, nút chạy thêm lượt khi thiếu |
 | [`components/Compare.tsx`](../frontend/src/components/Compare.tsx) | Chiếu lại và so các phương án của một kịch bản trên 2D hoặc 3D | các phương án, mặt bằng, mốc, phương án lúc chưa cháy nếu có | hình chuyển động, chênh lệch từng cặp lượt cùng seed |
 | [`components/Fire.tsx`](../frontend/src/components/Fire.tsx) | Vùng cháy: ô chọn vùng, kết quả trước và sau khi cháy, hành vi từng nhóm người | vùng đang chọn, các phương án có và không có cháy | vùng mới, các bảng so sánh |
+| [`components/Hazards.tsx`](../frontend/src/components/Hazards.tsx) | Danh sách các vùng cháy và chỗ vật rơi đã đặt, sửa ngay trên từng dòng | mặt bằng, các chỗ đã đặt | các chỗ sau khi sửa |
 | [`components/Lazy3D.tsx`](../frontend/src/components/Lazy3D.tsx) | Tải Stand3D khi cần, vì thư viện 3D nặng | giống Stand3D | bản 3D hoặc dòng chờ |
 | [`components/Leds.tsx`](../frontend/src/components/Leds.tsx) | Vật rơi và đèn chỉ dẫn | phương án, sự cố, thời điểm đang chiếu | kết quả có và không có đèn, hướng đèn, ô nhập chỗ vật rơi |
 | [`components/Orders.tsx`](../frontend/src/components/Orders.tsx) | Thứ tự cho ra và kết quả theo từng khu vé | thứ tự đang chọn, các phương án | ô chọn thứ tự, bảng thời gian từng khu |
@@ -106,6 +108,8 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`index.css`](../frontend/src/index.css) | Đặt màu, kiểu chữ và cách hiện các ô điều khiển | phần tử trên trang | kiểu dùng chung cho toàn web |
 | [`lib/api.ts`](../frontend/src/lib/api.ts) | Gọi API, kiểu dữ liệu API trả về, và cách ghi các số thành chữ | đường dẫn, dữ liệu gửi | dữ liệu có kiểu, hoặc lỗi kèm câu báo |
 | [`lib/hazard3d.ts`](../frontend/src/lib/hazard3d.ts) | Vẽ sự cố cho một khu và cả tầng | vùng bị chặn, đèn, thời điểm đang chiếu, độ cao mặt sàn | vùng cháy, vật rơi và mũi tên LED trên bản 3D |
+| [`lib/hazards.ts`](../frontend/src/lib/hazards.ts) | Đặt, bỏ, vẽ nhiều vùng cháy và chỗ vật rơi | mặt bằng, các chỗ đã đặt, điểm bấm hoặc khung kéo | các chỗ sau khi bấm, tên từng chỗ |
+| [`lib/placing.ts`](../frontend/src/lib/placing.ts) | Bấm, kéo, bỏ, đặt lại, dùng chung ở mọi trang có hình khán đài | mặt bằng, các chỗ đã đặt, đang đặt loại nào | các hàm thao tác |
 | [`lib/heat.ts`](../frontend/src/lib/heat.ts) | Bản đồ nóng | các khung hình của một lượt, mặt bằng | số giây người đứng chờ ở từng ô |
 | [`lib/Load.tsx`](../frontend/src/lib/Load.tsx) | Tải dữ liệu và gửi biểu mẫu, có dòng chờ và dòng lỗi | đường dẫn API hoặc hàm lưu | nội dung trang khi đã có dữ liệu |
 | [`lib/pairs.ts`](../frontend/src/lib/pairs.ts) | So hai cách đi theo từng cặp lượt cùng seed | hai phương án | số giây chênh của từng cặp |
@@ -129,6 +133,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`index.html`](../frontend/index.html) | Tạo chỗ gắn ứng dụng và nạp main.tsx |
 | [`vite.config.ts`](../frontend/vite.config.ts) | Nạp React và chuyển yêu cầu API tới backend khi phát triển |
 | [`scripts/positions-3d.mjs`](../frontend/scripts/positions-3d.mjs) | Dựng bản 3D rồi trả tọa độ ghế, người và lối ra cho measure_offset.py |
+| [`scripts/places.mjs`](../frontend/scripts/places.mjs) | Chạy thử việc đặt chỗ cháy, vật rơi cho test_places.py |
 
 ## Chạy nền và lưu dữ liệu
 
@@ -171,6 +176,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`send_match.py`](../backend/scripts/send_match.py) | Gửi vé, quét cổng, camera và sự kiện ở ghế của trận giả lập theo giờ |
 | [`send_tables.py`](../backend/scripts/send_tables.py) | Đọc bảng dữ liệu khách, đối chiếu ghế và gửi dữ liệu vào đợt nhận |
 | [`validate.py`](../backend/scripts/validate.py) | Đối chiếu ca 300 người trên mặt bằng dựng gần đúng |
+| [`validate_doors.py`](../backend/scripts/validate_doors.py) | KB-05 chia nhóm tuổi và KB-06 đóng một cánh cửa, mặt bằng KB-06 dựng theo hình trong tài liệu HERMES |
 | [`validate_esprit.py`](../backend/scripts/validate_esprit.py) | So thời gian KB-01 đến KB-04 với từng lần đo thực tế và kiểm số người còn lại |
 
 ## Bài thử trong `backend/tests`
@@ -179,12 +185,13 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 
 | File | Kiểm tra gì |
 |---|---|
-| [`test_acceptance.py`](../backend/tests/test_acceptance.py) | Số lượt cần chạy, kết luận, điểm chết và camera |
+| [`test_acceptance.py`](../backend/tests/test_acceptance.py) | Số lượt cần chạy, kết luận, chỗ nghẽn lâu và camera |
 | [`test_api.py`](../backend/tests/test_api.py) | Từ yêu cầu tới khung hình, quyền thao tác, duyệt phiếu và hủy lượt |
 | [`test_ask.py`](../backend/tests/test_ask.py) | Số trả lời có khớp dữ liệu đã lưu, thiếu dữ liệu có báo rõ không |
 | [`test_ask_20.py`](../backend/tests/test_ask_20.py) | Đối chiếu 20 câu trả lời với CSV và dữ liệu đã nạp |
 | [`test_crossing.py`](../backend/tests/test_crossing.py) | Đổi lối giữa các khu, hành lang nối, cặp đi cùng và xe lăn |
 | [`test_dataset.py`](../backend/tests/test_dataset.py) | Từ file đầu vào qua các bảng tới gói dữ liệu đưa cho lõi |
+| [`test_doors.py`](../backend/tests/test_doors.py) | Mặt bằng KB-06 đủ 300 người có đường ra, KB-05 đúng số người từng nhóm |
 | [`test_drawing.py`](../backend/tests/test_drawing.py) | Đọc DXF, phát hiện ghế chồng nhau hoặc bị chặn |
 | [`test_events.py`](../backend/tests/test_events.py) | Dùng sự kiện theo giờ để xác định ai có mặt lúc xảy ra sự cố |
 | [`test_export.py`](../backend/tests/test_export.py) | Tính lại kết luận từ CSV |
@@ -202,6 +209,8 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_rerouting.py`](../backend/tests/test_rerouting.py) | Đổi cửa theo hàng chờ và tránh đổi qua đổi lại |
 | [`test_restore.py`](../backend/tests/test_restore.py) | Phát hiện dòng thiếu hoặc khác sau khi khôi phục |
 | [`test_signs.py`](../backend/tests/test_signs.py) | Vật rơi và hướng đèn ở khu có cầu thang giữa hàng ghế |
+| [`test_several.py`](../backend/tests/test_several.py) | Nhiều vùng cháy và vật rơi trong một lượt, ở một khu và cả tầng |
+| [`test_places.py`](../backend/tests/test_places.py) | Bấm, kéo để đặt nhiều chỗ, máy chủ nhận được mọi chỗ đặt ra |
 | [`test_situation.py`](../backend/tests/test_situation.py) | Thứ tự ra, cửa hẹp, so trước và sau cháy, số xe theo vé và dữ liệu cũ |
 | [`test_smoke.py`](../backend/tests/test_smoke.py) | Kiểm tra nhanh các thư viện bằng một phòng nhỏ |
 | [`test_stairwell.py`](../backend/tests/test_stairwell.py) | Đường ra từng ghế qua cầu thang nằm giữa hàng ghế |

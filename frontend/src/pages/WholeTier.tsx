@@ -3,10 +3,12 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { call, clock, tierText, vi } from '../lib/api'
 import type { Frames, Incident, Me, TierFrames, TierOption, WholeTier as Data } from '../lib/api'
+import { Next } from '../components/Guide'
 import { PlayerBar } from '../components/Player'
 import { TierForm, TierResult } from '../components/TierRuns'
 import { TimeBar } from '../components/TimeBar'
 import { DeadSpots } from '../components/Twin'
+import { peopleAt } from '../lib/motion'
 import { usePlayer } from '../lib/player'
 
 const Tier3D = lazy(() => import('../components/Tier3D'))
@@ -65,13 +67,12 @@ export function WholeTier({ data, me }: { data: Data; me: Me }) {
     return () => abort.abort()
   }, [wanted])
   // khung hình cuối chụp ngay trước khi người cuối cùng ra, nên hết giờ của lượt thì lấy khung trống phía sau
-  const at = (r: NonNullable<(typeof runs)[number]>) => (now >= r.total_time - 0.05 && !r.remaining ? Infinity : Math.floor(now * frames[r.id].fps))
-  const step = runs.map((r) => (r && frames[r.id] ? at(r) : -1)).join()
+  const alone = useMemo(() => runs.map((r) => (r && frames[r.id] ? now >= r.total_time - 0.05 && !r.remaining ? [] : peopleAt(frames[r.id], now) : undefined)), [runs, frames, now])
+  // lượt chạy chung thì người đi từ khu này sang khu khác, không ghép được hai khung hình nên chiếu thẳng từng khung
   const shown = film && films[film.id]
   const tick = shown ? (now >= film.total_time! - 0.05 && !film.remaining ? Infinity : Math.floor(now * shown.fps)) : -1
-  const people = useMemo(() => (joint ? areas.map((a) => (shown ? shown.areas[a.facts.place!.code]?.[tick] ?? [] : undefined)) : runs.map((r) => (r && frames[r.id] ? frames[r.id].frames[at(r)] ?? [] : undefined))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [joint, areas, shown, tick, runs, frames, step])
+  const together = areas.map((a) => (shown ? shown.areas[a.facts.place!.code]?.[tick] ?? [] : undefined))
+  const people = joint ? together : alone
   const incidents = useMemo(() => areas.map((a) => {
     const here = film?.incident?.by_area[a.facts.place!.code]
     return here && { ...film!.incident!, ...here } as unknown as Incident
@@ -86,9 +87,10 @@ export function WholeTier({ data, me }: { data: Data; me: Me }) {
 
   if (areas.length < 2) return <>
     <h1>Cả tầng</h1>
-    <p>Chưa đủ hai khu có vị trí trên mặt bằng chung. Kỹ sư cần thêm mục place vào file cấu hình của từng khu rồi nạp lại.</p>
+    <p>Chưa đủ hai khu có vị trí trên mặt bằng chung. Cần thêm mục place vào file cấu hình của từng khu rồi nạp lại.</p>
   </>
-  const loaded = people.every(Boolean)
+  const playable = joint ? !!film : runs.some(Boolean)
+  const loaded = joint ? people.every(Boolean) : people.every((p, i) => p || !runs[i])
   const scale = 1.1 * Math.max(end, ...areas.flatMap((a) => [a.facts.limit ?? 0, ...(a.replay?.runs.map((x) => x.total_time) ?? [])]))
   const total = joint?.people ?? areas.reduce((n, a) => n + (a.replay?.people ?? 0), 0)
   const left = joint?.runs.filter((r) => r.status === 'queued' || r.status === 'running') ?? []
@@ -109,10 +111,12 @@ export function WholeTier({ data, me }: { data: Data; me: Me }) {
     {broken && <p className="error" role="alert">Lượt {broken.seed} lỗi: {broken.error}</p>}
     {lost && <p className="error" role="alert">{lost}</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    <PlayerBar player={player} end={end} />
-    <p className="note counters" role="status">{joint && !film ? 'Chưa có lượt nào xong để chiếu' : loaded ? `Còn ${vi(inside)} trong ${vi(total)} người chưa ra` : 'Đang tải từng người…'}</p>
+    {joint && !film ? <p className="note counters" role="status">Chưa có lượt nào xong để chiếu</p> : playable ? <>
+      <PlayerBar player={player} end={end} ready={!!error || loaded} />
+      <p className="note counters" role="status">{loaded ? `Còn ${vi(inside)} trong ${vi(total)} người chưa ra` : 'Đang tải từng người…'}</p>
+    </> : <Next text="Chưa khu nào có lượt kín ghế để chiếu. Chạy một kịch bản kín ghế, mở mọi lối thì hình hiện ở đây." href="#/kich-ban" button="Mở kịch bản" />}
     <div className="layers" role="group" aria-label="Lớp hiển thị">
-      <label><input type="checkbox" checked={spots} onChange={() => setSpots(!spots)} />Điểm chết</label>
+      <label><input type="checkbox" checked={spots} onChange={() => setSpots(!spots)} />Chỗ nghẽn lâu</label>
       <label><input type="checkbox" checked={cameras} onChange={() => setCameras(!cameras)} />Camera đếm người</label>
     </div>
     <Suspense fallback={<div className="stage tall"><p className="wait" role="status">Đang dựng 3D…</p></div>}>
@@ -135,16 +139,15 @@ export function WholeTier({ data, me }: { data: Data; me: Me }) {
           <td>{clock(mean)}, {r.runs.length} lượt{r.runs.length < 10 && ', chưa đủ 10'}</td>
           <td>{a.facts.limit ? <>{clock(a.facts.limit)}, {run.total_time > a.facts.limit ? 'lượt này vượt' : 'lượt này kịp'}</> : 'Chưa có'}</td>
           <td><TimeBar outcome={{ stats: { total_time: { mean, min: Math.min(...r.runs.map((x) => x.total_time)), max: Math.max(...r.runs.map((x) => x.total_time)) } } }} limit={a.facts.limit} end={scale} /></td>
-          <td>{r.name}{r.old_core && ', phiên bản mô phỏng cũ'}</td></tr>
+          <td><a href={`#/kich-ban/${r.scenario_id}/xem`}>{r.name}</a>{r.old_core && ', phiên bản mô phỏng cũ'}</td></tr>
       })}</tbody>
     </table></div>}
     {me.role === 'engineer' && <TierForm areas={areas} onMade={(o) => {
       setOptions((all) => [o, ...all])
       setPick(o.id)
     }} />}
-    <h2>Điểm chết từng khu</h2>
+    <h2>Chỗ nghẽn lâu ở từng khu<small>Nghẽn lâu là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</small></h2>
     {areas.map((a) => (joint ? joint.hotspots[a.facts.place!.code] : a.replay) && <div key={a.id}><h3>{a.facts.place!.label ?? a.name}</h3><DeadSpots spots={(joint ? joint.hotspots[a.facts.place!.code] : a.replay!.hotspots) ?? []} /></div>)}
-    <p className="note">Điểm chết là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</p>
     <h2>Camera từng khu</h2>
     <div className="scroll" tabIndex={0} role="region" aria-label="Camera từng khu"><table>
       <thead><tr><th>Khu</th><th>Camera đếm người</th><th>Camera bao quát</th><th>Ghế camera bao quát thấy được</th></tr></thead>

@@ -1,6 +1,6 @@
 # 6. Cháy, vật rơi và đèn LED
 
-**Ý chính:** tới giây đã chọn, một vùng sàn biến mất. Người chưa ra tới gần mới biết và tìm đường khác, hoặc đi theo đèn LED. Mô phỏng tính việc mất lối đi. Khói, khí độc và nhiệt chỉ tính khi người dùng nhập số liệu.
+**Ý chính:** tới giây đã chọn, một vùng sàn biến mất. Một lượt có thể có nhiều chỗ cháy và vật rơi, mỗi chỗ một giờ riêng. Người chưa ra tới gần mới biết và tìm đường khác, hoặc đi theo đèn LED. Mô phỏng tính việc mất lối đi. Khói, khí độc và nhiệt chỉ tính khi người dùng nhập số liệu.
 
 ## Sơ đồ: sự cố trong một lượt chạy
 
@@ -10,7 +10,7 @@ sequenceDiagram
   participant J as services/jobs.py
   participant H as services/situation.py
   participant M as evac/simulate.py
-  participant G as Escape, Guide hoặc Signs
+  participant G as Escape, Guide,<br/>Signs hoặc Several
   participant K as Blocking<br/>evac/blocking.py
   participant X as Exposure<br/>evac/exposure.py
   participant E as Crowd<br/>evac/engine.py
@@ -18,7 +18,7 @@ sequenceDiagram
   J->>H: hazard(request["incident"])
   H-->>J: Fire hoặc Incident của services
   J->>H: for_engine(led)
-  H-->>J: Fire hoặc Incident của evac
+  H-->>J: Fire, Incident của evac, hoặc danh sách nhiều chỗ
   J->>M: run(..., incident)
   alt Cháy
     M->>G: Escape(stand, incident, place)
@@ -26,12 +26,16 @@ sequenceDiagram
     M->>G: guide_wells(...) trả về Signs
   else Vật rơi, hầm riêng từng lối
     M->>G: Guide(stand, incident, rng, open_exits)
+  else Nhiều chỗ
+    M->>G: Several(place, part_of từng chỗ, hàng ghế, rng)
   end
   Note over M,E: core.run bắt đầu, xem luồng 4
-  K->>K: tới giây at: _start()
-  K->>E: remove: người ở đúng chỗ, đếm vào hit
-  K->>E: close_area: bỏ vùng đó khỏi mặt sàn
-  K->>K: ai không còn đường ra thì đứng lại, đếm vào cut_off
+  loop Từng chặng, tới giây có thêm chỗ bị chặn
+    K->>K: _start(area)
+    K->>E: remove: người ở đúng chỗ, đếm vào hit
+    K->>E: close_area: bỏ vùng đó khỏi mặt sàn
+    K->>K: ai không còn đường ra thì đứng lại, đếm vào cut_off
+  end
   loop Mỗi 2 giây
     K->>G: ai đang ở đâu, đi lối nào?
     opt Có LED và đã qua thời gian chờ
@@ -49,7 +53,7 @@ sequenceDiagram
   G->>G: report(): vùng chặn, từng đèn chỉ đi đâu
 ```
 
-`turn` nằm ở `Walkers`, sơ đồ vẽ gộp vào `Crowd` cho gọn. `Blocking` không biết mình đang gặp cháy hay vật rơi. Nó chỉ cần một vật có `at`, `area`, gọi được và có `report`.
+`turn` nằm ở `Walkers`, sơ đồ vẽ gộp vào `Crowd` cho gọn. `Blocking` không biết mình đang gặp cháy hay vật rơi. Nó chỉ cần một vật có `at`, `area`, gọi được và có `report`. Nhiều chỗ thì `Several` có thêm `stages`: từ giây nào thì những đâu đã bị chặn. Sang chặng mới, `Several` dựng lại `Signs` với mọi chỗ đã chặn, nên người đã đổi đường mà đường mới lại mất thì được đổi lần nữa.
 
 | Sự cố | Người trong mô phỏng biết lối bị chặn khi nào |
 |---|---|
@@ -101,6 +105,9 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 | `Escape` | Phản xạ của khán giả khi thấy cháy: quay sang lối khác | `evac/fire.py` |
 | `Guide` | Hệ thống đèn ở khu có hầm riêng từng lối bậc | `evac/incident.py` |
 | `Signs` | Hệ thống đèn ở khu có cầu thang giữa hàng ghế và ở cả tầng | `evac/signs.py` |
+| `Several` (services) | Tờ khai 2 đến 12 chỗ cháy và vật rơi trong một kịch bản | `services/situation.py` |
+| `Several` (evac) | Diễn biến nhiều chỗ bị chặn theo giờ | `evac/several.py` |
+| `Part` | Một chỗ trong số đó: vùng nào, từ giây nào, cháy hay vật rơi | `evac/several.py` |
 | `Detour` | Người biết đường: tìm đường vòng trên các đoạn còn thông | `evac/detour.py` |
 | `News` | Tin truyền miệng: người quay lại báo cho người đang đi tới | `evac/detour.py` |
 | `Blocking` | Vùng sàn mất đi, ai ở đúng chỗ, ai bị cô lập | `evac/blocking.py` |
@@ -114,6 +121,7 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 |---|---|---|
 | `situation.py` | `services` | Kiểm số người dùng nhập và đổi sang kiểu của `evac`. Có hai lớp `Fire` vì một bên lo dữ liệu nhập, một bên lo hình học |
 | `fire.py`, `incident.py`, `signs.py` | `evac` | Mỗi loại sự cố một cách phản ứng. Thêm loại mới thì viết thêm một file, lõi không đổi |
+| `several.py` | `evac` | Ghép nhiều chỗ thành từng chặng. Chỉ có một chỗ thì không dùng tới, nên cách chạy cũ giữ nguyên |
 | `detour.py` | `evac` | Tìm đường vòng dùng chung cho cháy, LED và cả tầng |
 | `blocking.py`, `exposure.py` | `evac` | Mất lối đi và khói khí là hai việc khác nhau: có cháy mà chưa có số liệu khói vẫn chạy được |
 | `live.py` | `services` | Lệnh đèn cần người xác nhận, cần nhật ký, nên là nghiệp vụ |
@@ -130,7 +138,7 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 | Đèn LED có giúp ra nhanh hơn ngoài đời không | Chưa kiểm chứng |
 
 - Vùng cháy đứng yên, bị chặn ngay trong một giây. Lửa không lan.
-- Một lượt chỉ có một sự cố. Bản cho chọn nhiều chỗ cháy và rơi đã viết, chưa gộp vào code này.
+- Nhiều đám cháy có khói chồng nhau thì cộng hệ số tắt, cộng liều khí và cộng bức xạ. Mỗi chặng đèn tính lại hướng sau 15 giây. Cả hai là giả định, chưa có số đo để so.
 - LED chỉ dùng khi có vật rơi, chưa dùng cho cháy. Xe lăn không đổi đường khi có sự cố.
 - Chưa nối với đèn thực tế. Địa chỉ `GET /scenarios/{id}/leds` mới là chỗ để bộ điều khiển đọc.
 - Người ở đúng chỗ bị chặn chỉ được đếm. Mô phỏng không kết luận họ ra sao.

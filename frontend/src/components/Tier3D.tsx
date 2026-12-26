@@ -1,16 +1,16 @@
 /** Bản 3D cả tầng.
  * Nhận: các khu kèm vị trí trên mặt bằng chung, khung hình của từng khu. Trả: khung 3D xoay được, nút góc nhìn từng khu. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Frames, Hotspot, Incident, TierArea } from '../lib/api'
 import { vi } from '../lib/api'
-import { hazard, phaseOf } from '../lib/hazard3d'
+import { hazard, phaseOf, scenesOf } from '../lib/hazard3d'
 import { bayPlate, chairPlaces, css, free, openStage, overlay, paint, pitchSide, placePeople, putArea, standBody } from '../lib/scene3d'
 
 type People = Frames['frames'][number]
 const VIEWS = { back: 'Từ hành lang', pitch: 'Từ sân cỏ', top: 'Từ trên' }
 type View = keyof typeof VIEWS
-type Stage = { show: (people: (People | undefined)[]) => void; bays: (on: boolean) => void; spots: (on: boolean) => void; cameras: (on: boolean) => void; look: (view: View, area?: number) => void
+type Stage = { show: (people: (People | undefined)[]) => void; bays: (on: boolean) => void; spots: (on: boolean) => void; cameras: (on: boolean) => void; look: (view: View, area?: number) => void; zoom: (k: number) => void
   /** Sự cố của từng khu, vẽ lại khi vật rơi hoặc đèn đổi hướng */
   incident: (all: (Incident | undefined)[], now: number) => void }
 
@@ -32,7 +32,7 @@ function banner(color: string) {
   } }
 }
 
-function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots?: Record<string, Hotspot[]>): { stage: Stage; dispose: () => void } {
+function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots: Record<string, Hotspot[]> | undefined, onPick: (area: number) => void): { stage: Stage; dispose: () => void } {
   const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink2').trim()
   const parts = areas.map((a) => {
     const place = a.facts.place!
@@ -56,7 +56,7 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots?: R
     // cả tầng chỉ hiện camera đếm người; camera bao quát xem ở từng kịch bản
     const cameras = overlay(a.layout, height, a.cameras.cameras.filter((c) => c.kind === 'count'), a.cameras.angle)
     spots.traverse((o) => { if (o instanceof THREE.Sprite) o.scale.multiplyScalar(1.7) })
-    // mã camera trùng chỗ với nhãn điểm chết nên không ghi
+    // mã camera trùng chỗ với nhãn chỗ nghẽn nên không ghi
     cameras.traverse((o) => { if (o instanceof THREE.Sprite) o.visible = false })
     group.add(spots, cameras)
     const tint = css(a.layout.wells.length ? '--seat-vip' : '--seat')
@@ -75,7 +75,7 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots?: R
     const title = banner(ink)
     title.sprite.position.set((l + r) / 2, 7, -(near + far) / 2 - 6)
     view.scene.add(group, title.sprite)
-    return { group, height, crowd, title, spots, cameras, label: place.label ?? a.name, seats: a.layout.seats.length + chairPlaces(a.layout) }
+    return { group, height, crowd, chairs: seats, title, spots, cameras, label: place.label ?? a.name, seats: a.layout.seats.length + chairPlaces(a.layout) }
   })
   view.scene.add(bays, pitchSide(left, right, far, ground))
 
@@ -96,22 +96,35 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots?: R
   }
   let drawn = ''
   let marks: THREE.Group[] = []
+  // bấm vào ghế của khu nào thì chọn khu đó; kéo để xoay thì không tính là bấm
+  let pressed = [0, 0]
+  const ray = new THREE.Raycaster()
+  view.canvas.addEventListener('pointerdown', (e) => { pressed = [e.clientX, e.clientY] })
+  view.canvas.addEventListener('pointerup', (e) => {
+    if (Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) > 5) return
+    const r = view.canvas.getBoundingClientRect()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), view.camera)
+    const hit = ray.intersectObjects(made.map((m) => m.chairs), false)[0]?.object
+    const i = made.findIndex((m) => m.chairs === hit)
+    if (i >= 0) onPick(i)
+  })
   return { stage: {
     look,
+    zoom: view.zoom,
     incident(all, now) {
-      const key = all.map((inc) => inc && phaseOf(inc, now)).join() + JSON.stringify(all.map((inc) => inc?.area))
+      const scenes = all.map((inc) => scenesOf(inc, now))
+      const key = JSON.stringify(scenes.map((list) => list.map((one) => [one.area, one.lit, one.at, phaseOf(one, now)])))
       if (key === drawn) return
       drawn = key
       for (const m of marks) {
         m.removeFromParent()
         free(m)
       }
-      marks = all.flatMap((inc, i) => {
-        if (!inc) return []
-        const group = hazard(inc, phaseOf(inc, now), made[i].height, true)
+      marks = scenes.flatMap((list, i) => list.map((one) => {
+        const group = hazard(one, phaseOf(one, now), made[i].height, true)
         made[i].group.add(group)
-        return [group]
-      })
+        return group
+      }))
       view.draw()
     },
     bays(on) {
@@ -137,21 +150,32 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots?: R
   }, dispose: view.dispose }
 }
 
+const NONE: never[] = [] // giữ nguyên một vật, để 3D không dựng lại mỗi lần vẽ
+
 /** Nhiều khu trong một khung hình, mỗi khu ở đúng chỗ của nó trên mặt bằng chung. people: khung hình của từng khu, cùng thứ tự với areas. */
-export default function Tier3D({ areas, people, showBays, showSpots, showCameras, shut, incidents, now, hotspots, label }: { areas: TierArea[]; people: (People | undefined)[]; showBays: boolean; showSpots: boolean; showCameras: boolean
+export default function Tier3D({ areas, people, showBays, showSpots, showCameras, shut = NONE, incidents = NONE, now = 0, hotspots, picked, onPick, label }: { areas: TierArea[]; people: (People | undefined)[]; showBays: boolean; showSpots: boolean; showCameras: boolean
   /** Lối bị chặn, tên kèm mã khu. hotspots: chỗ ùn của lượt chạy chung, bỏ trống thì lấy theo từng khu */
-  shut: string[]; incidents: (Incident | undefined)[]; now: number; hotspots?: Record<string, Hotspot[]>; label: string }) {
+  shut?: string[]; incidents?: (Incident | undefined)[]; now?: number; hotspots?: Record<string, Hotspot[]>
+  /** Khu đang chọn, máy quay bay tới khu đó khi đổi */
+  picked?: number; onPick?: (area: number) => void; label: string }) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
   const [failed, setFailed] = useState(false)
+  const pick = useEffectEvent((i: number) => onPick?.(i))
+  const before = useRef(picked)
   useEffect(() => {
     try {
-      const made = build(box.current!, areas, shut, hotspots)
+      const made = build(box.current!, areas, shut, hotspots, (i) => pick(i))
       stage.current = made.stage
       return made.dispose
     } catch { queueMicrotask(() => setFailed(true)) }
   }, [areas, shut, hotspots])
   useEffect(() => { stage.current?.show(people) }, [areas, shut, hotspots, people])
+  useEffect(() => {
+    if (picked == null || picked < 0 || picked === before.current) return
+    before.current = picked
+    stage.current?.look(areas[picked].layout.wells.length ? 'pitch' : 'back', picked)
+  }, [areas, picked])
   useEffect(() => { stage.current?.bays(showBays) }, [areas, shut, hotspots, showBays])
   useEffect(() => { stage.current?.spots(showSpots) }, [areas, shut, hotspots, showSpots])
   useEffect(() => { stage.current?.cameras(showCameras) }, [areas, shut, hotspots, showCameras])
@@ -162,6 +186,8 @@ export default function Tier3D({ areas, people, showBays, showSpots, showCameras
     <div className="views" role="group" aria-label="Góc nhìn">
       {(Object.keys(VIEWS) as View[]).map((v) => <button key={v} type="button" onClick={() => stage.current?.look(v)}>{VIEWS[v]}</button>)}
       {areas.map((a, i) => <button key={a.id} type="button" onClick={() => stage.current?.look(a.layout.wells.length ? 'pitch' : 'back', i)}>{a.facts.place!.code === 'VIP' ? 'Khu VIP' : `Khu ${a.facts.place!.code}`}</button>)}
+      <button type="button" aria-label="Phóng to" onClick={() => stage.current?.zoom(0.8)}>+</button>
+      <button type="button" aria-label="Thu nhỏ" onClick={() => stage.current?.zoom(1.25)}>−</button>
     </div>
   </div>
 }

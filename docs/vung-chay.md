@@ -1,6 +1,6 @@
 # Vùng cháy
 
-**Ý chính:** chọn một vùng trên mặt bằng và giây bắt đầu chặn. Để trống số liệu cháy thì mô phỏng chỉ tính việc **mất lối đi**. Muốn tính thêm khói, khí độc và nhiệt bức xạ, người dùng phải nhập số liệu và ghi nguồn.
+**Ý chính:** đặt một hay nhiều vùng trên mặt bằng, mỗi vùng có giây bắt đầu chặn. Để trống số liệu cháy thì mô phỏng chỉ tính việc **mất lối đi**. Muốn tính thêm khói, khí độc và nhiệt bức xạ, người dùng phải nhập số liệu và ghi nguồn.
 
 ## Tính gì, chưa tính gì
 
@@ -45,9 +45,35 @@ Xem riêng số người ở chỗ cháy lúc bị chặn, số hết đường 
 
 Dùng được cho khu có hầm riêng từng lối bậc và khu có cầu thang giữa hàng ghế (khu VIP). [`fire.py`](../backend/evac/fire.py) xác định phần sàn mất đi và cách đổi lối trong một khu. Ở khu VIP, cháy trên chỗ rẽ không tự động chặn cả lòng cầu thang bên dưới.
 
-Trên trang **Cả tầng**, chọn **Chạy chung các khu**, chọn khu xảy ra sự cố rồi chọn **Cháy một vùng**. Người bị chặn có thể đi ngang hàng ghế liền nhau hoặc dọc hành lang sang lối ra khu bên cạnh. [`services/tier.py`](../backend/services/tier.py) đổi vị trí cháy sang mặt bằng chung rồi giao cho [`evac/tier.py`](../backend/evac/tier.py) chạy.
+Trên trang **Cả tầng**, mở **Chạy chung các khu**, chọn khu cần đặt, chọn **Đặt vùng cháy** hoặc **Đặt vật rơi** rồi bấm lên hình. Đổi sang khu khác để đặt tiếp, chỗ đã đặt ở khu trước vẫn giữ. Người bị chặn có thể đi ngang hàng ghế liền nhau hoặc dọc hành lang sang lối ra khu bên cạnh. [`services/tier.py`](../backend/services/tier.py) đổi vị trí cháy sang mặt bằng chung rồi giao cho [`evac/tier.py`](../backend/evac/tier.py) chạy.
 
-**Vật rơi** là tình huống riêng. Chỉ tình huống này mới có tùy chọn đèn LED đổi hướng. Ở khu VIP và khi chạy chung cả tầng, [`signs.py`](../backend/evac/signs.py) chọn hướng cho từng nhóm đèn theo đường còn thông và hàng chờ ở cửa.
+**Vật rơi** chặn một khoảng lối bậc. Chỉ khi có vật rơi mới có tùy chọn đèn LED đổi hướng. Ở khu VIP và khi chạy chung cả tầng, [`signs.py`](../backend/evac/signs.py) chọn hướng cho từng nhóm đèn theo đường còn thông và hàng chờ ở cửa.
+
+## Nhiều vùng cháy, nhiều chỗ vật rơi
+
+Một kịch bản đặt được tối đa 12 chỗ, trộn được cả cháy và vật rơi, mỗi chỗ một giờ riêng. [`several.py`](../backend/evac/several.py) xử lý trường hợp từ hai chỗ. Một chỗ vẫn chạy bằng phần cũ.
+
+**Đặt trên hình**
+
+- Chọn **Có cháy** hoặc **Vật rơi** rồi bấm lên khán đài để đặt. Vật rơi tự về lối bậc gần nhất.
+- Bấm lại vào chỗ đã đặt để bỏ. Bỏ nhầm thì bấm **Đặt lại**.
+- Ở **Mặt bằng**, kéo chuột để vẽ đúng cỡ. Giờ và cỡ sửa ngay trên từng dòng, chỗ mới lấy theo chỗ cùng loại đặt gần nhất. Số liệu khói và nhiệt không chép sang, phải nhập riêng cho từng vùng cháy.
+
+**Mô phỏng tính thế nào**
+
+- Mỗi giờ có thêm chỗ bị chặn là một chặng. Từ chặng đó, đường đi vòng tránh mọi chỗ đã bị chặn. Ai đã đổi đường mà đường mới lại bị chặn thì đổi tiếp.
+- Người ở đúng chỗ bị chặn được đếm theo từng chặng. Cộng các chặng ra tổng của lượt.
+- Có đèn LED thì sau mỗi chặng, đèn tính lại hướng.
+
+**Giả định cần xác nhận**
+
+| Giả định | Vì sao phải hỏi |
+|---|---|
+| Mỗi chặng, đèn đổi hướng sau cùng một khoảng chờ. Chặng mới tới trong lúc còn chờ thì tính chờ lại từ đầu. Ai đã theo đèn ở chặng trước thì chặng sau vẫn theo | Chưa có số đo về người gặp đèn đổi hướng lần thứ hai |
+| Trong khói của nhiều vùng cháy, cộng hệ số tắt K, cộng liều khí độc mỗi giây và cộng bức xạ từ từng vùng | Chưa đối chiếu với kết quả FDS có nhiều đám cháy. Có kết quả FDS chung thì nên lấy số từ đó |
+| Các vùng cháy không làm nhau cháy mạnh hơn hay lan sang nhau | Mô hình không tính lửa lan |
+
+Mức 12 chỗ là giới hạn của phần mềm, không phải số từ tiêu chuẩn.
 
 ## Khói, khí độc và nhiệt bức xạ
 

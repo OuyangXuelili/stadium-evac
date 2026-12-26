@@ -2,10 +2,14 @@
  * Nhận: các lần chốt đã có. Trả: lần chốt mới, danh sách dòng sai. */
 import { useState } from 'react'
 import { call, GROUPS, vi } from '../lib/api'
-import type { AtRow, Group, Headcount, Issue, Me } from '../lib/api'
+import type { AtRow, Group, Headcount, Issue, Me, Product } from '../lib/api'
+import { Next, RoleNote, StandPicker } from '../components/Guide'
+import { isUsable } from '../lib/ready'
 import { Form } from '../lib/Load'
 
 const SOURCES = { full: 'Kín ghế', files: 'Từ vé và camera', mix: 'Đặt số từng nhóm', sample: 'Dữ liệu giả lập' }
+/** Nguồn của một lần chốt, gồm cả hai nguồn không tạo được từ trang này. */
+const ORIGINS: Record<Headcount['source'], string> = { ...SOURCES, events: 'Danh sách theo giờ', api: 'Nhận qua API' }
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const DAY = 24 * 60
 const PLACES = { trong_ghe: 'Ở ghế', roi_ghe: 'Đã rời ghế', da_vao: 'Vào sân, chưa ngồi', chua_vao: 'Chưa vào' }
@@ -25,7 +29,7 @@ function Issues({ items }: { items: Issue[] }) {
       <tbody>{items.map((i, k) => <tr key={k}><td>{names[i.file]}</td><td className="num">{i.line}</td><td>{i.message}</td></tr>)}</tbody></table></div></>
 }
 
-function Groups({ groups, total }: { groups: Headcount['groups']; total: number }) {
+export function Groups({ groups, total }: { groups: Headcount['groups']; total: number }) {
   return <table className="groups"><tbody>{(Object.keys(GROUPS) as Group[]).filter((g) => groups?.[g]).map((g) => {
     const n = groups![g]!
     return <tr key={g}><th scope="row">{GROUPS[g]}</th><td className="num">{vi(n)}</td>
@@ -33,7 +37,7 @@ function Groups({ groups, total }: { groups: Headcount['groups']; total: number 
   })}</tbody></table>
 }
 
-function Choose({ item, reload }: { item: Headcount; reload: () => void }) {
+export function Choose({ item, reload }: { item: Headcount; reload: () => void }) {
   const inside = item.scanned ?? item.sold ?? 0
   const seen = item.camera ?? 0
   return <div className="choose">
@@ -82,14 +86,16 @@ function AtTime({ item, me, reload }: { item: Headcount; me: Me; reload: () => v
   </div>
 }
 
-export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; reload: () => void }) {
+export function Audience({ items, product, me, reload }: { items: Headcount[]; product: Product; me: Me; reload: () => void }) {
   const [source, setSource] = useState<keyof typeof SOURCES>('full')
   const [issues, setIssues] = useState<Issue[]>([])
+  const ready = items.find(isUsable)
   return <>
-    <h1>Khán giả</h1>
-    <p>Số khán giả của một trận lấy từ vé và camera. Lập phương án trước trận thì dùng kín ghế, hoặc tự đặt số từng nhóm.</p>
+    <div className="head"><h1>Khán giả<small>Cho biết bao nhiêu người ngồi ở khu này. Trận gửi dữ liệu qua API thì số tự có ở bước Số người, trang này để nhập từ file hoặc đặt số từng nhóm.</small></h1><StandPicker product={product} /></div>
+    <RoleNote me={me} />
+    {ready && me.role === 'engineer' && <Next text={`Số đang dùng được: ${vi(ready.total!)} người (${ready.name}).`} href="#/buoc/so-nguoi" button="Dùng cho mô phỏng" />}
     {me.role === 'engineer' && <section className="panel">
-      <h2>Chốt số người</h2>
+      <h2>{items.length ? 'Chốt thêm một số khác' : 'Số người lấy từ đâu'}</h2>
       <div className="tabs" role="group" aria-label="Nguồn số liệu">{(Object.keys(SOURCES) as (keyof typeof SOURCES)[]).map((s) =>
         <button key={s} type="button" aria-pressed={source === s} onClick={() => {
           setSource(s)
@@ -132,14 +138,14 @@ export function Audience({ items, me, reload }: { items: Headcount[]; me: Me; re
     </section>}
     {!items.length && <p className="note">Chưa chốt lần nào.</p>}
     {items.map((h) => <section key={h.id} className="count">
-      <div className="bar"><h2>{h.name}</h2><span className="note">{h.source === 'events' ? `Danh sách lúc ${clock(h.at!)}` : SOURCES[h.source]}, {new Date(h.created * 1000).toLocaleString('vi')}</span></div>
+      <div className="bar"><h2>{h.name}</h2><span className="note">{h.source === 'events' ? `Danh sách lúc ${clock(h.at!)}` : ORIGINS[h.source]}, {new Date(h.created * 1000).toLocaleString('vi')}</span></div>
       {h.stale && <p className="bad">Chốt trên mặt bằng cũ, không dùng được nữa.</p>}
       {h.source !== 'full' && h.source !== 'mix' && <dl className="facts row">
         <div><dt>Vé đã bán</dt><dd>{h.sold == null ? '–' : vi(h.sold)}</dd></div>
         <div><dt>Đã quét ở cổng</dt><dd>{h.scanned == null ? 'Không có' : vi(h.scanned)}</dd></div>
         <div><dt>Camera đếm</dt><dd>{h.camera == null ? 'Không có' : vi(h.camera)}</dd></div>
       </dl>}
-      {h.total == null ? me.role === 'engineer' ? <Choose item={h} reload={reload} /> : <p className="bad">Vé và camera lệch quá 5%, chờ kỹ sư chọn nguồn.</p> : <>
+      {h.total == null ? me.role === 'engineer' ? <Choose item={h} reload={reload} /> : <p className="bad">Vé và camera lệch quá 5%, chờ người điều phối chọn nguồn.</p> : <>
         <p><strong>Chốt {vi(h.total)} người</strong>{h.chosen !== 'full' && `, theo số ${h.chosen === 'camera' ? 'camera' : 'vé'}`}{h.reason && `. Lý do: ${h.reason}`}</p>
         <Groups groups={h.groups} total={h.total} />
         {h.simulated !== h.total && <p className="bad">{vi(h.total - h.simulated!)} người dùng xe lăn và đi kèm chưa mô phỏng được, vì mặt bằng chưa có khu xe lăn và lối không bậc. Họ nằm trong phiếu hỗ trợ.</p>}

@@ -1,6 +1,6 @@
 /** Mặt bằng 2D nhìn từ trên của một khu.
  * Nhận: mặt bằng, vị trí từng người, bản đồ nóng, phiếu. Trả: hình 2D, bấm cửa để đóng mở. */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Frames, Layout, Plan, Point } from '../lib/api'
 import { CELL } from '../lib/heat'
 import type { Heat } from '../lib/heat'
@@ -13,12 +13,16 @@ type Props = {
   heat?: Heat
   /** Tô ghế theo lối ra được chỉ */
   plan?: Plan
-  /** Khoảng lối bậc bị vật rơi chặn */
+  /** Các vùng bị vật rơi hoặc cháy chặn */
   fallen?: Point[][]
+  /** Tên ghi ở giữa từng chỗ bị chặn */
+  names?: { text: string; at: Point }[]
   /** Chỉ tô nhóm người này, số thứ tự theo GROUPS */
   group?: number
   /** Bấm vào một điểm của khán đài, tọa độ mét */
   onPick?: (x: number, y: number) => void
+  /** Kéo từ góc này sang góc kia, tọa độ mét */
+  onDraw?: (from: Point, to: Point) => void
   onToggleDoor?: (door: string) => void
   label: string
 }
@@ -26,12 +30,18 @@ type Props = {
 const PAD = 0.4
 
 /** Mặt bằng khán đài. Nền và cửa là SVG, người vẽ bằng canvas vì có thể tới vài nghìn chấm. */
-export function StandMap({ layout, blocked, people, heat, plan, fallen, group, onToggleDoor, onPick, label }: Props) {
+export function StandMap({ layout, blocked, people, heat, plan, fallen, names, group, onToggleDoor, onPick, onDraw, label }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const [box, setBox] = useState<[Point, Point] | null>(null)
   const [x0, y0, x1, y1] = layout.bounds
   const width = x1 - x0 + 2 * PAD
   const height = y1 - y0 + 2 * PAD
   const path = (p: Point[]) => 'M' + p.map(([x, y]) => `${x - x0 + PAD} ${y1 - y + PAD}`).join('L') + 'Z'
+
+  const metres = (e: React.PointerEvent): Point => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [x0 - PAD + ((e.clientX - r.left) / r.width) * width, y1 + PAD - ((e.clientY - r.top) / r.height) * height]
+  }
 
   useEffect(() => {
     const c = canvas.current!
@@ -42,6 +52,9 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
       const g = c.getContext('2d')!
       const scale = c.width / width
       const style = getComputedStyle(c)
+      // khán đài lúc nào cũng đủ ghế; người vẽ đè lên ghế
+      g.fillStyle = style.getPropertyValue('--chair')
+      for (const [x, y] of layout.seats) g.fillRect((x - x0 + PAD - 0.15) * scale, (y1 - y + PAD - 0.15) * scale, 0.3 * scale, 0.3 * scale)
       if (heat) {
         g.fillStyle = style.getPropertyValue('--heat')
         heat.values.forEach((v, i) => {
@@ -59,7 +72,7 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
         }
         return
       }
-      const dots: Frames['frames'][number] = people ?? layout.seats.map(([x, y]) => [x, y, 2])
+      const dots: Frames['frames'][number] = people ?? []
       const faded = (p: (typeof dots)[number]) => group != null && !!people && p[3] !== group
       ;['--seat', '--move', '--wait', '--sit'].forEach((color, i) => {
         g.fillStyle = style.getPropertyValue(color)
@@ -90,10 +103,23 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
         ))}
         {layout.bays.map((b, i) => <path key={'bay' + i} className="bay" d={path([[b.left, b.rear], [b.right, b.rear], [b.right, b.rear + b.depth], [b.left, b.rear + b.depth]])}><title>{`Khoang xe lăn ${b.places} chỗ`}</title></path>)}
         {fallen && <path className="fallen" d={fallen.map(path).join(' ')} />}
-        {onPick && <rect className="pick" width={width} height={height} onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect()
-          onPick(x0 - PAD + ((e.clientX - box.left) / box.width) * width, y1 + PAD - ((e.clientY - box.top) / box.height) * height)
-        }} />}
+        {box && <path className="drawing" d={path([box[0], [box[1][0], box[0][1]], box[1], [box[0][0], box[1][1]]])} />}
+        {onPick && <rect className={onDraw ? 'pick draw' : 'pick'} width={width} height={height}
+          onPointerDown={(e) => {
+            if (e.button) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            setBox([metres(e), metres(e)])
+          }}
+          onPointerMove={(e) => { if (box) setBox([box[0], metres(e)]) }}
+          onPointerCancel={() => setBox(null)}
+          onPointerUp={(e) => {
+            if (!box) return
+            const [from, to] = [box[0], metres(e)]
+            setBox(null)
+            // nhích tay chưa tới một mét thì vẫn là bấm
+            if (onDraw && Math.hypot(to[0] - from[0], to[1] - from[1]) >= 1) onDraw(from, to)
+            else onPick(...from)
+          }} />}
         {Object.entries(layout.exits).map(([door, ring]) => {
           const shut = blocked.includes(door)
           const xs = ring.map((p) => p[0] - x0 + PAD)
@@ -119,8 +145,8 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
                 },
               })}
             >
-              {/* vùng bấm rộng hơn cửa */}
-              <rect className="hit" x={(l + r) / 2 - wide / 2 - 1} y={t - 6} width={wide + 2} height={b - t + 6.4} />
+              {/* vùng bấm rộng hơn cửa; đang đặt cháy, vật rơi thì thu về sát nhãn để không che lối bậc */}
+              <rect className="hit" x={(l + r) / 2 - wide / 2 - (onPick ? 0.3 : 1)} y={t - (onPick ? 1.2 : 6)} width={wide + (onPick ? 0.6 : 2)} height={onPick ? 2.1 : b - t + 6.4} />
               <rect className="leaf" x={(l + r) / 2 - wide / 2} y={t - 0.9} width={wide} height={1.5} rx={0.2}
                 style={shut ? undefined : { fill: `var(${exitColor(door)})` }} />
               <text x={(l + r) / 2} y={t + 0.2} textAnchor="middle">
@@ -131,6 +157,10 @@ export function StandMap({ layout, blocked, people, heat, plan, fallen, group, o
         })}
       </svg>
       <canvas ref={canvas} aria-hidden="true" />
+      {/* tên nằm trên lớp chấm ghế, không thì bị che */}
+      {names && names.length > 0 && <svg className="names" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+        {names.map((n) => <text key={n.text} className="name" x={n.at[0] - x0 + PAD} y={y1 - n.at[1] + PAD} textAnchor="middle" dominantBaseline="central">{n.text}</text>)}
+      </svg>}
     </div>
   )
 }

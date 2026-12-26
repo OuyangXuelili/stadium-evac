@@ -1,6 +1,6 @@
 /** Màu lối ra, thang thời gian, khu của một điểm, vùng vật rơi.
  * Nhận: mặt bằng, kết quả, tọa độ mét. Trả: màu, số, mã khu. */
-import type { Fallen, FireArea, Layout, Outcome, Point } from './api'
+import type { Fallen, FireArea, Frames, Layout, Outcome, Point } from './api'
 
 /** Màu của một lối ra, dùng chung ở mọi trang. Ở cả tầng tên lối có mã khu đứng trước, như A-3 */
 export const exitColor = (door: string) => `--e${((+door.split('-').pop()! - 1) % 4) + 1}`
@@ -65,6 +65,18 @@ export function besideWell({ wells, seats }: Layout, f: Pick<Fallen, 'aisle' | '
   const half = ys.length > 1 ? (ys[1] - ys[0]) / 2 : 0.4
   return !!w && ys[f.row_from - 1] - half < w.landing && ys[Math.min(f.row_to, ys.length) - 1] + half > w.mouth
 }
+
+/** Dời chỗ vật rơi tới lối bậc gần điểm bấm nhất, giữ số hàng bị chặn, không ra ngoài khán đài. */
+export function fallenAround(layout: Layout, x: number, row: number, now: Fallen, rows: number): Fallen {
+  const mids = layout.aisles.map((a) => a.reduce((n, p) => n + p[0], 0) / a.length)
+  const deep = now.row_to - now.row_from
+  const from = Math.min(rows - deep, Math.max(1, row - Math.floor(deep / 2)))
+  const next = { ...now, aisle: mids.reduce((best, m, i) => (Math.abs(m - x) < Math.abs(mids[best] - x) ? i : best), 0) + 1, row_from: from, row_to: from + deep }
+  return next.side && !besideWell(layout, next) ? { ...next, side: '' } : next
+}
+
+/** Khán giả ngồi tại chỗ trước giờ sơ tán, cùng dạng với một khung hình của lượt chạy. */
+export const seated = ({ taken }: Layout): Frames['frames'][number] | undefined => taken?.map(([x, y]) => [x, y, 2])
 
 /** Vùng cháy cỡ w × số hàng quanh một điểm, không ra ngoài khán đài. */
 export function fireAround(x: number, row: number, now: FireArea, bounds: [number, number], rows: number): FireArea {

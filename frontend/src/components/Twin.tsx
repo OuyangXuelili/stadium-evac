@@ -1,5 +1,5 @@
 /** Số liệu đi kèm bản chiếu.
- * Nhận: lượt đang chiếu, điểm chết, phương án camera, số đếm trực tiếp. Trả: các bảng số ở từng lối, điểm chết, camera, thử tình huống. */
+ * Nhận: lượt đang chiếu, chỗ nghẽn, phương án camera, số đếm trực tiếp. Trả: các bảng số ở từng lối, chỗ nghẽn, camera, thử tình huống. */
 import { useEffect, useEffectEvent, useState } from 'react'
 import { call, clock, vi } from '../lib/api'
 import type { CameraPlan, Hotspot, Option, Run, ScenarioPage } from '../lib/api'
@@ -18,15 +18,15 @@ export function Counters({ run, now, name }: { run: Run; now: number; name: stri
 }
 
 export function DeadSpots({ spots }: { spots: Hotspot[] }) {
-  if (!spots.length) return <p className="note">Lần chạy này chưa có dữ liệu điểm chết. Hãy chạy lại kịch bản.</p>
+  if (!spots.length) return <p className="note">Lần chạy này chưa có dữ liệu chỗ nghẽn. Hãy chạy lại kịch bản.</p>
   const main = spots.filter((h) => h.lane || h.dead)
   const seats = spots.filter((h) => h.place.startsWith('ghe') && h.lasting >= 1).sort((a, b) => b.lasting - a.lasting).slice(0, 4)
   return <>
-    <div className="scroll" tabIndex={0} role="region" aria-label="Điểm chết"><table>
+    <div className="scroll" tabIndex={0} role="region" aria-label="Chỗ nghẽn"><table>
       <thead><tr><th>Chỗ nghẽn</th><th className="num">Hàng chờ liên tục</th><th className="num">Đông nhất</th><th className="num">Cho qua</th><th className="num">Người cuối qua lúc</th><th>Kết luận</th></tr></thead>
       <tbody>{main.map((h) => <tr key={h.place}><th scope="row">{h.label}</th><td className="num">{clock(h.lasting)}</td><td className="num">{vi(h.queue)} người</td>
         <td className="num">{h.flow == null ? '–' : `${vi(h.flow, 1)} người/giây`}</td><td className="num">{h.last == null ? '–' : clock(h.last)}</td>
-        <td className={h.dead ? 'bad' : ''}>{h.stuck ? `Điểm chết: ${h.stuck} lần có người kẹt` : h.dead ? `Điểm chết, ${h.slow_runs} trong ${h.runs} lượt` : 'Không nghẽn lâu'}</td></tr>)}</tbody>
+        <td className={h.dead ? 'bad' : ''}>{h.stuck ? `Có người kẹt, ${h.stuck} lần` : h.dead ? `Nghẽn lâu, ${h.slow_runs} trong ${h.runs} lượt` : 'Không nghẽn lâu'}</td></tr>)}</tbody>
     </table></div>
     {seats.length > 0 && <p>Ghế phải chờ lâu nhất: {seats.map((h) => `${h.label.replace('Hàng ghế ', '')} (${clock(h.lasting)})`).join('; ')}.</p>}
   </>

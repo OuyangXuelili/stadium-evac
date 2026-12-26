@@ -78,7 +78,7 @@ def conclude(times: list[float], total: int, stuck: int, limit: float | None, ac
     notes = []
     dead = [h for h in hotspots if h["dead"]]
     if dead:
-        notes.append(f"Có {len(dead)} điểm chết: {', '.join(h['label'].lower() for h in dead[:3])}{' và chỗ khác' if len(dead) > 3 else ''}")
+        notes.append(f"Có {len(dead)} chỗ nghẽn lâu: {', '.join(h['label'].lower() for h in dead[:3])}{' và chỗ khác' if len(dead) > 3 else ''}")
     if pairs and pairs["apart"]:
         notes.append(f"Có lượt {pairs['apart']} trong {pairs['count']} cặp đi cùng nhau cách nhau quá 5 m")
     if chairs and chairs["waiting"]:

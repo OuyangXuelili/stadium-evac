@@ -1,11 +1,14 @@
 /** Chiếu lại và so các phương án của một kịch bản trên 2D hoặc 3D.
  * Nhận: các phương án, mặt bằng, mốc, phương án lúc chưa cháy nếu có. Trả: hình chuyển động, chênh lệch từng cặp lượt cùng seed. */
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { call, clock, fallenText, GROUPS, isFire, MODES, vi } from '../lib/api'
+import { call, clock, fallenText, GROUPS, mixOf, MODES, vi, WORDS } from '../lib/api'
 import type { CameraPlan, Frames, Group, Layout, Option, Order } from '../lib/api'
+import { scenesOf } from '../lib/hazard3d'
+import { labelsOf } from '../lib/hazards'
 import { GroupBehaviour } from './Fire'
 import { gains } from '../lib/pairs'
 import { heatOf } from '../lib/heat'
+import { peopleAt } from '../lib/motion'
 import { Lazy3D } from './Lazy3D'
 import { LedDesk, LedState } from './Leds'
 import { PlayerBar } from './Player'
@@ -45,11 +48,13 @@ function download(options: Option[]) {
 const time = (x: number | null | undefined) => (x == null ? '–' : clock(x))
 
 /** options: kết quả mới nhất của từng cách đi, theo thứ tự cố định để màu không đổi. before: cùng tình huống nhưng không cháy, đặt ở cột đầu. */
-export function Compare({ options, before, layout, limit, slope, cameras, rows: rowCount, engineer, children }: {
-  options: Option[]; before?: Option; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; rows: number; engineer: boolean; children?: React.ReactNode
+export function Compare({ part, options, before, layout, limit, slope, cameras, rows: rowCount, engineer }: {
+  /** Đang mở phần nào của kịch bản. Phần xem lại chỉ ẩn đi chứ không gỡ, để quay lại thì vẫn ở đúng giây và góc nhìn cũ. */
+  part: string
+  options: Option[]; before?: Option; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; rows: number; engineer: boolean
 }) {
   // chiếu lượt xong có seed nhỏ nhất; bảng là trung bình mọi lượt
-  const fire = options.some((o) => isFire(o.request.incident))
+  const fire = options.some((o) => o.request.incident && mixOf(o.request.incident) === 'fire')
   const nameOf = (o: Option) => (!fire ? MODES[o.request.mode].name : o === before ? 'Không cháy' : 'Có cháy')
   const runs = (before ? [before, ...options] : options).flatMap((option) => {
     const run = option.runs.find((r) => r.summary)
@@ -70,6 +75,8 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
   const end = Math.max(1, ...runs.map((r) => r.summary.total_time))
   const player = usePlayer(end)
   const { now, setNow, setPlaying } = player
+  const watching = part === 'xem'
+  useEffect(() => { if (!watching) setPlaying(false) }, [watching, setPlaying])
 
   useEffect(() => {
     for (const { run } of runs) {
@@ -101,8 +108,9 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
   const head = <tr><th />{runs.map(({ option, slot }) => <th key={option.id}><i className={`swatch s${slot}`} />{nameOf(option)}</th>)}</tr>
 
   return <section className="compare">
+    <div hidden={!watching}>
     <div className="bar">
-      <h2>Bản sao số của khán đài</h2>
+      <h2>Xem lại từng người thoát ra<small>{runs.length > 1 ? 'Hai hình chạy cùng lúc, cùng khán giả. ' : ''}Mỗi chấm là một người. Bấm Phát để xem, kéo thanh thời gian để tới lúc cần xem.</small></h2>
       <div className="tabs" role="group" aria-label="Cách xem">
         <button type="button" aria-pressed={view === '3d'} onClick={() => setView('3d')}>3D</button>
         <button type="button" aria-pressed={view === 'move'} onClick={() => setView('move')}>Mặt bằng</button>
@@ -113,11 +121,11 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
       </div>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    {view !== 'heat' && <PlayerBar player={player} end={end} />}
+    {view !== 'heat' && <PlayerBar player={player} end={end} ready={!!error || runs.every((r) => loaded[r.run.id])} />}
     {view === '3d' && <div className="layers" role="group" aria-label="Lớp hiển thị">
       <label><input type="checkbox" checked={showCameras} onChange={() => setShowCameras(!showCameras)} />Camera</label>
-      <label><input type="checkbox" checked={showSpots} onChange={() => setShowSpots(!showSpots)} />Điểm chết</label>
-      {(order || runs.some((r) => r.summary.incident?.leds.length)) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
+      <label><input type="checkbox" checked={showSpots} onChange={() => setShowSpots(!showSpots)} />Chỗ nghẽn lâu</label>
+      {(order || runs.some((r) => r.summary.incident?.led)) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
     </div>}
     {runs[0] && <Live scenario={runs[0].option.scenario_id} run={runs[0].run} onTime={(at) => {
       setPlaying(false)
@@ -128,9 +136,10 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
         const data = loaded[run.id]
         // khung hình cuối chụp ngay trước khi người cuối cùng ra, nên hết giờ của lượt thì không còn ai
         const over = now >= summary.total_time - 0.05 && !summary.remaining
-        const people = (over ? undefined : data?.frames[Math.floor(now * data.fps)]) ?? []
+        const people = over || !data || !watching ? [] : peopleAt(data, now)
         const name = nameOf(option)
         const inc = order && run === runs[0].run ? { ...order, lit: order.status === 'confirmed' ? order.at : null } : summary.incident
+        const hit = scenesOf(inc, now).filter((s) => s.area.length && now >= s.at)
         return <article key={run.id}>
           <h3><i className={`swatch s${slot}`} />{name}</h3>
           <p className="note">
@@ -143,7 +152,7 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
           {view === '3d' ? <Lazy3D layout={layout} blocked={option.request.blocked} slope={slope} people={people} label={name}
             cameras={showCameras ? cameras : undefined} spots={showSpots ? stats.hotspots?.filter((h) => h.dead) : undefined}
             incident={inc ?? undefined} showLeds={showLeds} now={now} group={tint} />
-            : <StandMap layout={layout} blocked={option.request.blocked} people={people} fallen={inc && now >= inc.at ? [inc.area] : undefined}
+            : <StandMap layout={layout} blocked={option.request.blocked} people={people} fallen={hit.map((s) => s.area)} names={labelsOf(hit)}
               heat={heats[run.id] && { ...heats[run.id], top }} group={tint} label={name} />}
           {view !== 'heat' && <Counters run={run} now={Math.min(now, end)} name={name} />}
         </article>
@@ -153,7 +162,7 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
       <span>Ít đứng chờ <i className="ramp" /> Nhiều</span>
       <span>Đậm nhất: {clock(top)} đứng chờ trên mỗi m²</span>
     </p> : <p className="legend">
-      <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span><span><i className="dot wait" />Đứng chờ</span>{view === '3d' && <span><i className="dot seat" />Ghế trống</span>}
+      <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span><span><i className="dot wait" />Đứng chờ</span><span><i className="dot seat" />Ghế trống</span>
     </p>}
     <Curve time={Math.min(now, end)} end={Math.max(end, limit ?? 0) * 1.02} limit={limit} series={runs.flatMap(({ option, run, slot }) => {
       const f = loaded[run.id]
@@ -164,14 +173,11 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
       layout={layout} rows={rowCount} order={order} onOrder={setOrder} />}
     <GroupBehaviour runs={runs.map(({ option }) => ({ name: nameOf(option), option }))} picked={group} onPick={setGroup} />
     {group && <p className="note">Trên hình chỉ {GROUPS[group].toLowerCase()} được tô màu, các nhóm khác để nhạt.{runs.some((r) => loaded[r.run.id]?.frames[0]?.[0]?.length === 3) && ' Lượt chạy bằng phiên bản cũ chưa ghi nhóm nên không tô được.'}</p>}
-    <h2>Điểm chết của mặt bằng</h2>
-    {runs.some((r) => r.summary.incident) && <p>Do {fire ? 'cháy' : 'vật rơi'}: {fallenText(runs.find((r) => r.summary.incident)!.summary.incident).slice(2)}. Các chỗ dưới đây là do ùn.</p>}
+    </div>
+    {part === 'so-lieu' && <>
+    <h2>Chỗ nghẽn lâu trên mặt bằng<small>Nghẽn lâu là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</small></h2>
+    {runs.some((r) => r.summary.incident) && <p>Do {WORDS[mixOf(runs.find((r) => r.summary.incident)!.summary.incident)].what}: {fallenText(runs.find((r) => r.summary.incident)!.summary.incident).slice(2)}. Các chỗ dưới đây là do ùn.</p>}
     {runs.map(({ option, slot, stats }) => <div key={option.id}><h3><i className={`swatch s${slot}`} />{nameOf(option)}</h3><DeadSpots spots={stats.hotspots ?? []} /></div>)}
-    <p className="note">Điểm chết là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Ngưỡng này do nhóm đề xuất.</p>
-    <h2>Camera</h2>
-    <CameraList plan={cameras} />
-    {children}
-
     <div className="bar"><h2>Số liệu</h2><button type="button" onClick={() => download(runs.map((r) => r.option))}>Tải CSV</button></div>
     {self && plan && <p>{difference(self, plan, fire ? 'Khi có cháy, mọi người ra hết' : 'Đi theo phiếu')}</p>}
     <div className="scroll" tabIndex={0} role="region" aria-label="Bảng so sánh">
@@ -199,6 +205,9 @@ export function Compare({ options, before, layout, limit, slope, cameras, rows: 
       Hình và biểu đồ là một lượt, bảng là trung bình các lượt. Thời gian tính từ lúc có báo động tới khi ra hành lang, gồm cả
       thời gian phản ứng. Mô hình mới chỉnh theo một thí nghiệm nên kết quả không thay cho thẩm định an toàn.
     </p>
+    <h2>Camera</h2>
+    <CameraList plan={cameras} />
+    </>}
   </section>
 }
 

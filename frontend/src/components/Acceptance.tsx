@@ -3,22 +3,7 @@
 import { useState } from 'react'
 import { call, clock, MODES, passed, vi } from '../lib/api'
 import type { Option } from '../lib/api'
-import { gains } from '../lib/pairs'
-
-/** Mỗi kịch bản một kết quả: lấy phiếu khi tự đi không đạt, hoặc khi phiếu nhanh hơn ở mọi cặp lượt. */
-function chosen(options: Option[]) {
-  const self = options.find((o) => o.request.mode === 'nearest')
-  const plan = options.find((o) => o.request.mode !== 'nearest')
-  if (!self || !plan) return { option: self ?? plan, why: '' }
-  const pairs = gains(self, plan)
-  const by = plan.request.mode === 'led' ? 'LED' : 'Phiếu'
-  const failed = (o: Option) => o.verdict.state === 'over' || o.verdict.state === 'stuck'
-  if (failed(self) && !failed(plan)) return { option: plan, why: 'Khán giả tự đi thì không đạt.' }
-  if (failed(self)) return { option: self, why: `${by === 'LED' ? 'Có LED' : 'Đi theo phiếu'} cũng không đạt.` }
-  if (pairs.length < plan.verdict.needed) return { option: self, why: `Chưa đủ cặp lượt để nói ${by === 'LED' ? by : 'phiếu'} nhanh hơn.` }
-  if (passed(plan.verdict) && pairs.every((g) => g > 0)) return { option: plan, why: `${by} nhanh hơn ở mọi cặp lượt.` }
-  return { option: self, why: `${by} không nhanh hơn ở mọi cặp lượt.` }
-}
+import { chosen, wordOf } from '../lib/chosen'
 
 export function Acceptance({ options, engineer, reload }: { options: Option[]; engineer: boolean; reload: () => void }) {
   const [error, setError] = useState('')
@@ -26,7 +11,7 @@ export function Acceptance({ options, engineer, reload }: { options: Option[]; e
   if (!option) return null
   const { verdict: v, stats } = option
   const good = passed(v)
-  const word = good ? 'Đạt' : v.state === 'over' || v.state === 'stuck' ? 'Không đạt' : v.state === 'running' ? 'Đang chạy' : 'Chưa kết luận'
+  const word = wordOf(v)
   const more = v.fit?.runs_needed && (v.state === 'unsure' || v.state === 'few') ? v.fit.runs_needed - option.runs.length : 0
   return <section className="panel acceptance">
     <h2>Kết quả nghiệm thu</h2>

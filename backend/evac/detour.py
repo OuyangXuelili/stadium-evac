@@ -25,10 +25,11 @@ class News:
 
     def __init__(self):
         self.turned = {}  # {người đã đổi đường: chỗ đứng lúc đổi}
+        self.before = {}  # như trên, của các chặng trước khi có thêm chỗ bị chặn, xem several.py
 
     def hear(self, people: dict[int, tuple]) -> None:
         """people như lõi đưa vào. Gọi một lần mỗi lượt hỏi, trước khi dùng told()."""
-        self.tellers = [people[a][0] for a, was in self.turned.items() if a in people and math.dist(people[a][0], was) >= WALKED]
+        self.tellers = [people[a][0] for a, was in (self.before | self.turned).items() if a in people and math.dist(people[a][0], was) >= WALKED]
 
     def told(self, spot) -> bool:
         return any(math.dist(spot, other) <= TELL for other in self.tellers)

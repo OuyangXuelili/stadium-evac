@@ -110,7 +110,9 @@ def test_from_count_to_support_sheet(client, product):  # noqa: F811
     scenario = client.post(path, json=body).json()
     assert scenario["people"] == 4
     page = client.get("scenarios/" + scenario["id"]).json()
-    assert len(page["layout"]["seats"]) == 4 and page["layout"]["usual"]["1-trai-duoi"] == "2"
+    assert page["layout"]["seats"] == product["layout"]["seats"]  # vắng người thì khán đài vẫn đủ ghế
+    assert len(page["layout"]["taken"]) == 4 and all(p in page["layout"]["seats"] for p in page["layout"]["taken"])
+    assert sum(page["layout"]["zones"].values()) == 4 and page["layout"]["usual"]["1-trai-duoi"] == "2"
     runs = f"scenarios/{scenario['id']}/runs"
     assert client.post(runs, json={"mode": "reroute"}).status_code == 422
     crossed = page["layout"]["suggested"] | {"1-phai-duoi": "3", "2-trai-duoi": "2"}

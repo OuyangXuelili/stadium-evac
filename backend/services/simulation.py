@@ -21,7 +21,7 @@ from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_
 from evac import cameras
 from evac.hotspots import combine
 from db import Option, Run
-from .situation import Fire, Hazard, Priority
+from .situation import Hazard, Priority, has_fallen
 from .acceptance import MAX_RUNS, MIN_RUNS, conclude
 
 # lõi gồm cả file thông số: đổi một con số cũng là lõi khác
@@ -302,7 +302,9 @@ def layout(body: Situation) -> dict:
 
 
 def describe_layout(stand: Stand, opened: list[str], seats: list[int] | None = None) -> dict:
-    """Mặt bằng, các khu và phiếu phân luồng đề xuất (chưa mô phỏng). seats: ghế có người."""
+    """Mặt bằng, các khu và phiếu phân luồng đề xuất (chưa mô phỏng).
+
+    seats: ghế có người. Mặt bằng luôn trả đủ ghế, vì khán đài vắng thì ghế vẫn ở đó; taken là vị trí những ghế có người."""
     here = None if seats is None else [stand.seats[i] for i in seats]
     return {
         "outline": ring(stand.walkable),
@@ -310,7 +312,8 @@ def describe_layout(stand: Stand, opened: list[str], seats: list[int] | None = N
         "aisles": [ring(a) for a in stand.aisles],
         "exits": {k: ring(v) for k, v in stand.exits.items()},
         "bounds": stand.walkable.bounds,
-        "seats": stand.seats if here is None else here,
+        "seats": stand.seats,
+        "taken": here,
         "tunnels": stand.tunnels,
         "wells": [asdict(w) for w in stand.wells],
         "bays": list(stand.bays),
@@ -341,7 +344,7 @@ def build_option(body: OptionRequest, scenario, audience: list[dict] | None = No
     seats = len(stand.seats)
     if body.people and body.people > seats:
         raise HTTPException(422, f"Khán đài chỉ có {seats} chỗ")
-    if body.mode == "led" and (not body.incident or isinstance(body.incident, Fire)):
+    if body.mode == "led" and not has_fallen(body.incident):
         raise HTTPException(422, "LED đổi hướng chỉ chạy trong kịch bản có vật rơi")
     if stand.tunnels and body.mode == "reroute":
         raise HTTPException(422, "Khán đài này không đổi lối ra được sau khi đã vào lối bậc")

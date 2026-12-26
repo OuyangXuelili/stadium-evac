@@ -30,6 +30,10 @@ class Companions:
         mine = w.togo(a, w.crowd.place(a))
         return any(b not in (a, mate) and w.together(a, b) and w.togo(b, w.crowd.place(b)) > mine for b in w.crowd.near(a, CLEAR))
 
+    def on_steps(self, a: int) -> bool:
+        w = self.w
+        return w.place.doan[w.path[a][w.step[a]]].loai == "bac"
+
     def coming(self, a: int, here) -> bool:
         """Người đi sau có đang nhích lên không."""
         now = self.w.crowd.time
@@ -53,7 +57,9 @@ class Companions:
         if split:
             ahead = b if a in w.entering else a
         behind = b if ahead == a else a
-        if self.blocks(ahead, behind):  # có người ngay sau lưng: không đứng lại, nhưng đi chậm và nép để người đi cùng đuổi kịp
+        # Có người ngay sau lưng: không đứng lại, nhưng đi chậm và nép để người đi cùng đuổi kịp. Trừ khi người kia còn trong hàng ghế
+        # mà mình đã ra lối bậc: đi tiếp thì dòng người chen vào giữa, có cặp cách nhau tới 32 m, nên nép vào mép và đứng đợi
+        if not (split and self.on_steps(ahead)) and self.blocks(ahead, behind):
             waiting[ahead] = WAIT
             beside.add(ahead)
             return

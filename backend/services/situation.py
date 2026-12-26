@@ -4,6 +4,7 @@ Nhận: vùng cháy hoặc chỗ vật rơi, bề rộng cửa còn lại, thứ
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_serializer, model_validator
+from shapely import unary_union
 
 from evac import exposure, fire, incident as fallen
 from evac.stand import Stand
@@ -11,6 +12,7 @@ from evac.zones import crossing, exit_choices, suggest_plan, zone_of
 
 NEEDY = ("assisted", "wheelchair")
 MIN_DOOR = 0.8  # mét, cùng mức với evac/drawing.py
+MAX_HAZARDS = 12  # chỗ cháy và vật rơi trong một kịch bản, chỉ để chặn gói dữ liệu quá lớn
 
 
 def _without_empty(saved: dict, name: str) -> dict:
@@ -108,8 +110,34 @@ class Fire(BaseModel):
         return set(fire.aisles_hit(stand, self.for_engine())) or {lane_of(stand, (self.left + self.right) / 2)}
 
 
-Hazard = Fire | Incident
+class Several(BaseModel):
+    """Nhiều vùng cháy, nhiều chỗ vật rơi trong một kịch bản, mỗi chỗ có giờ riêng. Một chỗ thì lưu thẳng Fire hoặc Incident như cũ."""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["several"]
+    items: list[Fire | Incident] = Field(min_length=2, max_length=MAX_HAZARDS)
+
+    def area(self, stand: Stand):
+        return unary_union([h.area(stand) for h in self.items])
+
+    def for_engine(self, led: bool = False) -> list:
+        return [h.for_engine(led) for h in self.items]
+
+    def aisles(self, stand: Stand) -> set[int]:
+        return set().union(*(h.aisles(stand) for h in self.items))
+
+
+Hazard = Fire | Incident | Several
 _HAZARD = TypeAdapter(Hazard)
+
+
+def each(hazard: Hazard | None) -> list[Fire | Incident]:
+    """Từng chỗ cháy, vật rơi, dù khai một hay nhiều."""
+    return hazard.items if isinstance(hazard, Several) else [hazard] if hazard else []
+
+
+def has_fallen(hazard: Hazard | None) -> bool:
+    """Có vật rơi thì mới có cách đi theo đèn LED đổi hướng."""
+    return any(isinstance(h, Incident) for h in each(hazard))
 
 
 def hazard(saved: dict | None) -> Hazard | None:

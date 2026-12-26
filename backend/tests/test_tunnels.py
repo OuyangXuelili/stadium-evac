@@ -9,6 +9,7 @@ import pytest
 from evac.audience import aisle_of, draw_speeds, Person, by_share, seat_labels, split
 from evac.drawing import build_drawing
 from evac.engine import Crowd
+from evac.from_stand import to_place
 from evac.simulate import run
 from evac.viewer import analyse
 from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
@@ -92,6 +93,19 @@ def test_pairs_in_a_crowd(tmp_path):
     assert result.remaining == 0
     alone, _ = simulate(crowded, tmp_path, ["1", "2", "3"], audience=[replace(p, mate=None) for p in people])
     assert result.total_time < 1.15 * alone.total_time
+
+
+def test_pair_across_two_zones_takes_one_exit(stand):
+    """Chan loi 2: nua trai day sang loi 1, nua phai sang loi 3. Hai nguoi di cung ngoi hai ben lan ranh van ra mot loi."""
+    left = max((i for i, (x, _) in enumerate(stand.seats) if 6 < x < 9), key=lambda i: stand.seats[i])
+    right = min((i for i, (x, y) in enumerate(stand.seats) if x > 9 and y == stand.seats[left][1]), key=lambda i: stand.seats[i])
+    plan = suggest_plan(stand, ["1", "3"])
+    alone = [Person(left, "adult", None), Person(right, "adult", None)]
+    pair = [Person(left, "adult", right), Person(right, "assisted", left)]
+    assert [p.dich for p in to_place(stand, ["1", "3"], alone, plan).nguoi] == ["1", "3"]
+    for people in (pair, pair[::-1]):
+        place = to_place(stand, ["1", "3"], people, plan)
+        assert len({p.dich for p in place.nguoi}) == 1 and [p.di_cung for p in place.nguoi] == [1, 0]
 
 
 def test_group_speeds():

@@ -2,7 +2,8 @@
  * Nhận: phương án, mặt bằng. Trả: hai phiếu để in, nút gửi duyệt và duyệt. */
 import { useEffect, useState } from 'react'
 import { blockedText, call, clock, isActive, seatName, verdictText, vi, zoneName } from '../lib/api'
-import type { Layout, Me, Option, Support } from '../lib/api'
+import type { Layout, Me, Option, Product, Support } from '../lib/api'
+import { Next, StandPicker } from '../components/Guide'
 import { exitColor } from '../lib/scale'
 import { STATES } from '../lib/sheet'
 
@@ -79,12 +80,12 @@ export function Sheets({ option, layout, rows, me, reload }: { option: Option; l
   </section>
 }
 
-export function SheetList({ items }: { items: Option[] }) {
+export function SheetList({ items, product }: { items: Option[]; product: Product }) {
   return <>
-    <h1>Phiếu</h1>
+    <div className="head"><h1>Phiếu cho nhân viên<small>Phiếu phân luồng và phiếu hỗ trợ cho nhân viên tại sân. Bấm vào tên kịch bản để đọc, gửi duyệt, duyệt hoặc in.</small></h1><StandPicker product={product} /></div>
     {items.length ? <table><thead><tr><th>Kịch bản</th><th>Kết quả mô phỏng</th><th>Trạng thái</th></tr></thead>
-      <tbody>{items.map((o) => <tr key={o.id}><td><a href={`#/kich-ban/${o.scenario_id}`}>{o.context}</a><small>{new Date(o.created).toLocaleString('vi')}</small></td>
+      <tbody>{items.map((o) => <tr key={o.id}><td><a href={`#/kich-ban/${o.scenario_id}/phieu`}>{o.context}</a><small>{new Date(o.created).toLocaleString('vi')}</small></td>
         <td>{verdictText(o.verdict, o.stats)}</td><td>{STATES[o.approval!.status]}{o.stale && ', hết hiệu lực'}</td></tr>)}</tbody></table>
-      : <p className="note">Chưa có phiếu nào. Phiếu được tạo khi chạy mô phỏng theo cách “Theo phiếu”.</p>}
+      : <Next text="Chưa có phiếu nào. Chạy một kịch bản có chọn cách đi “Theo phiếu” thì phiếu tự có." href="#/" button="Về trang đầu" />}
   </>
 }
