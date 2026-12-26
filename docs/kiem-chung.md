@@ -45,11 +45,11 @@ Ngày 24/12 nhóm đổi mặt bằng và tốc độ rồi chạy lại cả b�
 - KB-02 và KB-03 vẫn nhanh hơn thực tế, nên mô hình có thể cho thời gian ngắn hơn thực tế khi khán đài vắng.
 - Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Dùng đúng tốc độ đó thì KB-02, 03, 04 nhanh hơn thực tế 13,9 đến 17,3%, không đạt. Vậy mô hình khớp tổng thời gian một phần nhờ các sai lệch bù nhau.
 
-Phiên bản lõi mô phỏng: `7134fbfa3fb2`, 12 ký tự đầu của mã SHA-256 tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 26/12:
+Phiên bản lõi mô phỏng: `e7485201e00f`, 12 ký tự đầu của mã SHA-256 tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 26/12:
 
 - 40 lượt trong bảng trên chạy lại từ đầu trên lõi này, sau khi gộp phần nhiều chỗ cháy, vật rơi và sửa lỗi tách cặp. Trung bình, nhanh nhất và chậm nhất trùng với 40 lượt ngày 24/12 trên lõi `e8ad712dc46f`. Bốn ca này không có cặp đi cùng và không có sự cố, nên phần vừa gộp không làm đổi kết quả là điều mong đợi, không phải bằng chứng mới.
 - Không lượt nào còn người kẹt.
-- 292 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
+- 293 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
 
 Cách hiểu và giới hạn: xem [phương pháp luận](phuong-phap-luan.md#kết-quả-bước-2-và-3).
 
@@ -138,6 +138,15 @@ Phép đo này chỉ nói bản 3D và engine khớp với mặt bằng đã nh�
 - Chưa có kiểm chứng độc lập cho bộ thông số hiện tại, xem mục 1.
 - Chưa so được ca đóng một cánh cửa (KB-06): chưa dựng được mặt bằng đủ căn cứ từ tài liệu HERMES.
 - Hai người đi cùng: lúc đông mô hình chưa giữ được họ đi sát nhau. Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m. Bản sửa ngày 24/12 đã có trong lõi `e8ad712dc46f`, giảm nhưng chưa hết: khi khu phía Nam khán đài Đông kín ghế, 71 trên 303 cặp ở 3 lượt vẫn có lúc cách nhau quá 5 m. Quy tắc đợi nhau là giả định, chưa có số đo. Đọc lại hai lượt 400 người: cả 4 lần tách quá 5 m đều xảy ra ở miệng hầm hoặc trong hầm, vì người đi trước không chờ khi có người ngay sau lưng. Đã sửa trong lõi `8cc6e75e035f`: người đi trước vẫn đi nhưng chậm lại và nép vào. Cùng khu kín ghế, 101 cặp, seed 1 từ 25 cặp tách còn 0, seed 2 từ 26 còn 4. Thời gian thoát 483,5 thành 485,8 giây và 476,2 thành 484,8 giây. Mới có 2 lượt, chưa đủ để kết luận về mốc thời gian.
+- Khi chặn lối, tách cặp vẫn còn. Khu kín 1.454 ghế, 101 cặp, mỗi ca 1 lượt, seed 1. Bản sửa đầu ngày 26/12 (lõi `7134fbfa3fb2`) có lỗi: người đã ra lối bậc đứng đợi không hạn, vài người đứng ngang nhau làm nghẽn cả lối, nên không dùng số của lõi đó cho ca chặn lối. Lõi `e7485201e00f` cho đợi trên bậc nhiều nhất 30 giây, con số này là giả định.
+
+| Ca | Trước khi sửa: cặp tách, giây ra hết | Lõi `7134fbfa3fb2` | Lõi `e7485201e00f` |
+|---|---|---|---|
+| Chặn lối 2, theo phiếu | 19, 609 | 7, 604 | 11, 602 |
+| Chặn lối 3, tự chọn lối | 24, 927 | 25, 1.121 | 24, 916 |
+
+Ở ca chặn lối 3, người đi trước thường ra lối bậc khi người kia còn cách khoảng 1,5 đến 4,7 m. Dòng người kín nên người sau kẹt ở miệng hàng ghế. Đang chạy đủ 10 lượt mỗi ca.
+
 - Số người ra theo từng giây, nhóm chưa đếm từ video.
 - Tốc độ trên bậc của người trẻ, trẻ em và người cần hỗ trợ: chưa có số đo, đang lấy bằng người lớn.
 - Thời gian phản ứng 5 đến 70 giây, trung vị 26, lấy từ [Aucoin, 2019, bảng 4.1, trang 51](https://yorkspace.library.yorku.ca/server/api/core/bitstreams/6f2b1fa2-899a-4ec1-b03d-9989fca3bdb8/content#page=62). Số này đo lúc hết trận, không phải lúc sơ tán. Các ca so với HERMES để bằng 0.

@@ -45,7 +45,7 @@ Ai không đăng ký hỗ trợ thì xếp nhóm theo loại vé. Nếu camera �
 
 **Khi vướng nhau** có ba cách xử lý. Các ngưỡng dưới đây là giả định cho mô phỏng.
 
-- **Đi cặp.** Người đi trước chậm lại khi cách bạn quá 2 m. Ở miệng hàng ghế, nếu một người còn trong hàng thì ngưỡng là 1,2 m. Người trước có thể đứng đợi nếu không chắn lối. Người sau nép mình lách theo. Xem [`companions.py`](../backend/evac/companions.py).
+- **Đi cặp.** Người đi trước chậm lại khi cách bạn quá 2 m. Ở miệng hàng ghế, nếu một người còn trong hàng thì ngưỡng là 1,2 m. Người trước có thể đứng đợi nếu không chắn lối; đã ra lối bậc mà bạn còn trong hàng ghế thì vẫn đợi, nhiều nhất 30 giây. Người sau nép mình lách theo. Xem [`companions.py`](../backend/evac/companions.py).
 - **Kẹt ở đầu hàng.** Đứng yên 10 giây mà phía trước trống thì xoay vai lách qua. Xem [`squeezing.py`](../backend/evac/squeezing.py).
 - **Gặp người ngược chiều trong hàng ghế.** Nếu cả hai cần đi qua nhau mà vướng liên tục 10 giây, bên nào ít người đi cùng chiều hơn thì nhường. Một người nép vào ghế, người kia xoay vai đi qua. Hai người cùng đi tới một lối bậc nằm giữa họ thì không tính. Xem [`passing.py`](../backend/evac/passing.py).
 
