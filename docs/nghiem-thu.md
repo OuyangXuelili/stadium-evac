@@ -27,7 +27,7 @@ Công thức, vì sao có 2,4 và 65, xác suất kết luận đạt sai: xem [
 | 40 | 157 giây | ±2,6% | 221 giây | Đủ |
 <!--/SOLUOT-->
 
-10 lượt chưa đủ vì sai số còn 6,7%. Khoảng 13 lượt thì đủ. Cách cũ của nhóm, dừng khi trung bình đổi dưới 1%, dừng ngay ở lượt 7 do tình cờ nên đã bỏ.
+10 lượt chưa đủ vì sai số còn 6,7%. Đến lượt 14 mới đủ. Cách cũ của nhóm, dừng khi trung bình đổi dưới 1%, dừng ngay ở lượt 6 do tình cờ, lúc sai số còn 12,5%, nên đã bỏ.
 
 ## 2. Điểm chết của mặt bằng
 
