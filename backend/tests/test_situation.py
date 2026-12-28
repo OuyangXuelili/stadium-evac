@@ -11,11 +11,11 @@ import db
 from evac.audience import GROUPS
 from evac.drawing import stand_from
 from evac.zones import crossing, exit_choices
-from services import dataset, headcount as counting
-from services.engine_input import EngineInput
-from services.simulation import Drawing
-from services.situation import Incident, Priority, lane_of, narrow, rank
-from services.workflow import Workflow
+from audience import dataset, headcount as counting
+from scenarios.engine_input import EngineInput
+from stands.spec import Drawing
+from scenarios.situation import Incident, Priority, lane_of, narrow, rank
+from workflow import Workflow
 
 from .test_api import client, engineer, login, wait  # noqa: F401
 from .test_tunnels import tunnel_spec

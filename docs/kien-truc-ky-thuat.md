@@ -26,10 +26,10 @@ API và worker không gọi nhau, chỉ trao đổi qua database. Kho file đang
 | Máy chủ | Phân quyền, giữ phiên bản mặt bằng, tạo lượt chạy, duyệt phiếu | FastAPI | Gọi thẳng được phần mô phỏng viết bằng Python |
 | Hàng đợi | Giữ các lượt chờ, chạy lại lượt dở | Bảng trong PostgreSQL | Tắt máy giữa chừng không mất việc, không phải nuôi thêm Redis |
 | Mô phỏng | Tính đường đi của từng người | JuPedSim | Đặt được tốc độ, kích thước, đường đi riêng cho từng người |
-| Phân tích, đánh giá | Tìm điểm chết, tính thời gian từng nhóm, gộp các lượt, so phương án | PedPy | PedPy là thư viện phân tích đi cùng JuPedSim |
+| Phân tích, đánh giá | Tìm chỗ ùn, tính thời gian từng nhóm, gộp các lượt, so phương án | PedPy | PedPy là thư viện phân tích đi cùng JuPedSim |
 | Cơ sở dữ liệu | Khán giả, kết quả, phiếu | PostgreSQL | Nhiều người dùng và nhiều lượt cùng ghi được. SQLite chỉ cho ghi từng lượt một |
 | Kho file | Vị trí từng người theo thời gian | Thư mục `backend/data` | Đủ cho một máy. Nhiều máy thì chuyển sang kho kiểu S3 |
-| Hàm hỏi đáp | Trả số liệu đã có cho agent, chỉ đọc | Python, `services/ask.py` | Agent không tự bịa số. Chưa chọn mô hình ngôn ngữ |
+| Hàm hỏi đáp | Trả số liệu đã có cho agent, chỉ đọc | Python, `agent/ask.py` | Agent không tự bịa số. Chưa chọn mô hình ngôn ngữ |
 
 Vé và cổng quét nối vào qua file `.csv` trước, sau đó qua API của sân. Hai cách dùng chung một định dạng nên phần còn lại không phải sửa.
 

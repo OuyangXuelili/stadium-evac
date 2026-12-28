@@ -6,7 +6,7 @@ import pytest
 
 from db import Option, Run, Scenario, session
 from scripts.load_stand import load
-from services.simulation import CORE
+from runs.request import CORE
 
 from .test_api import client, engineer  # noqa: F401
 from .test_stairwell import well_spec

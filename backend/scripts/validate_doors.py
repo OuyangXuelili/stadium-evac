@@ -20,7 +20,7 @@ from evac.audience import PARAMS, Person
 from evac.core import run as run_place
 from evac.place import Dich, Diem, Doan, Nguoi, Place, ring
 from evac.simulate import run
-from services.headcount import mix
+from audience.headcount import mix
 
 from .validate_esprit import CLEAR, PEOPLE, PITCH, SEAT, esprit
 

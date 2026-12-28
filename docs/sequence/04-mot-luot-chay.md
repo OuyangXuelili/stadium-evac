@@ -7,7 +7,7 @@
 ```mermaid
 sequenceDiagram
   autonumber
-  participant J as services/jobs.py
+  participant J as runs/jobs.py
   participant D as evac/drawing.py
   participant M as evac/simulate.py
   participant F as evac/from_stand.py
@@ -129,7 +129,7 @@ Bên trong có hàm con `change`, chỉ dùng khi khán giả được tự đ�
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `jobs.py` | `services` | Phải biết database để ghi tiến độ, nên không để trong `evac` |
+| `jobs.py` | `runs` | Phải biết database để ghi tiến độ, nên không để trong `evac` |
 | `simulate.py` | `evac` | Biết khán đài là gì, dịch sang ngôn ngữ chung của lõi |
 | `from_stand.py` | `evac` | Bộ chuyển riêng của khán đài. Nơi khác, ví dụ một tòa nhà, chỉ cần viết bộ chuyển khác |
 | `core.py` | `evac` | Vòng lặp chung, không có chữ nào hỏi đây có phải khán đài không |

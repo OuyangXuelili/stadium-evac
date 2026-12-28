@@ -8,10 +8,10 @@
 sequenceDiagram
   autonumber
   actor KS as Kỹ sư
-  participant A as api/main.py
-  participant R as Results, Runs<br/>services
-  participant S as services/simulation.py
-  participant C as services/acceptance.py
+  participant A as results/routes.py,<br/>runs/routes.py
+  participant R as Results, Runs<br/>results/service.py,<br/>runs/service.py
+  participant S as results/summary.py
+  participant C as results/acceptance.py
   participant B as Database
 
   KS->>A: GET /scenarios/{id}/comparison
@@ -65,8 +65,8 @@ sequenceDiagram
   autonumber
   actor KS as Kỹ sư soạn phiếu
   actor ND as Người duyệt
-  participant A as api/main.py
-  participant P as Approvals<br/>services/approvals.py
+  participant A as results/routes.py,<br/>runs/routes.py
+  participant P as Approvals<br/>results/approvals.py
   participant B as Database
 
   Note over B: Approval đã có từ lúc chạy mode = plan, trạng thái draft
@@ -100,13 +100,13 @@ sequenceDiagram
 | Class | Ngoài đời là gì | File |
 |---|---|---|
 | `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây chỉ dùng để biết ghế nào thuộc khu nào khi soạn phiếu hỗ trợ | `evac/stand.py` |
-| `Results` | Người đọc kết quả: gộp lượt, so sánh, phiếu hỗ trợ | `services/results.py` |
-| `Runs` | Người cho chạy thêm, chạy lại, hủy | `services/runs.py` |
-| `Approvals` | Bàn duyệt phiếu | `services/approvals.py` |
-| `Option`, `Run` | Một cách đi, và từng lần diễn thử của nó | `db/__init__.py` |
-| `Approval` | Tờ phiếu phân luồng: ai soạn, ai duyệt, đang ở bước nào, lý do trả lại | `db/__init__.py` |
-| `AuditLog` | Sổ nhật ký: ai làm gì, lúc nào | `db/__init__.py` |
-| `Member` | Tài khoản trong đơn vị, kèm vai trò | `db/__init__.py` |
+| `Results` | Người đọc kết quả: gộp lượt, so sánh, phiếu hỗ trợ | `results/service.py` |
+| `Runs` | Người cho chạy thêm, chạy lại, hủy | `runs/service.py` |
+| `Approvals` | Bàn duyệt phiếu | `results/approvals.py` |
+| `Option`, `Run` | Một cách đi, và từng lần diễn thử của nó | `db/tables/runs.py` |
+| `Approval` | Tờ phiếu phân luồng: ai soạn, ai duyệt, đang ở bước nào, lý do trả lại | `db/tables/runs.py` |
+| `AuditLog` | Sổ nhật ký: ai làm gì, lúc nào | `db/tables/accounts.py` |
+| `Member` | Tài khoản trong đơn vị, kèm vai trò | `db/tables/accounts.py` |
 
 `acceptance.py` không có class. Nó gồm bốn hàm: `factor` và `error` tính hệ số và sai số, `assess` tính thời gian nghiệm thu và số lượt cần, `conclude` ra kết luận.
 
@@ -114,12 +114,12 @@ sequenceDiagram
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `acceptance.py` | `services` | Chỉ có phép tính trên danh sách thời gian, không đụng web, database hay mô phỏng. Thử được hàng nghìn lần bằng số giả để biết quy tắc cho đạt nhầm bao nhiêu |
-| `results.py` | `services` | Chỉ đọc. Tách khỏi `runs.py` để xem kết quả không bao giờ làm phát sinh lượt chạy |
-| `approvals.py` | `services` | Quy định về người, không phải về con số |
-| `hotspots.py` | `evac` | Tìm chỗ ùn cần hiểu mặt bằng và quỹ đạo. `services` chỉ gọi `combine` để gộp nhiều lượt |
+| `acceptance.py` | `results` | Chỉ có phép tính trên danh sách thời gian, không đụng web, database hay mô phỏng. Thử được hàng nghìn lần bằng số giả để biết quy tắc cho đạt nhầm bao nhiêu |
+| `service.py` | `results` | Chỉ đọc. Tách khỏi `runs/service.py` để xem kết quả không bao giờ làm phát sinh lượt chạy |
+| `approvals.py` | `results` | Quy định về người, không phải về con số |
+| `hotspots.py` | `evac` | Tìm chỗ ùn cần hiểu mặt bằng và quỹ đạo. `results/summary.py` chỉ gọi `combine` để gộp nhiều lượt |
 
-Thế nào là đạt nằm ở `services` chứ không ở `evac`, vì đó là quy định của người dùng. Đổi mốc hay đổi số lượt tối thiểu không làm lượt cũ thành lõi cũ.
+Thế nào là đạt nằm ở `results` chứ không ở `evac`, vì đó là quy định của người dùng. Đổi mốc hay đổi số lượt tối thiểu không làm lượt cũ thành lõi cũ.
 
 ## Hạn chế ở bước này
 

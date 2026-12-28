@@ -139,7 +139,7 @@ flowchart TD
   A[Chạy 10 lượt] --> B{Có người kẹt hoặc<br/>có lượt quá 480 giây?}
   B -->|có| X[Không đạt, dừng]
   B -->|không| C{Sai số trung bình ≤ 5% và<br/>thời gian nghiệm thu ≤ 480 giây?}
-  C -->|có| D{Còn điểm chết, hoặc cặp<br/>đi cùng cách nhau quá 5 m?}
+  C -->|có| D{Còn chỗ ùn, hoặc cặp<br/>đi cùng cách nhau quá 5 m?}
   D -->|không| Y[Đạt]
   D -->|có| Z[Đạt, có việc cần xem lại]
   C -->|không| E[Tính số lượt còn thiếu,<br/>chạy thêm, tối đa 65]
@@ -161,12 +161,12 @@ Một lượt vượt mốc là loại. Quy tắc này nghiêng về phía an to
 
 Mỗi mức chạy 10 lượt, đổi từng giả định một, các giả định khác giữ nguyên.
 
-## 6. Điểm chết và camera
+## 6. Chỗ ùn và camera
 
 | | Định nghĩa đo được | Vì sao chọn |
 |---|---|---|
 | Đứng chờ | Đi chậm hơn 0,2 m/s, sau khi đã đứng dậy | Tách người chờ với người đi chậm. Người chậm nhất vẫn đi 0,25 m/s trên lối bậc |
-| Điểm chết | Lối bậc có từ 5 người đứng chờ liên tục 60 giây, ở ít nhất 80% số lượt | Chỗ nghẽn do mặt bằng, không phải do một lượt cá biệt |
+| Chỗ ùn | Lối bậc có từ 5 người đứng chờ liên tục 60 giây, ở ít nhất 80% số lượt | Chỗ nghẽn do mặt bằng, không phải do một lượt cá biệt |
 | Số camera đếm | Bề rộng hầm chia bề rộng một camera đếm được, làm tròn lên | Hầm 1,45 m, camera đếm được 3,06 m, nên mỗi hầm một cái |
 | Số camera bao quát | Thêm từng cái ở chỗ thấy thêm nhiều ghế nhất, dừng khi thấy ít nhất 99,5% ghế | 3 cái, thấy 99,6% |
 

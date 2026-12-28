@@ -11,8 +11,8 @@ from evac.drawing import stand_from
 from evac.hotspots import row_levels
 from evac.incident import Incident, fallen_area
 from evac.fire import Fire, fire_area
-from services.simulation import describe_layout
-from services.situation import MAX_HAZARDS, each, hazard
+from stands.layout import describe_layout
+from scenarios.situation import MAX_HAZARDS, each, hazard
 from shapely import Point
 
 from .test_incident import stand  # noqa: F401

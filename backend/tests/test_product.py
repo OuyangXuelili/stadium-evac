@@ -4,8 +4,8 @@ import json
 import pytest
 
 from evac.drawing import build_drawing
-from services import headcount as counting
-from services.simulation import verdict
+from audience import headcount as counting
+from results.summary import verdict
 
 from .test_api import client, engineer, login, wait  # noqa: F401
 from .test_tunnels import tunnel_spec
@@ -170,7 +170,7 @@ def test_library_is_prepared_once(client, product):  # noqa: F811
 
     from db import Headcount, Run, User, session
     from scripts.library import LEVELS, order, situations
-    from services.workflow import Workflow
+    from workflow import Workflow
     with session() as s:
         user = s.scalar(select(User).where(User.email == "engineer@example.org"))
         w = Workflow(s, SimpleNamespace(organization_id="initial", user_id=user.id, role="engineer"), product["stand"]["id"])

@@ -16,8 +16,8 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from db import Organization, Stand, StandVersion, Venue, migrate, session
-from services import dataset
-from services.simulation import Drawing, Wells, import_drawing
+from audience import dataset
+from stands.spec import Drawing, Wells, import_drawing
 
 
 def read_spec(drawing: Path, bays: list[dict] | None = None) -> dict:

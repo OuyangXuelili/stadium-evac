@@ -21,7 +21,7 @@ from evac.simulate import run
 from evac.stand import Stand
 from evac.viewer import analyse
 from scripts.load_stand import read_spec
-from services.simulation import describe_layout
+from stands.layout import describe_layout
 
 DRAW = Path(__file__).parents[2] / "frontend" / "scripts" / "positions-3d.mjs"
 

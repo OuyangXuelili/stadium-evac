@@ -8,11 +8,11 @@
 sequenceDiagram
   autonumber
   actor KS as Kỹ sư
-  participant A as api/main.py
-  participant C as Scenarios<br/>services/scenarios.py
-  participant R as Runs<br/>services/runs.py
-  participant E as services/engine_input.py
-  participant S as services/simulation.py
+  participant A as scenarios/routes.py,<br/>runs/routes.py
+  participant C as Scenarios<br/>scenarios/service.py
+  participant R as Runs<br/>runs/service.py
+  participant E as scenarios/engine_input.py
+  participant S as runs/request.py
   participant B as Database
 
   KS->>A: POST /stand-versions/{id}/scenarios
@@ -52,10 +52,10 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   participant P as worker.py
-  participant Q as Runner<br/>services/queue.py
+  participant Q as Runner<br/>runs/queue.py
   participant B as Database
   participant N as Tiến trình con<br/>work()
-  participant J as services/jobs.py
+  participant J as runs/jobs.py
 
   P->>B: migrate()
   P->>Q: Runner(slots).loop(until_empty)
@@ -100,27 +100,27 @@ Lượt làm sập tiến trình tới lần thứ 3 thì thành `failed`, khôn
 | Class | Ngoài đời là gì | File |
 |---|---|---|
 | `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây dùng `Stand` để kiểm cửa, chỗ cháy và phiếu đi có hợp lệ không | `evac/stand.py` |
-| `Scenario` | Một tình huống: mặt bằng nào, bao nhiêu người, lối nào chặn, cháy ở đâu | `db/__init__.py` |
-| `Option` | Một cách đi trong tình huống đó: tự đi, theo phiếu, đổi cửa hoặc theo đèn | `db/__init__.py` |
-| `Run` | Một lần diễn thử với một seed. Cùng phương án, mỗi lượt khác nhau ở tốc độ và lúc đứng dậy của từng người | `db/__init__.py` |
-| `Worker` | Một máy chạy mô phỏng đang mở | `db/__init__.py` |
-| `Scenarios`, `Runs` | Người lập kịch bản, người cho chạy | `services/scenarios.py`, `services/runs.py` |
-| `ScenarioInput`, `RunInput` | Tờ yêu cầu gửi từ web | `services/scenarios.py`, `services/runs.py` |
-| `Situation`, `OptionRequest` | Tờ yêu cầu đã ghép với mặt bằng, để kiểm cửa và số người | `services/simulation.py` |
-| `EngineInput`, `Member`, `AreaInput` | Gói niêm phong giao cho engine: mặt bằng, từng khán giả, từng khu | `services/engine_input.py` |
-| `Priority` | Ai được báo ra trước, đợt sau chậm bao nhiêu giây | `services/situation.py` |
-| `Narrowed` | Cửa chỉ mở một phần | `services/situation.py` |
-| `Runner` | Người điều phối: giữ đúng số lượt chạy cùng lúc | `services/queue.py` |
-| `Canceled` | Lệnh dừng giữa chừng | `services/jobs.py` |
+| `Scenario` | Một tình huống: mặt bằng nào, bao nhiêu người, lối nào chặn, cháy ở đâu | `db/tables/scenarios.py` |
+| `Option` | Một cách đi trong tình huống đó: tự đi, theo phiếu, đổi cửa hoặc theo đèn | `db/tables/runs.py` |
+| `Run` | Một lần diễn thử với một seed. Cùng phương án, mỗi lượt khác nhau ở tốc độ và lúc đứng dậy của từng người | `db/tables/runs.py` |
+| `Worker` | Một máy chạy mô phỏng đang mở | `db/tables/runs.py` |
+| `Scenarios`, `Runs` | Người lập kịch bản, người cho chạy | `scenarios/service.py`, `runs/service.py` |
+| `ScenarioInput`, `RunInput` | Tờ yêu cầu gửi từ web | `scenarios/service.py`, `runs/service.py` |
+| `Situation`, `OptionRequest` | Tờ yêu cầu đã ghép với mặt bằng, để kiểm cửa và số người | `stands/spec.py`, `runs/request.py` |
+| `EngineInput`, `Member`, `AreaInput` | Gói niêm phong giao cho engine: mặt bằng, từng khán giả, từng khu | `scenarios/engine_input.py` |
+| `Priority` | Ai được báo ra trước, đợt sau chậm bao nhiêu giây | `scenarios/situation.py` |
+| `Narrowed` | Cửa chỉ mở một phần | `scenarios/situation.py` |
+| `Runner` | Người điều phối: giữ đúng số lượt chạy cùng lúc | `runs/queue.py` |
+| `Canceled` | Lệnh dừng giữa chừng | `runs/jobs.py` |
 
 ## Vì sao file nằm ở đó
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `engine_input.py` | `services` | Là hợp đồng giữa database và engine. Đổi engine thì thêm một hàm như `for_engine`, phần nhập liệu giữ nguyên |
-| `queue.py` | `services` | Chỉ lo ai cầm lượt nào, không biết mô phỏng tính ra sao |
-| `jobs.py` | `services` | Chỉ lo chạy một lượt và ghi lại. Tách khỏi `queue.py` vì chạy trong tiến trình con |
-| `runs.py`, `scenarios.py` | `services` | Quy định ai được tạo, khi nào được chạy lại |
+| `engine_input.py` | `scenarios` | Là hợp đồng giữa database và engine. Đổi engine thì thêm một hàm như `for_engine`, phần nhập liệu giữ nguyên |
+| `queue.py` | `runs` | Chỉ lo ai cầm lượt nào, không biết mô phỏng tính ra sao |
+| `jobs.py` | `runs` | Chỉ lo chạy một lượt và ghi lại. Tách khỏi `queue.py` vì chạy trong tiến trình con |
+| `runs/service.py`, `scenarios/service.py` | `runs`, `scenarios` | Quy định ai được tạo, khi nào được chạy lại |
 | `worker.py` | Gốc `backend` | Là một chương trình mở riêng, ngang hàng với API. Mỗi lượt mất nhiều phút nên không chạy trong lúc web đang chờ trả lời |
 
 ## Hạn chế ở bước này
