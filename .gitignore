@@ -9,3 +9,4 @@ output/
 data/
 .claude/settings.local.json
 *.dump
+du_lieu/lakehouse/s3config.json

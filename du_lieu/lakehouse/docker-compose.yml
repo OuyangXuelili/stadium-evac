@@ -1,0 +1,8 @@
+services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    command: mini -dir=/data -s3.config=/etc/seaweedfs/s3config.json -tableBucket=evac -admin.port=12646
+    ports: ["127.0.0.1:8333:8333", "127.0.0.1:8181:8181"]
+    volumes: ["./s3config.json:/etc/seaweedfs/s3config.json", "seaweed:/data"]
+volumes:
+  seaweed:
