@@ -1,0 +1,6 @@
+.venv
+data
+data-truoc-*
+.env
+**/__pycache__
+.pytest_cache

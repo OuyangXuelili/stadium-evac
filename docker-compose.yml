@@ -1,5 +1,40 @@
-# Dich vu phu tro khi lap trinh tren may. Mat khau chi dung cho may ca nhan, doi truoc khi deploy.
+# Chạy cả hệ thống: docker compose up -d --build --wait
+# Mật khẩu ở đây chỉ dùng cho máy cá nhân, đổi trước khi đưa lên server.
+x-backend: &backend
+  build: ./backend
+  image: stadium-evac-backend
+  restart: unless-stopped
+  volumes:
+    - ketqua:/data
+    - ./mat_bang:/mat_bang:ro # không đưa vào image vì là bản vẽ có bản quyền
+
 services:
+  web:
+    build: ./frontend
+    image: stadium-evac-web
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+  api:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgresql://evac:evac_dev@db:5432/evac
+      EVAC_WORKERS: "0" # để worker chạy mô phỏng
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8001/openapi.json')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  worker:
+    <<: *backend
+    command: python worker.py --luot 1 # mỗi lượt cần khoảng 1 GB RAM
+    environment:
+      DATABASE_URL: postgresql://evac:evac_dev@db:5432/evac
+    depends_on:
+      api: {condition: service_healthy}
   redis:
     image: redis:8-alpine
     ports: ["127.0.0.1:6379:6379"]
@@ -17,3 +52,4 @@ services:
       retries: 20
 volumes:
   pgdata:
+  ketqua:
