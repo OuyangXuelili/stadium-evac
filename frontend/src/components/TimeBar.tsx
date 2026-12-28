@@ -1,8 +1,10 @@
+/** Thanh thời gian thoát hết so với mốc.
+ * Nhận: kết quả các lượt, mốc. Trả: một thanh ngang có vạch mốc. */
 import { clock } from '../lib/api'
-import type { Outcome } from '../lib/api'
+import type { Stats } from '../lib/api'
 
 /** Khoảng thời gian thoát hết của các lượt, đặt cạnh vạch mốc. */
-export function TimeBar({ outcome, limit, end }: { outcome?: Outcome; limit?: number; end: number }) {
+export function TimeBar({ outcome, limit, end }: { outcome?: { stats: Pick<Stats, 'total_time'> | null }; limit?: number; end: number }) {
   const time = outcome?.stats?.total_time
   const at = (s: number) => `${Math.min(100, (s / end) * 100)}%`
   return <div className="timebar" role="img"

@@ -1,7 +1,9 @@
 """Định dạng chung cho mọi nơi cần sơ tán. Lõi (core.py) chỉ đọc định dạng này, không biết nơi đó là
 khán đài hay khu đô thị. Mỗi loại nơi có một bộ chuyển ghi ra định dạng này, ví dụ from_stand.py.
 
-Độ dài tính bằng mét, thời gian bằng giây."""
+Độ dài tính bằng mét, thời gian bằng giây.
+
+Nhận: dữ liệu của bộ chuyển. Trả: Place: vùng, điểm, đoạn, đích, người."""
 import heapq
 import math
 from collections import Counter, defaultdict
@@ -47,6 +49,9 @@ class Nguoi:
     nhom: str | None = None
     di_cung: int | None = None  # vị trí của người đi cùng trong danh sách nguoi
     tre: float = 0.0  # giây cộng thêm trước khi đi, ví dụ đi xuống cầu thang trong nhà
+    than: float | None = None  # bán kính thân nếu khác người đi bộ, ví dụ xe lăn
+    toc_do: float | None = None  # m/s đã biết trước, không rút theo nhóm
+    khoi_hanh: float | None = None  # giây bắt đầu đi đã biết trước, không rút theo phản ứng chung
 
 
 @dataclass(frozen=True)
@@ -63,7 +68,7 @@ class Place:
     moc: float | None = None
     gia_lap: bool = False
     nguon: dict = field(default_factory=dict)  # nguồn của mặt bằng, số người, thông số
-    ve: dict = field(default_factory=dict)  # đường bao từng khu, chỉ để vẽ hình; lõi không đọc
+    ve: dict = field(default_factory=dict)  # phần kèm theo để vẽ hình và chạy cả tầng (tier.py); lõi không đọc
 
     @property
     def area(self) -> Polygon:

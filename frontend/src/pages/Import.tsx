@@ -1,3 +1,5 @@
+/** Trang nhập bản vẽ DXF.
+ * Nhận: file DXF. Trả: bản nháp mặt bằng. */
 import { useEffect, useState } from 'react'
 import { call, vi } from '../lib/api'
 import type { Imported, Layout, Part } from '../lib/api'

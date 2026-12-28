@@ -59,7 +59,18 @@ Mở Docker Desktop. Trong `backend`, chép `.env.example` thành `.env`, rồi 
     docker compose -f ../docker-compose.yml up -d --wait db
     uv run --env-file .env python -m scripts.move_to_postgres
 
-Database mở ở cổng 5434 của máy, vì 5432 hay bị dự án khác dùng. Từ đó `run.cmd` tự dùng PostgreSQL. Xóa `.env` là quay lại SQLite. Các bảng và gói dữ liệu cho engine ghi ở [`docs/data-flow.md`](docs/data-flow.md#b-kỹ-thuật).
+Database mở ở cổng 5434 của máy, vì 5432 hay bị dự án khác dùng. Từ đó `run.cmd` tự dùng PostgreSQL. Xóa `.env` là quay lại SQLite. Các bảng và gói dữ liệu cho engine ghi ở [`docs/data-flow.md`](docs/data-flow-ky-thuat.md#các-bảng-trong-database).
+
+## Đưa lên máy chủ
+
+Máy chủ Linux x86 có Docker, tên miền đã trỏ về máy, mở cổng 80 và 443. Trong `deploy`, chép `.env.example` thành `.env` rồi điền tên miền và mật khẩu database.
+
+    docker compose up -d --build --wait
+    docker compose exec api python -m api.admin create-admin
+
+Lệnh đầu bật web, API, chương trình chạy mô phỏng và PostgreSQL. Caddy tự xin chứng chỉ HTTPS. Lệnh sau tạo quản trị viên, chỉ cần một lần. Database và API không mở cổng ra ngoài. Lấy code mới về thì chạy lại lệnh đầu, dữ liệu giữ nguyên. Không dùng `down -v` vì lệnh đó xóa database.
+
+Hệ thống mới chưa có khán đài nào. Mở trang **Khán đài** để nhập bản vẽ, thử thì dùng bản mẫu `khan-dai-mau.dxf`.
 
 ## Thử camera trực tiếp
 
@@ -68,6 +79,23 @@ Bật **Nhận số camera trực tiếp** ở bản 3D rồi chạy lệnh dư�
     python -m scripts.send_cameras <mã kịch bản> --cham 3=0.6
 
 Lối 3 ra chậm còn 60% nên trang sẽ báo lệch. Mỗi lần gửi được lưu vào database.
+
+## Nhận dữ liệu khách từ máy khác cùng wifi
+
+1. Trong thư mục dự án chạy `run.cmd wifi`. Windows hỏi tường lửa thì chỉ cho phép **Mạng riêng tư**. Không thêm `wifi` thì chỉ máy này gọi được API.
+2. Trong `backend`, mở đợt nhận bằng tài khoản kỹ sư. Lệnh in ra địa chỉ, mã đợt, khóa ghi, khóa đọc. Khóa chỉ hiện một lần.
+
+       uv run python -m scripts.match mo --ten "Trận thử" --ngay 2026-12-25
+
+3. Máy kia thử `http://<địa chỉ>:8001/api/v1/dot-nhan/<mã đợt>/mat-bang` kèm khóa ở tiêu đề `X-API-Key`.
+4. Dữ liệu vào rồi thì xem, chốt số người, chạy, xong thì đóng đợt:
+
+       uv run python -m scripts.match xem --dot <mã đợt>
+       uv run python -m scripts.match chot --dot <mã đợt>
+       uv run python -m scripts.match chay --dot <mã đợt> --luot 2
+       uv run python -m scripts.match dong --dot <mã đợt>
+
+`--ngay` là ngày diễn ra trận: sự kiện ngoài ngày đó và ngày hôm sau bị trả lại.
 
 ## Bộ tình huống tính sẵn
 
@@ -115,15 +143,13 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 
 ## Tài liệu
 
-| File | Nội dung |
+Mục lục đầy đủ nằm ở [`docs/README.md`](docs/README.md).
+
+| Bạn cần | Đọc |
 |---|---|
-| [`docs/data-flow.md`](docs/data-flow.md) | Dữ liệu đi từ vé, camera đến hai phiếu. Phần A cho mọi người, phần B cho người làm phần mềm |
-| [`docs/kien-truc.md`](docs/kien-truc.md) | Các khối, công nghệ và lý do chọn. Phần A cho mọi người, phần B cho người làm phần mềm |
-| [`docs/phuong-phap-luan.md`](docs/phuong-phap-luan.md) | Vì sao tin được kết quả: 6 bước, công thức, xác suất kết luận sai, giả định |
-| [`docs/nghiem-thu.md`](docs/nghiem-thu.md) | Chạy bao nhiêu lượt là đủ, điểm chết, camera, cách ra kết luận |
-| [`docs/cau-hinh-may.md`](docs/cau-hinh-may.md) | CPU, RAM, GPU cần cho một khán đài và cả sân, thời gian chạy, cần cài gì |
-| [`docs/doc-code.md`](docs/doc-code.md) | Đọc code theo đường đi của dữ liệu |
-| [`docs/kiem-chung.md`](docs/kiem-chung.md) | Kết quả so với thực nghiệm và cách chạy lại |
+| Hiểu nhanh, không cần biết lập trình | [Data flow](docs/data-flow.md), [kiến trúc](docs/kien-truc.md) |
+| Hàm, bảng dữ liệu, công nghệ | [Data flow kỹ thuật](docs/data-flow-ky-thuat.md), [kiến trúc kỹ thuật](docs/kien-truc-ky-thuat.md) |
+| Biết vì sao tin được kết quả | [Kiểm chứng](docs/kiem-chung.md), [phương pháp luận](docs/phuong-phap-luan.md), [nguồn số liệu](docs/bang-chung.md) |
 
 ## Hiện trạng
 
@@ -132,7 +158,7 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 | Khán giả | Đọc vé, quét cổng, camera từ CSV; chốt số người; 5 nhóm tốc độ, đi theo cặp | Đếm người từ video, xe lăn và lối không bậc |
 | Mô phỏng | Mỗi lối bậc một đường hầm, nhiều lượt song song, chiếu lại 3D | Độ dốc khán đài trong tốc độ đi |
 | Đánh giá | So với mốc thời gian, kết quả từng nhóm, phiếu phân luồng, phiếu hỗ trợ, duyệt phiếu | Đủ lượt cho kịch bản kín ghế |
-| Hạ tầng | PostgreSQL hoặc SQLite, file kết quả trên ổ đĩa cục bộ | Hàng đợi, kho file |
+| Hạ tầng | PostgreSQL hoặc SQLite, hàng đợi trong database, file kết quả trên ổ đĩa cục bộ | Kho file dùng chung cho nhiều máy |
 
 ## Giới hạn
 - Thông số hiệu chỉnh theo một thí nghiệm 300 người. Ba ca khác (150, 100, 75 người) lệch 1,4% đến 5,3%, hai ca đông hơn thì mô hình nhanh hơn thực tế. Lúc đông, mô hình chưa giữ được các cặp đi cùng ở gần nhau. Tốc độ trên bậc lấy theo tài liệu, chưa đo trên độ dốc của khán đài này.

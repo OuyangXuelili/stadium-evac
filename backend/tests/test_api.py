@@ -18,8 +18,8 @@ def client():
         from db import User, session
         from services.auth import Account, provision
         with session() as s:
-            if not s.query(User).filter_by(email=credentials("admin")["email"]).count():
-                for role in ("admin", "engineer", "viewer", "reviewer"):
+            for role in ("admin", "engineer", "viewer", "reviewer"):
+                if not s.query(User).filter_by(email=credentials(role)["email"]).count():  # file khac co the da tao truoc
                     provision(s, "initial", Account(**credentials(role), role=role))
         yield c
 
@@ -183,8 +183,8 @@ def test_auth(client):
 
 
 def test_workflow(client, monkeypatch):
-    from services import workflow
-    monkeypatch.setattr(workflow, "MIN_RUNS", 3)
+    from services import approvals
+    monkeypatch.setattr(approvals, "MIN_RUNS", 3)
     from sqlalchemy import select
     from db import AuditLog, Organization, Run, session
     from services.auth import Account, provision

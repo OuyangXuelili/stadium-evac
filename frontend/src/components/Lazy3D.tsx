@@ -1,3 +1,5 @@
+/** Tải Stand3D khi cần, vì thư viện 3D nặng.
+ * Nhận: giống Stand3D. Trả: bản 3D hoặc dòng chờ. */
 import { lazy, Suspense } from 'react'
 import type { ComponentProps } from 'react'
 

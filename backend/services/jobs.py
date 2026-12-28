@@ -1,4 +1,6 @@
-"""Chạy một lượt mô phỏng trong tiến trình riêng, ghi tiến độ vào cơ sở dữ liệu."""
+"""Chạy một lượt mô phỏng trong tiến trình riêng, ghi tiến độ vào cơ sở dữ liệu.
+
+Nhận: mã lượt đang giữ. Trả: file chuyển động và số liệu của lượt đó."""
 import gc
 import gzip
 import json
@@ -19,10 +21,12 @@ from evac.audience import Person
 from evac.simulate import run as simulate
 from evac.drawing import stand_from
 from evac.viewer import analyse
+from evac.wheelchair import places, waiting
 
 from db import DATA, Option, Run, engine, session
 
-from .situation import Incident
+from . import tier
+from .situation import hazard
 
 log = logging.getLogger(__name__)
 TIME_LIMIT = 1800  # giây mô phỏng
@@ -34,10 +38,11 @@ class Canceled(Exception):
 
 
 def by_mark(db: Path, notes: dict, marks: list[dict], fps: float, limits: dict | None = None) -> dict:
-    """Kết quả theo khu, hạng vé, mức ưu tiên. Lõi ghi notes["group"] đúng thứ tự khán giả, nên ghép được với marks."""
+    """Kết quả theo khu, hạng vé, mức ưu tiên. Lõi ghi notes["group"] đúng thứ tự khán giả, nên ghép được với marks.
+    Các khối xe lăn đứng sau khán giả và không thuộc khu vé nào, kết quả của họ nằm ở nhóm wheelchair."""
     with closing(sqlite3.connect(db)) as c:
         last = {a: f / fps for a, f in c.execute("SELECT id, MAX(frame) FROM trajectory_data GROUP BY id")}
-    agents, stuck = [int(a) for a in notes["group"]], set(notes["stuck"])
+    agents, stuck = [int(a) for a, g in notes["group"].items() if g != "wheelchair"], set(notes["stuck"])
     if len(agents) != len(marks):
         raise ValueError("Số người trong kết quả không khớp danh sách khán giả")
     result = {}
@@ -104,13 +109,17 @@ def _execute(org: str, run_id: str, owner: str, request: dict, seed: int, db: Pa
             last = time.monotonic()
             save(org, run_id, owner, sim_time=sim_time, remaining=remaining)
 
+    if request.get("tier"):
+        done = tier.execute(request, seed, db, tier.film_of(run_id), progress)
+        return save(org, run_id, owner, status="done", sim_time=done["total_time"], remaining=done["remaining"], summary=done)
     stand = stand_from(request["spec"])
     opened = [d for d in stand.exits if d not in request["blocked"]]
     result = simulate(
         stand, opened, db, reroute=request["mode"] == "reroute", seed=seed,
         limit=TIME_LIMIT, plan=request["plan"], people=request["people"], on_progress=progress,
-        audience=[Person(**p) for p in request["audience"]] if request.get("audience") else None,
-        incident=Incident(**request["incident"]).for_engine(led=request["mode"] == "led") if request.get("incident") else None)
+        audience=[Person(**p) for p in request["audience"]] if request.get("audience") is not None else None,
+        incident=hazard(request["incident"]).for_engine(led=request["mode"] == "led") if request.get("incident") else None,
+        chairs=request.get("chairs"))
     save(org, run_id, owner, sim_time=result.total_time, remaining=result.remaining)
     detail = analyse(stand, db, opened)
     marks = {}
@@ -135,6 +144,7 @@ def _execute(org: str, run_id: str, owner: str, request: dict, seed: int, db: Pa
         **marks,
         "incident": detail["incident"],
         "pairs": detail["pairs"],
+        "chairs": {"places": places(stand), "waiting": waiting(stand, opened, request.get("chairs"))} if stand.bays else None,
         "hotspots": detail["hotspots"],
         "cameras": detail["cameras"],
     })

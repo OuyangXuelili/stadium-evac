@@ -47,6 +47,8 @@ def test_one_conclusion():
     assert conclude(fine, 10, 0, 480)["state"] == "ok"
     noted = conclude(fine, 10, 0, 480, hotspots=[spot], pairs={"count": 5, "apart": 1})
     assert noted["state"] == "noted" and len(noted["notes"]) == 2
+    wait = conclude(fine, 10, 0, 480, chairs={"places": 16, "waiting": 6})
+    assert wait["state"] == "noted" and "6 trong 16 xe lăn" in wait["notes"][0]
     assert conclude(fine[:9], 9, 0, 480)["state"] == "few"
     assert conclude(fine, 10, 0, 151)["state"] == "over"
     assert conclude([500], 10, 0, 480)["state"] == "over"  # 9 lượt kia đã hủy: vẫn đủ để nói không đạt

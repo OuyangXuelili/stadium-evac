@@ -3,7 +3,8 @@
 Khán đài có hành lang chung: mỗi khu là nửa dưới hoặc nửa trên của một lối bậc ("2-duoi").
 Khán đài mà mỗi lối bậc có đường hầm riêng: đổi lối ra phải đi ngang hàng ghế, nên chia thêm
 bên trái, bên phải lối bậc ("2-trai-duoi") và không để hai dòng người đi ngược chiều.
-"""
+
+Nhận: Stand, lối mở, ghế có người. Trả: khu của từng ghế, phiếu đề xuất."""
 from collections import Counter
 
 from .audience import PARAMS, aisle_of

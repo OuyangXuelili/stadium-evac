@@ -1,13 +1,15 @@
 """Kho dữ liệu đầu vào: ghế của từng mặt bằng, vé, số camera và khán giả đã chốt.
 
 Chiều đi một hướng: file CSV -> headcount.py kiểm và đối chiếu -> bảng ở đây -> engine_input.py -> engine.
-Không chỗ nào khác được ghi vào các bảng này."""
+Không chỗ nào khác được ghi vào các bảng này.
+
+Nhận: ghế, vé, số camera, khán giả đã kiểm. Trả: các dòng đã lưu, đọc lại đúng như lúc chốt."""
 from collections import Counter
 from types import SimpleNamespace
 
-from sqlalchemy import insert, select
+from sqlalchemy import and_, case, func, insert, select
 
-from db import Area, Audience, CameraCount, Headcount, Seat, SourceFile, StandVersion, Ticket
+from db import Area, Audience, CameraCount, Headcount, Seat, SourceFile, StandVersion, Ticket, TicketEvent
 from evac.audience import seat_labels
 
 from .headcount import CLASSES
@@ -85,6 +87,8 @@ def save_import(s, item: Headcount, found: dict) -> None:
         s.execute(insert(SourceFile), [key | f for f in found["files"]])
     s.execute(insert(Ticket), [key | {"version_id": item.version_id, "person_group": t["group"]}
                                | {k: t[k] for k in ("number", "seat", "mate", "scanned", "gate")} for t in found["tickets"]])
+    if happened := [key | {"number": t["number"], "at": at, "kind": kind} for t in found["tickets"] for at, kind in t.get("events", [])]:
+        s.execute(insert(TicketEvent), happened)
     if found["counts"]:
         s.execute(insert(CameraCount), [key | c for c in found["counts"]])
 
@@ -92,6 +96,45 @@ def save_import(s, item: Headcount, found: dict) -> None:
 def tickets(s, headcount_id: str) -> list[dict]:
     return [{"number": t.number, "seat": t.seat, "group": t.person_group, "mate": t.mate, "scanned": t.scanned}
             for t in s.scalars(select(Ticket).where(Ticket.headcount_id == headcount_id).order_by(Ticket.number))]
+
+
+def status(headcount_id: str, at: int):
+    """Câu SQL: mỗi vé đang ở đâu tại phút at. trong_ghe, roi_ghe (đã ngồi rồi đi ra), da_vao (vào sân, chưa ngồi), chua_vao."""
+    before = (TicketEvent.headcount_id == headcount_id, TicketEvent.at <= at)
+    last = select(TicketEvent.number, func.max(TicketEvent.at).label("at")).where(
+        *before, TicketEvent.kind.in_(("vao_ghe", "roi_ghe"))).group_by(TicketEvent.number).subquery()
+    seat = select(TicketEvent.number, TicketEvent.kind).join(last, and_(
+        last.c.number == TicketEvent.number, last.c.at == TicketEvent.at)).where(
+        *before, TicketEvent.kind.in_(("vao_ghe", "roi_ghe"))).subquery()
+    inside = select(TicketEvent.number).where(*before).distinct().subquery()
+    where = case((seat.c.kind == "vao_ghe", "trong_ghe"), (seat.c.kind == "roi_ghe", "roi_ghe"),
+                 (inside.c.number.is_not(None), "da_vao"), else_="chua_vao").label("status")
+    return (select(Ticket.number, Ticket.seat, Ticket.person_group, Ticket.mate, Seat.area, Area.seat_class, where)
+            .join(Seat, and_(Seat.version_id == Ticket.version_id, Seat.idx == Ticket.seat))
+            .join(Area, and_(Area.version_id == Seat.version_id, Area.name == Seat.area))
+            .outerjoin(seat, seat.c.number == Ticket.number).outerjoin(inside, inside.c.number == Ticket.number)
+            .where(Ticket.headcount_id == headcount_id))
+
+
+def count_at(s, headcount_id: str, at: int) -> list[dict]:
+    """Số người theo khu, nhóm tuổi và chỗ đang đứng tại phút at."""
+    t = status(headcount_id, at).subquery()
+    keys = (t.c.area, t.c.seat_class, t.c.status, t.c.person_group)
+    return [dict(r) for r in s.execute(select(*keys, func.count().label("people")).group_by(*keys).order_by(*keys)).mappings()]
+
+
+def seated(s, headcount_id: str, at: int) -> list[dict]:
+    """Khán giả đang ngồi ở ghế tại phút at, cùng dạng với people()."""
+    t = status(headcount_id, at).subquery()
+    here = {r.number: r for r in s.execute(select(t).where(t.c.status == "trong_ghe").order_by(t.c.seat))}
+    return [{"seat": r.seat, "group": r.person_group, "mate": here[r.mate].seat if r.mate in here else None} for r in here.values()]
+
+
+def event_span(s, headcount_id: str) -> tuple[int, int] | None:
+    """Phút đầu và phút cuối có sự kiện vào, rời ghế."""
+    low, high = s.execute(select(func.min(TicketEvent.at), func.max(TicketEvent.at)).where(
+        TicketEvent.headcount_id == headcount_id, TicketEvent.kind.in_(("vao_ghe", "roi_ghe")))).one()
+    return None if low is None else (low, high)
 
 
 def save_audience(s, item: Headcount, people: list[dict], origin: str, known: set[int] | None = None) -> None:

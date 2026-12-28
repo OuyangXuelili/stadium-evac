@@ -8,6 +8,8 @@ import pytest
 
 from evac.audience import aisle_of, draw_speeds, Person, by_share, seat_labels, split
 from evac.drawing import build_drawing
+from evac.engine import Crowd
+from evac.from_stand import to_place
 from evac.simulate import run
 from evac.viewer import analyse
 from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
@@ -56,7 +58,7 @@ def test_plans_follow_the_rows(stand):
 def test_blocked_tunnel_is_never_used(stand, tmp_path):
     result, detail = simulate(stand, tmp_path, ["1", "3"])
     assert result.remaining == 0 and detail["used"] == {"1": 45, "3": 45}
-    walked = [(x, y) for frame in detail["frames"] for x, y, _ in frame if 8 < x < 10 and y < -0.5]
+    walked = [(x, y) for frame in detail["frames"] for x, y, *_ in frame if 8 < x < 10 and y < -0.5]
     assert not walked
 
 
@@ -76,7 +78,7 @@ def test_groups_and_pairs(stand, tmp_path):
 def test_pairs_in_a_crowd(tmp_path):
     """Đông người, nhiều cặp: đợi nhau không được làm tắc cả lối.
 
-    Không đòi các cặp luôn đi sát nhau: lúc đông mô hình chưa giữ được, khoảng một nửa số cặp có lúc cách quá 5 m."""
+    Vẫn có cặp bị tách, nhưng phải dưới một phần tư. Trước khi người đi sau biết nép người lách theo thì là 21 trên 64 cặp."""
     crowded = build_drawing(tunnel_spec(rows=8))
     people = [Person(i, "adult", None) for i in range(len(crowded.seats))]
     spots = {seat: i for i, seat in enumerate(crowded.seats)}
@@ -87,9 +89,23 @@ def test_pairs_in_a_crowd(tmp_path):
             people[i], people[j] = Person(i, "child", j), Person(j, "adult", i)
     result, detail = simulate(crowded, tmp_path, ["1", "2", "3"], audience=people)
     assert detail["pairs"]["count"] > 20
+    assert detail["pairs"]["apart"] < detail["pairs"]["count"] / 4
     assert result.remaining == 0
     alone, _ = simulate(crowded, tmp_path, ["1", "2", "3"], audience=[replace(p, mate=None) for p in people])
     assert result.total_time < 1.15 * alone.total_time
+
+
+def test_pair_across_two_zones_takes_one_exit(stand):
+    """Chan loi 2: nua trai day sang loi 1, nua phai sang loi 3. Hai nguoi di cung ngoi hai ben lan ranh van ra mot loi."""
+    left = max((i for i, (x, _) in enumerate(stand.seats) if 6 < x < 9), key=lambda i: stand.seats[i])
+    right = min((i for i, (x, y) in enumerate(stand.seats) if x > 9 and y == stand.seats[left][1]), key=lambda i: stand.seats[i])
+    plan = suggest_plan(stand, ["1", "3"])
+    alone = [Person(left, "adult", None), Person(right, "adult", None)]
+    pair = [Person(left, "adult", right), Person(right, "assisted", left)]
+    assert [p.dich for p in to_place(stand, ["1", "3"], alone, plan).nguoi] == ["1", "3"]
+    for people in (pair, pair[::-1]):
+        place = to_place(stand, ["1", "3"], people, plan)
+        assert len({p.dich for p in place.nguoi}) == 1 and [p.di_cung for p in place.nguoi] == [1, 0]
 
 
 def test_group_speeds():
@@ -110,3 +126,18 @@ def test_two_people_never_block_each_other_forever(stand, tmp_path, monkeypatch)
     assert go().remaining == 0
     monkeypatch.setattr("evac.simulate.JAM_TIME", 1e9)
     assert go().remaining == 2  # bỏ quy tắc lách thì kẹt mãi
+
+
+def test_next_in_line_slips_past_people_who_cannot_move(stand, tmp_path, monkeypatch):
+    """Người đứng đầu đã nép mà vẫn vướng thì tới lượt người ngay sau lách: từng làm 305 trong 912 người đứng im dù phía trước trống."""
+    behind, *still = (9.0, 1.9), (8.7, 1.4), (9.3, 1.4)  # hai người đứng yên chắn lối rộng 1,2 m
+    three = replace(stand, seats=[behind, *still])
+    speed = Crowd.set_speed
+    first = {}
+
+    def pinned(self, a, base, *rest):
+        first.setdefault(id(self), a)
+        speed(self, a, base if a == first[id(self)] else 0.0, *rest)
+    monkeypatch.setattr(Crowd, "set_speed", pinned)
+    result = run(three, ["2"], tmp_path / f"{next(names)}.sqlite", react=False, stall=60)
+    assert result.evacuated == 1 and result.remaining == 2

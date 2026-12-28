@@ -1,3 +1,5 @@
+/** Thứ tự cho ra và kết quả theo từng khu vé.
+ * Nhận: thứ tự đang chọn, các phương án. Trả: ô chọn thứ tự, bảng thời gian từng khu. */
 import { useState } from 'react'
 import { CLASSES, clock, MODES, orderText, tone, verdictText, vi } from '../lib/api'
 import type { Option, Priority, SeatClass, Slice, Tier } from '../lib/api'

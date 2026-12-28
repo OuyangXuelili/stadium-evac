@@ -1,3 +1,6 @@
+"""Tài khoản, đăng nhập, vai trò và nhật ký thao tác.
+
+Nhận: email và mật khẩu, hoặc mã phiên. Trả: người dùng đang thao tác, hoặc lỗi 401, 403, 429. Mật khẩu và mã phiên chỉ lưu mã băm."""
 import hashlib
 import secrets
 from threading import Lock

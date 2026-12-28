@@ -1,4 +1,6 @@
-"""Đọc file thông số trong thong_so/. Mỗi con số trong file phải có nguồn, hoặc ghi rõ là giả định."""
+"""Đọc file thông số trong thong_so/. Mỗi con số trong file phải có nguồn, hoặc ghi rõ là giả định.
+
+Nhận: tên file trong thong_so/. Trả: thông số và nguồn."""
 import json
 from functools import lru_cache
 from pathlib import Path

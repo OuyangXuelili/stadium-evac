@@ -3,7 +3,8 @@
 Điểm chết là lối bậc bị nghẽn: phía sau nó luôn có hàng người đứng yên. Hàng ghế phải chờ lâu chỉ là
 hậu quả, nên được liệt kê riêng để biết khán giả nào chịu thiệt nhất. Có người kẹt lại ở đâu thì chỗ đó
 cũng là điểm chết. Các ngưỡng dưới đây do nhóm đề xuất, chưa có tiêu chuẩn nào quy định.
-"""
+
+Nhận: quỹ đạo của các lượt. Trả: chỗ ùn, số người, thời gian ùn."""
 import numpy as np
 
 from .stand import Stand
@@ -30,13 +31,19 @@ def places(stand: Stand, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     row = np.abs(y[:, None] - levels).argmin(axis=1)
     code = np.empty(len(x), dtype=object)
     on_stairs = (y > 0) & (np.abs(x - lanes[near]) <= half + 0.05)
+    for k, w in enumerate(stand.wells):  # hai lối phụ cũng là lối bậc
+        on_stairs |= (near == k) & (y > w.mouth) & (y <= w.landing) & (np.abs(x - w.x) <= w.outer + 0.05)
     end = -stand.depth * 0.7 if stand.tunnels else 0.0  # hầm dài khoảng 70% từ khán đài tới vạch cửa
     for i in range(len(lanes)):
         here = near == i
-        code[here & on_stairs & (y <= FOOT)] = f"chan-{i + 1}"
+        if not stand.wells:
+            code[here & on_stairs & (y <= FOOT)] = f"chan-{i + 1}"
         for s in range(0, len(levels), SECTION):
-            code[here & on_stairs & (y > FOOT) & (row // SECTION == s // SECTION)] = f"bac-{i + 1}-{s + 1}-{min(s + SECTION, len(levels))}"
+            code[here & on_stairs & ((y > FOOT) | bool(stand.wells)) & (row // SECTION == s // SECTION)] = f"bac-{i + 1}-{s + 1}-{min(s + SECTION, len(levels))}"
         code[here & (y <= 0) & (y > end)] = f"ham-{i + 1}"
+        if stand.wells:
+            w = stand.wells[i]
+            code[here & (y > w.mouth) & (y <= w.back) & (np.abs(x - w.x) <= w.width / 2 + 0.05)] = f"thang-{i + 1}"
     code[y <= end] = "hanh-lang"
     for i in np.flatnonzero((y > 0) & ~on_stairs):
         code[i] = "ghe-" + zone_of(stand, x[i], y[i])
@@ -53,6 +60,8 @@ def label(code: str) -> str:
         return f"Lối bậc {rest[0]}, hàng {rest[1]} đến {rest[2]}"
     if kind == "ham":
         return f"Đường hầm {rest[0]}"
+    if kind == "thang":
+        return f"Cầu thang {rest[0]}"
     if kind == "ghe":
         side = {"trai": "bên trái, ", "phai": "bên phải, "}.get(rest[1], "")
         return f"Hàng ghế khối {rest[0]}, {side}nửa {'gần' if rest[-1] == 'duoi' else 'xa'} lối ra"
@@ -95,7 +104,7 @@ def find(stand: Stand, frame, x, y, waiting, fps: float, stuck_at=(), crossed=No
 
     end = -stand.depth * 0.7 if stand.tunnels else 0.0
     for i, lane in enumerate(lanes):  # mọi người đứng chờ quanh lối bậc này
-        found = add(f"loi-{i + 1}", (near == i) & (y > end), (lane, 0.6))
+        found = add(f"loi-{i + 1}", (near == i) & (y > end), (lane, stand.wells[i].mouth if stand.wells else 0.6))
         times = np.sort((crossed or {}).get(str(i + 1), []))
         if stand.tunnels and len(times) >= 10:
             a, b = int(len(times) * 0.1), int(len(times) * 0.9)  # bỏ lúc mới bắt đầu và lúc vãn người

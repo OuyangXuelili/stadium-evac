@@ -1,4 +1,4 @@
-"""San pham mot khan dai: nap mat bang, chot so nguoi, kich ban, ket luan, phieu ho tro."""
+"""Nhận: mặt bằng và vé giả định. Trả: kiểm tra kịch bản, kết luận và phiếu hỗ trợ."""
 import json
 
 import pytest
@@ -110,7 +110,9 @@ def test_from_count_to_support_sheet(client, product):  # noqa: F811
     scenario = client.post(path, json=body).json()
     assert scenario["people"] == 4
     page = client.get("scenarios/" + scenario["id"]).json()
-    assert len(page["layout"]["seats"]) == 4 and page["layout"]["usual"]["1-trai-duoi"] == "2"
+    assert page["layout"]["seats"] == product["layout"]["seats"]  # vắng người thì khán đài vẫn đủ ghế
+    assert len(page["layout"]["taken"]) == 4 and all(p in page["layout"]["seats"] for p in page["layout"]["taken"])
+    assert sum(page["layout"]["zones"].values()) == 4 and page["layout"]["usual"]["1-trai-duoi"] == "2"
     runs = f"scenarios/{scenario['id']}/runs"
     assert client.post(runs, json={"mode": "reroute"}).status_code == 422
     crossed = page["layout"]["suggested"] | {"1-phai-duoi": "3", "2-trai-duoi": "2"}
@@ -143,6 +145,7 @@ def test_fallen_debris_and_leds(client, product):  # noqa: F811
     assert client.post(f"scenarios/{plain['id']}/runs", json={"mode": "led", "repeats": 1}).status_code == 422
     fallen = {"aisle": 2, "row_from": 2, "row_to": 2, "at": 15}
     key = client.post(url, json=body | {"incident": fallen}).json()["id"]
+    # Bỏ side rỗng để giữ nguyên dữ liệu và mã băm của kịch bản cũ.
     assert client.get(f"scenarios/{key}").json()["scenario"]["incident"] == fallen
     done = wait(client, client.post(f"scenarios/{key}/runs", json={"mode": "led", "repeats": 1}).json()["id"])
     run = done["runs"][0]
