@@ -1,63 +1,76 @@
 """Các luật kiểm tra vé. Iceberg không tự chặn dữ liệu sai nên phải chạy trước khi ghi vào kho."""
 from collections import Counter
 
-LOAI_VE = {"tre_em", "nguoi_tre", "nguoi_lon", "nguoi_gia"}
+AGE_GROUPS = {"child", "young", "adult", "older"}
 
 
-def kiem_ve(ve, ghe):
+def check_tickets(tickets, seats):
     """Trả về danh sách (mã vé, lý do). Danh sách trống là đạt."""
-    ghe = {g["ghe_id"]: g for g in ghe}
-    theo_ma = {v["ma_ve"]: v for v in ve}
-    dang_ban = [v for v in ve if v["trang_thai"] == "ban"]
-    so_ma = Counter(v["ma_ve"] for v in ve)
-    so_ghe = Counter(v["ghe_id"] for v in dang_ban)
-    so_khach = Counter(v["khach_id"] for v in dang_ban)
-    loi = []
-    for v in ve:
-        ma, cho = v["ma_ve"], ghe.get(v["ghe_id"])
-        if so_ma[ma] > 1:
-            loi.append((ma, "trùng mã vé"))
-        if v["loai_ve"] not in LOAI_VE:
-            loi.append((ma, f"sai nhóm tuổi: {v['loai_ve']}"))
-        if v["trang_thai"] not in ("ban", "huy"):
-            loi.append((ma, f"sai trạng thái: {v['trang_thai']}"))
-        if cho is None:
-            loi.append((ma, "ghế không tồn tại"))
-        elif v["hang_ve"] != cho["hang_ve"]:
-            loi.append((ma, f"vé {v['hang_ve']} nhưng ghế {cho['hang_ve']}"))
-        if v["trang_thai"] == "ban" and so_ghe[v["ghe_id"]] > 1:
-            loi.append((ma, "hai vé một ghế"))
-        if v["trang_thai"] == "ban" and so_khach[v["khach_id"]] > 1:
-            loi.append((ma, "một khách hai vé"))
-        kem = v["ma_ve_di_kem"]
-        if kem and (kem == ma or kem not in theo_ma):
-            loi.append((ma, "vé đi kèm không hợp lệ"))
-    return loi
+    seats = {s["seat_id"]: s for s in seats}
+    by_id = {t["ticket_id"]: t for t in tickets}
+    # vé của người đi cùng có thể ghi ở một trong hai vé, nên phải tra cả chiều ngược lại
+    named_by = {t["companion_ticket_id"]: t for t in tickets if t["companion_ticket_id"] and t["status"] == "sold"}
+    sold = [t for t in tickets if t["status"] == "sold"]
+    id_count = Counter(t["ticket_id"] for t in tickets)
+    seat_count = Counter(t["seat_id"] for t in sold)
+    customer_count = Counter(t["customer_id"] for t in sold)
+    errors = []
+    for t in tickets:
+        code, seat = t["ticket_id"], seats.get(t["seat_id"])
+        if id_count[code] > 1:
+            errors.append((code, "trùng mã vé"))
+        if t["age_group"] not in AGE_GROUPS:
+            errors.append((code, f"sai nhóm tuổi: {t['age_group']}"))
+        if t["status"] not in ("sold", "cancelled"):
+            errors.append((code, f"sai trạng thái: {t['status']}"))
+        if seat is None:
+            errors.append((code, "ghế không tồn tại"))
+        elif t["seat_class"] != seat["seat_class"]:
+            errors.append((code, f"vé {t['seat_class']} nhưng ghế {seat['seat_class']}"))
+        if t["status"] == "sold" and seat_count[t["seat_id"]] > 1:
+            errors.append((code, "hai vé một ghế"))
+        if t["status"] == "sold" and customer_count[t["customer_id"]] > 1:
+            errors.append((code, "một khách hai vé"))
+        companion_id = t["companion_ticket_id"]
+        if companion_id and (companion_id == code or companion_id not in by_id):
+            errors.append((code, "vé đi kèm không hợp lệ"))
+        companion = by_id.get(companion_id) or named_by.get(code)
+        if t["status"] == "sold" and t["age_group"] == "child" and (
+                companion is None or companion["status"] != "sold" or companion["age_group"] == "child"):
+            errors.append((code, "trẻ em đi một mình"))
+    return errors
 
 
 if __name__ == "__main__":
-    ghe = [{"ghe_id": 1, "hang_ve": "thuong"}, {"ghe_id": 2, "hang_ve": "thuong"}, {"ghe_id": 3, "hang_ve": "vip"}]
-    dung = {"ma_ve": "V1", "ghe_id": 1, "khach_id": 1, "hang_ve": "thuong", "loai_ve": "nguoi_lon",
-            "ma_ve_di_kem": None, "trang_thai": "ban"}
-    ve_2 = dung | {"ma_ve": "V2", "ghe_id": 2, "khach_id": 2}
-    ca_thu = {
-        "hai vé một ghế": ve_2 | {"ghe_id": 1},
-        "trùng mã vé": ve_2 | {"ma_ve": "V1"},
-        "một khách hai vé": ve_2 | {"khach_id": 1},
-        "vé thuong nhưng ghế vip": ve_2 | {"ghe_id": 3},
-        "sai nhóm tuổi": ve_2 | {"loai_ve": "em_be"},
-        "sai trạng thái": ve_2 | {"trang_thai": "xong"},
-        "ghế không tồn tại": ve_2 | {"ghe_id": 99},
-        "vé đi kèm không hợp lệ": ve_2 | {"ma_ve_di_kem": "V9"},
+    seats = [{"seat_id": 1, "seat_class": "standard"}, {"seat_id": 2, "seat_class": "standard"}, {"seat_id": 3, "seat_class": "vip"}]
+    good = {"ticket_id": "V1", "seat_id": 1, "customer_id": 1, "seat_class": "standard", "age_group": "adult",
+            "companion_ticket_id": None, "status": "sold"}
+    second = good | {"ticket_id": "V2", "seat_id": 2, "customer_id": 2}
+    child = second | {"age_group": "child"}
+    must_catch = {
+        "hai vé một ghế": (good, second | {"seat_id": 1}),
+        "trùng mã vé": (good, second | {"ticket_id": "V1"}),
+        "một khách hai vé": (good, second | {"customer_id": 1}),
+        "vé standard nhưng ghế vip": (good, second | {"seat_id": 3}),
+        "sai nhóm tuổi": (good, second | {"age_group": "baby"}),
+        "sai trạng thái": (good, second | {"status": "done"}),
+        "ghế không tồn tại": (good, second | {"seat_id": 99}),
+        "vé đi kèm không hợp lệ": (good, second | {"companion_ticket_id": "V9"}),
+        "trẻ em đi một mình": (good, child),
     }
-    truot = 0
-    for ten, sai in ca_thu.items():
-        dat = any(ten in ly_do for _, ly_do in kiem_ve([dung, sai], ghe))
-        truot += not dat
-        print("ĐẠT " if dat else "TRƯỢT", "bắt được:", ten)
-    for ten, on in {"hai vé đúng": ve_2, "ghế của vé đã hủy được bán lại": ve_2 | {"ghe_id": 1}}.items():
-        dau = dung | {"trang_thai": "huy"} if "hủy" in ten else dung
-        dat = kiem_ve([dau, on], ghe) == []
-        truot += not dat
-        print("ĐẠT " if dat else "TRƯỢT", "cho qua:", ten)
-    raise SystemExit(bool(truot))
+    must_pass = {
+        "hai vé đúng": (good, second),
+        "trẻ em có người lớn đi cùng, ghi ở vé trẻ em": (good, child | {"companion_ticket_id": "V1"}),
+        "trẻ em có người lớn đi cùng, ghi ở vé người lớn": (good | {"companion_ticket_id": "V2"}, child),
+        "ghế của vé đã hủy được bán lại": (good | {"status": "cancelled"}, second | {"seat_id": 1}),
+    }
+    failed = 0
+    for name, pair in must_catch.items():
+        ok = any(name in reason for _, reason in check_tickets(pair, seats))
+        failed += not ok
+        print("ĐẠT " if ok else "TRƯỢT", "bắt được:", name)
+    for name, pair in must_pass.items():
+        ok = check_tickets(pair, seats) == []
+        failed += not ok
+        print("ĐẠT " if ok else "TRƯỢT", "cho qua:", name)
+    raise SystemExit(bool(failed))

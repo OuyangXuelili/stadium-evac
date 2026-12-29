@@ -1,10 +1,9 @@
-"""Tạo bảng khu và ghe."""
-import pyarrow as pa
-from kho import mo_kho
+"""Tạo bảng areas (khu) và seats (ghế)."""
+from kho import open_store, write
 
-KHU = [(1, "A", "thuong"), (2, "VIP", "vip"), (3, "B", "thuong")]
-# khối: (khu_id, [(từ hàng, đến hàng, số ghế mỗi hàng), ...])
-KHOI = {
+AREAS = [(1, "A", "standard"), (2, "VIP", "vip"), (3, "B", "standard")]
+# khối: (area_id, [(từ hàng, đến hàng, số ghế mỗi hàng), ...])
+BLOCKS = {
     1: (1, [(1, 8, 13), (9, 22, 10)]),
     2: (1, [(1, 22, 25)]),
     3: (1, [(1, 22, 30)]),
@@ -13,28 +12,25 @@ KHOI = {
     6: (3, [(1, 2, 26), (3, 22, 30)]),
     7: (3, [(1, 2, 22), (3, 22, 26)]),
 }
-DUNG = {"A": 1454, "VIP": 951, "B": 1216}  # tổng Quang ghi trong file
+EXPECTED = {"A": 1454, "VIP": 951, "B": 1216}  # tổng Quang ghi trong file
 
-hang_ve = {khu_id: hv for khu_id, _, hv in KHU}
-ghe = []
-for khoi, (khu_id, cac_doan) in KHOI.items():
-    for tu, den, so_luong in cac_doan:
-        for hang in range(tu, den + 1):
-            for so in range(1, so_luong + 1):
-                ghe.append({"ghe_id": len(ghe) + 1, "khu_id": khu_id, "hang_ve": hang_ve[khu_id],
-                            "khoi": khoi, "hang": hang, "so_ghe": so})
+seat_class = {area_id: cls for area_id, _, cls in AREAS}
+seats = []
+for block, (area_id, parts) in BLOCKS.items():
+    for first, last, count in parts:
+        for row in range(first, last + 1):
+            for number in range(1, count + 1):
+                seats.append({"seat_id": len(seats) + 1, "area_id": area_id, "seat_class": seat_class[area_id],
+                              "block": block, "row": row, "seat_number": number})
 
 # Kiểm tra trước khi ghi, vì Iceberg không tự chặn
-vi_tri = {(g["khoi"], g["hang"], g["so_ghe"]) for g in ghe}
-assert len(vi_tri) == len(ghe), "Có ghế bị trùng"
-for khu_id, ten, _ in KHU:
-    dem = sum(g["khu_id"] == khu_id for g in ghe)
-    assert dem == DUNG[ten], f"Khu {ten}: có {dem} ghế, cần {DUNG[ten]}"
+places = {(s["block"], s["row"], s["seat_number"]) for s in seats}
+assert len(places) == len(seats), "Có ghế bị trùng"
+for area_id, name, _ in AREAS:
+    found = sum(s["area_id"] == area_id for s in seats)
+    assert found == EXPECTED[name], f"Khu {name}: có {found} ghế, cần {EXPECTED[name]}"
 
-kho = mo_kho()
-khu = pa.Table.from_pylist([{"khu_id": i, "ten": t, "hang_ve": h} for i, t, h in KHU])
-for ten, du_lieu in {"khu": khu, "ghe": pa.Table.from_pylist(ghe)}.items():
-    bang = kho.create_table_if_not_exists(f"evac.{ten}", schema=du_lieu.schema)
-    bang.overwrite(du_lieu)
-    so_dong = kho.load_table(f"evac.{ten}").scan().to_arrow().num_rows  # đọc lại từ kho
-    print(f"evac.{ten}: đọc lại được {so_dong} dòng, bảng có {len(bang.history())} phiên bản")
+store = open_store()
+areas = [{"area_id": i, "name": n, "seat_class": c} for i, n, c in AREAS]
+for table, rows in {"areas": areas, "seats": seats}.items():
+    print(f"evac.{table}: đọc lại được {write(store, table, rows)} dòng")
