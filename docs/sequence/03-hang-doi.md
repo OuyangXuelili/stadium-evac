@@ -61,7 +61,7 @@ sequenceDiagram
   P->>Q: Runner(slots).loop(until_empty)
   loop Mỗi giây ngó một lần
     opt Mỗi 10 giây
-      Q->>B: report(): Worker còn sống
+      Q->>B: report(): Worker và các lượt đang giữ còn sống
       Q->>B: recover(): lượt im quá 60 giây về lại queued
     end
     opt Còn chỗ trống

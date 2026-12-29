@@ -109,6 +109,29 @@ def test_claim_recover_and_ownership(web):
         s.commit()
 
 
+def test_slow_child_is_not_taken_for_dead(web):
+    """Tiến trình con mở quá lâu, chưa tự báo: người giữ báo thay, lượt không bị giao lần nữa."""
+    from db import Run, session
+    from runs import queue
+    ids = order(web, 2)
+    runner = queue.Runner(1)
+    try:
+        assert [queue.claim(runner.id)[1] for _ in ids] == ids
+        with session() as s:
+            for i in ids:
+                s.get(Run, i).beat = 0
+            s.commit()
+        runner.report([ids[0]])
+        assert queue.recover() == 1  # chỉ lượt không còn việc nào giữ mới về hàng đợi
+        assert [r.status for r in look(ids)] == ["running", "queued"]
+    finally:
+        runner.stop()
+        with session() as s:
+            for i in ids:
+                s.get(Run, i).status = "canceled"
+            s.commit()
+
+
 def order_more(web):
     with web() as c:
         login(c, "engineer")

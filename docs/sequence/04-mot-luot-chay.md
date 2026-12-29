@@ -147,7 +147,7 @@ Bên trong có hàm con `change`, chỉ dùng khi khán giả được tự đ�
 | Bán kính người 0,15 m và khoảng cách 0,8 giây | Chỉnh theo chính ca KB-01, nên KB-01 không phải bằng chứng độc lập |
 | Tốc độ trên bậc của người trẻ, trẻ em, người cần đi kèm: lấy bằng người lớn | Giả định |
 | Chờ người đi cùng khi cách quá 2 m, đứng đợi trên lối bậc nhiều nhất 30 giây khi có người ngay sau lưng, kẹt 10 giây thì lách, vướng 10 giây thì nhường | Giả định |
-| Người đi cùng có bị tách khi đông không. Khu kín 1.454 ghế, 101 cặp, mỗi ca 1 lượt: chặn lối 2 còn 11 cặp cách nhau quá 5 m (trước khi sửa 19), chặn lối 3 vẫn 24 cặp ([kiểm chứng](../kiem-chung.md)) | Đang chạy đủ 10 lượt |
+| Người đi cùng có bị tách khi đông không. Khu kín 1.454 ghế, 101 cặp, 10 lượt mỗi ca, trung bình số cặp có lúc cách nhau quá 5 m: mở 3 lối 1,9; chặn lối 2 theo phiếu 15,5; chặn lối 3 tự đi 24,5 ([kiểm chứng](../kiem-chung.md)) | Chưa đạt khi chặn lối |
 
 - Chưa có kiểm chứng độc lập. Nhóm đã xem kết quả KB-02, 03, 04 trước khi chọn bộ tốc độ.
 - Mặt bằng phẳng: bậc chỉ làm đi chậm lại, không tính vấp ngã, mệt hay xô đẩy.

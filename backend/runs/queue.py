@@ -117,23 +117,23 @@ class Runner:
 
     def loop(self, until_empty=False) -> None:
         """until_empty: hết lượt chờ thì dừng, để trả RAM cho máy."""
-        busy, seen = set(), 0.0
+        busy, seen = {}, 0.0  # việc đang giao cho tiến trình con: mã lượt
         while not self.stopping.is_set():
             try:
                 if time.time() - seen > LOST / 6:
                     seen = time.time()
-                    self.report()
+                    self.report([run_id for f, run_id in busy.items() if not f.done()])
                     recover()
                 broken = any(isinstance(f.exception(), BrokenProcessPool) for f in busy if f.done())
-                busy = {f for f in busy if not f.done()}
+                busy = {f: run_id for f, run_id in busy.items() if not f.done()}
                 if broken:  # một tiến trình con sập là cả nhóm hỏng, lượt nào nhóm đang giữ cũng phải chạy lại
                     self.pool.shutdown(wait=False, cancel_futures=True)
-                    self.pool, busy = self.fresh(), set()
+                    self.pool, busy = self.fresh(), {}
                     give_back(Run.owner == self.id)
                 got = claim(self.id) if len(busy) < self.slots else None
                 if got:
                     try:
-                        busy.add(self.pool.submit(work, *got, self.id))
+                        busy[self.pool.submit(work, *got, self.id)] = got[1]
                     except BrokenProcessPool:  # nhóm đã hỏng từ trước lúc giao việc
                         self.pool = self.fresh()
                         give_back(Run.id == got[1], Run.owner == self.id)
@@ -144,8 +144,12 @@ class Runner:
                 log.exception("Hàng đợi gặp lỗi, sẽ thử lại")
             self.stopping.wait(IDLE)
 
-    def report(self) -> None:
+    def report(self, held=()) -> None:
+        """Báo mình còn sống, và báo thay cho các lượt đang giữ: máy thiếu RAM thì tiến trình con mở lâu hơn LOST giây,
+        chưa kịp tự báo đã bị coi là chết và lượt bị giao lần nữa."""
         with session() as s:
+            if held:
+                s.execute(update(Run).where(Run.id.in_(held), Run.owner == self.id, Run.status == "running").values(beat=time.time()))
             s.merge(Worker(id=self.id, core=CORE, slots=self.slots, beat=time.time()))
             s.execute(delete(Worker).where(Worker.beat < time.time() - 86400))
             s.commit()
