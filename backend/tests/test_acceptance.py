@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from evac import cameras, hotspots
-from services.acceptance import MAX_RUNS, MIN_RUNS, MARGIN, assess, conclude, error, factor
+from results.acceptance import MAX_RUNS, MIN_RUNS, MARGIN, assess, conclude, error, factor
 
 from .test_tunnels import simulate, stand  # noqa: F401
 

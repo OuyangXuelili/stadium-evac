@@ -31,12 +31,12 @@ Mỗi việc nằm ở một file. Đọc theo thứ tự dưới đây là đi 
 | Việc | File | Nhận vào | Trả ra |
 |---|---|---|---|
 | 1. Dựng mặt bằng | [`evac/drawing.py`](../backend/evac/drawing.py), [`evac/stand.py`](../backend/evac/stand.py) | File DXF, đơn vị mét | `Stand`: vùng đi được, ghế, lối bậc, cửa, đường hầm |
-| 2. Chốt khán giả | [`services/headcount.py`](../backend/services/headcount.py), [`evac/audience.py`](../backend/evac/audience.py) | `ve.csv`, `quet-cong.csv`, `camera.csv` | Danh sách `Person`: ghế, nhóm, tốc độ, người đi cùng |
+| 2. Chốt khán giả | [`audience/headcount.py`](../backend/audience/headcount.py), [`evac/audience.py`](../backend/evac/audience.py) | `ve.csv`, `quet-cong.csv`, `camera.csv` | Danh sách `Person`: ghế, nhóm, tốc độ, người đi cùng |
 | 3. Chia khu, đề xuất phiếu | [`evac/zones.py`](../backend/evac/zones.py) | Mặt bằng, lối bị chặn, ghế có người | `{khu ghế: lối ra}` |
 | 4. Mô phỏng một lượt | [`evac/simulate.py`](../backend/evac/simulate.py) gọi [`evac/core.py`](../backend/evac/core.py) | Ba thứ trên và một seed | File SQLite: vị trí từng người, 0,2 đến 0,4 giây một lần |
 | 5. Phân tích lượt | [`evac/viewer.py`](../backend/evac/viewer.py), [`evac/hotspots.py`](../backend/evac/hotspots.py), [`evac/cameras.py`](../backend/evac/cameras.py) | File SQLite | Thời gian ra hết, từng nhóm, hàng chờ ở từng chỗ, số camera đếm được |
-| 6. Nghiệm thu | [`services/acceptance.py`](../backend/services/acceptance.py) | Kết quả mọi lượt, mốc thời gian | Một kết luận, các tiêu chí, số lượt cần chạy thêm |
-| 7. Hiển thị | [`services/workflow.py`](../backend/services/workflow.py), [`api/main.py`](../backend/api/main.py), [`frontend/src`](../frontend/src) | Kết luận và quỹ đạo | Trang kịch bản, bản 3D, phiếu phân luồng, phiếu hỗ trợ |
+| 6. Nghiệm thu | [`results/acceptance.py`](../backend/results/acceptance.py) | Kết quả mọi lượt, mốc thời gian | Một kết luận, các tiêu chí, số lượt cần chạy thêm |
+| 7. Hiển thị | [`workflow.py`](../backend/workflow.py), [`api/main.py`](../backend/api/main.py), [`frontend/src`](../frontend/src) | Kết luận và quỹ đạo | Trang kịch bản, bản 3D, phiếu phân luồng, phiếu hỗ trợ |
 
 ## Một người đi như thế nào trong một lượt
 
@@ -88,7 +88,7 @@ Gói bị từ chối nếu ghế trùng, ghế không tồn tại, cặp đi c�
 
 Mã băm được lưu cùng phương án. Dữ liệu khác đi thì hệ thống không cho chạy thêm lượt vào phương án cũ. Cùng mã băm, cùng seed, cùng lõi thì chạy lại được đúng kết quả.
 
-**Nối engine khác:** đọc gói này rồi viết một hàm như `for_engine()` trong `backend/services/engine_input.py`. Lõi chỉ cần biết ai bị báo chậm bao nhiêu giây, không cần biết hạng vé.
+**Nối engine khác:** đọc gói này rồi viết một hàm như `for_engine()` trong `backend/scenarios/engine_input.py`. Lõi chỉ cần biết ai bị báo chậm bao nhiêu giây, không cần biết hạng vé.
 
 ## Các bảng trong database
 

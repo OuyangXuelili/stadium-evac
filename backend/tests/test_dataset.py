@@ -12,8 +12,8 @@ import db
 from evac.audience import Person
 from evac.drawing import stand_from
 from evac.simulate import run
-from services import dataset, headcount as counting
-from services.engine_input import EngineInput
+from audience import dataset, headcount as counting
+from scenarios.engine_input import EngineInput
 
 from .test_api import client, engineer, login  # noqa: F401
 from .test_product import product, stand, table  # noqa: F401

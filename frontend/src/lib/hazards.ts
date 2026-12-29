@@ -5,7 +5,7 @@ import type { Fallen, FireArea, Layout, Place, Point, Scene } from './api'
 import { fallenArea, fallenAround, fireAround } from './scale'
 
 export type Tool = 'fire' | 'fallen'
-/** Cùng mức với máy chủ, xem MAX_HAZARDS ở services/situation.py */
+/** Cùng mức với máy chủ, xem MAX_HAZARDS ở scenarios/situation.py */
 export const MOST = 12
 
 export const levelsOf = (layout: Layout) => [...new Set(layout.seats.map((p) => p[1]))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2)

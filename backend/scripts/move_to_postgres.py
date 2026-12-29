@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, func, insert, select
 
 from db import DATA, Base, Organization, engine, migrate
 
-UPGRADE = "from db import migrate, session\nfrom services import dataset\nmigrate()\nwith session() as s:\n    dataset.prepare(s)\n    s.commit()"
+UPGRADE = "from db import migrate, session\nfrom audience import dataset\nmigrate()\nwith session() as s:\n    dataset.prepare(s)\n    s.commit()"
 
 
 def copy_of(source: Path, folder: Path) -> Path:

@@ -3,7 +3,7 @@
     uv run python -m scripts.send_match [--may http://127.0.0.1:8001] [--buoc 10] [--cho 0.5]
 
 --buoc: mỗi lần gửi gom bao nhiêu phút của trận. --cho: nghỉ bao nhiêu giây giữa hai lần gửi.
-Dữ liệu là bộ mẫu tự đặt trong services/headcount.py, không phải khán giả thật. Lượt nào cũng gửi lại một phần dữ liệu của
+Dữ liệu là bộ mẫu tự đặt trong audience/headcount.py, không phải khán giả thật. Lượt nào cũng gửi lại một phần dữ liệu của
 lượt trước, như máy quét mất mạng gửi lại. Tài khoản kỹ sư đọc từ biến môi trường EVAC_USER và EVAC_PASSWORD.
 Máy quét và camera thật chỉ cần gửi đúng dạng này, kèm khóa của nguồn ở tiêu đề X-Device-Key.
 """

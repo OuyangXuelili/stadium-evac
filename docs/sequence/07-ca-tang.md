@@ -8,8 +8,8 @@
 sequenceDiagram
   autonumber
   actor KS as Kỹ sư
-  participant A as api/main.py
-  participant T as Tiers<br/>services/tier.py
+  participant A as runs/routes.py
+  participant T as Tiers<br/>runs/tier.py
   participant J as evac/join.py
   participant E as evac/tier.py
   participant B as Database
@@ -44,9 +44,9 @@ Mặt bằng được dựng thử ngay lúc bấm. Khai sai thì báo liền, k
 ```mermaid
 sequenceDiagram
   autonumber
-  participant Q as work()<br/>services/queue.py
-  participant O as services/jobs.py
-  participant T as services/tier.py
+  participant Q as work()<br/>runs/queue.py
+  participant O as runs/jobs.py
+  participant T as runs/tier.py
   participant E as evac/tier.py
   participant C as evac/core.py
   participant V as evac/tier_view.py
@@ -74,7 +74,7 @@ sequenceDiagram
   O->>B: save(status = done, summary)
 ```
 
-Có hai hàm cùng tên `run_tier`. `Tiers.run_tier` ở `services/tier.py` nhận yêu cầu và xếp hàng. `run_tier` ở `evac/tier.py` chạy mô phỏng thật.
+Có hai hàm cùng tên `run_tier`. `Tiers.run_tier` ở `runs/tier.py` nhận yêu cầu và xếp hàng. `run_tier` ở `evac/tier.py` chạy mô phỏng thật.
 
 `with_corridor` thêm đường đi dọc hành lang giữa các lối ra. `close_doors` chuyển người của lối bị đóng sang lối gần nhất còn tới được, kể cả của khu khác. Hai hàm này ở `evac/crossing.py`.
 
@@ -83,8 +83,8 @@ Có hai hàm cùng tên `run_tier`. `Tiers.run_tier` ở `services/tier.py` nh�
 | Class | Ngoài đời là gì | File |
 |---|---|---|
 | `Stand`, `StandSpec` | Mặt sàn của từng khu và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Mỗi khu là một `Stand`, đổi sang `Place` rồi mới ghép | `evac/stand.py` |
-| `Tiers` | Người điều hành cả tầng | `services/tier.py` |
-| `TierInput` | Tờ yêu cầu: đóng lối nào, cháy ở khu nào, khu nào dùng số người nào | `services/tier.py` |
+| `Tiers` | Người điều hành cả tầng | `runs/tier.py` |
+| `TierInput` | Tờ yêu cầu: đóng lối nào, cháy ở khu nào, khu nào dùng số người nào | `runs/tier.py` |
 | `Part` | Một khu và chỗ đặt của nó trên mặt bằng chung, quay 0 hoặc 180 độ | `evac/join.py` |
 | `Place` | Cả tầng sau khi ghép | `evac/place.py` |
 | `Closure` | Vùng sàn mất đi, theo tọa độ chung | `evac/tier.py` |
@@ -92,13 +92,13 @@ Có hai hàm cùng tên `run_tier`. `Tiers.run_tier` ở `services/tier.py` nh�
 | `Blocked` | Phản xạ của khán giả khi thấy cháy, được sang cả khu khác | `evac/crossing.py` |
 | `Signs` | Đèn LED cho cả tầng khi có vật rơi | `evac/signs.py` |
 | `PlaceError` | Lý do các khu không ghép được | `evac/place.py` |
-| `Option`, `Run` | Dùng chung bảng với kịch bản một khu, `scenario_id` để trống | `db/__init__.py` |
+| `Option`, `Run` | Dùng chung bảng với kịch bản một khu, `scenario_id` để trống | `db/tables/runs.py` |
 
 ## Vì sao file nằm ở đó
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `services/tier.py` | `services` | Đọc khu và khán giả từ database, xếp hàng, phân quyền |
+| `runs/tier.py` | `runs` | Đọc khu và khán giả từ database, xếp hàng, phân quyền |
 | `evac/tier.py` | `evac` | Chạy được bằng dòng lệnh từ một file mặt bằng đã ghép, không cần web |
 | `join.py` | `evac` | Ghép hình học, chưa quan tâm ai đi đâu |
 | `crossing.py` | `evac` | Quy tắc sang lối của khu khác. Tách khỏi `join.py` để sửa cách chọn lối mà không đụng cách ghép |

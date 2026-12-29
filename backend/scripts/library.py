@@ -14,8 +14,9 @@ from sqlalchemy import select, update
 
 from db import Headcount, Member, Option, Run, Scenario, StandVersion, migrate, session
 from evac.audience import SHARES
-from services.simulation import CORE, stand_of
-from services.workflow import RunInput, ScenarioInput, Workflow
+from runs.request import CORE
+from stands.spec import stand_of
+from workflow import RunInput, ScenarioInput, Workflow
 
 LEVELS = (100, 75, 50)  # phần trăm số ghế, lựa chọn của nhóm
 

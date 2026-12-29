@@ -9,8 +9,8 @@ from shapely import Point, Polygon
 from db import Option, Scenario, session
 from evac.tier_view import area_at, to_local
 from scripts import load_stand
-from services.simulation import Drawing
-from services.tier import closure_of, joined
+from stands.spec import Drawing
+from runs.tier import closure_of, joined
 
 from .test_api import client, engineer, wait  # noqa: F401
 from .test_wheelchair import bay_spec

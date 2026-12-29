@@ -17,7 +17,8 @@ from evac.viewer import analyse
 from evac.walkers import Walkers
 from db import migrate
 from scripts.load_stand import load
-from services.simulation import AnySpec, describe_layout
+from stands.spec import AnySpec
+from stands.layout import describe_layout
 
 
 def well_spec(rows=12):

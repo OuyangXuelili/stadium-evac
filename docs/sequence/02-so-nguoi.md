@@ -8,10 +8,10 @@
 sequenceDiagram
   autonumber
   actor KS as Kỹ sư
-  participant A as api/main.py
-  participant C as Crowds<br/>services/crowds.py
-  participant H as services/headcount.py
-  participant T as services/dataset.py
+  participant A as audience/routes.py
+  participant C as Crowds<br/>audience/crowds.py
+  participant H as audience/headcount.py
+  participant T as audience/dataset.py
   participant B as Database
 
   opt Kiểm trước, không lưu
@@ -64,9 +64,9 @@ sequenceDiagram
   autonumber
   actor KS as Kỹ sư
   participant M as Hệ thống vé,<br/>máy quét, camera
-  participant A as api/intakes.py
-  participant I as services/intake.py
-  participant R as services/intake_results.py
+  participant A as audience/intake_routes.py
+  participant I as audience/intake.py
+  participant R as audience/intake_results.py
   participant W as Workflow
   participant B as Database
 
@@ -94,7 +94,7 @@ sequenceDiagram
   R-->>KS: Số người từng khu
 ```
 
-Có thêm đường `/feeds` ở `api/feeds.py` cho một khu: bốn khóa riêng cho bốn nguồn, lưu ở `FeedRow`, tới lúc chốt cũng gọi `count` như nộp CSV. Ba đường vào khác nhau nhưng chung một chỗ đối chiếu là `compare`.
+Có thêm đường `/feeds` ở `audience/feed_routes.py` cho một khu: bốn khóa riêng cho bốn nguồn, lưu ở `FeedRow`, tới lúc chốt cũng gọi `count` như nộp CSV. Ba đường vào khác nhau nhưng chung một chỗ đối chiếu là `compare`.
 
 **Lấy số người ở một phút bất kỳ.** `POST /headcounts/{id}/snapshot` gọi `snapshot`, đọc bảng `TicketEvent` và tạo một lần chốt mới chỉ gồm người đang ngồi ở ghế lúc đó.
 
@@ -103,26 +103,26 @@ Có thêm đường `/feeds` ở `api/feeds.py` cho một khu: bốn khóa riên
 | Class | Ngoài đời là gì | File |
 |---|---|---|
 | `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây chỉ dùng danh sách ghế và lối ra của `Stand` để biết vé, camera có khớp mặt bằng không | `evac/stand.py` |
-| `Crowds` | Người phụ trách chốt số khán giả | `services/crowds.py` |
-| `Rejected` | Tờ trả lại file, ghi đủ dòng nào sai vì sao | `services/headcount.py` |
-| `Headcount` | Một lần chốt số người, có tên, giờ, nguồn, lý do chọn | `db/__init__.py` |
-| `Ticket` | Một vé đã bỏ mã vé, chỉ còn số thứ tự, ghế, nhóm | `db/__init__.py` |
-| `TicketEvent` | Một lần quét vé, quét mặt, vào ghế hoặc rời ghế, và phút xảy ra | `db/__init__.py` |
-| `CameraCount` | Số người vào, ra ở một lối trong một khoảng giờ | `db/__init__.py` |
-| `SourceFile` | Dấu vết của file đã nộp: mã băm và số dòng, không giữ nội dung | `db/__init__.py` |
-| `Audience` | Danh sách cuối: mỗi ghế một người, nhóm nào, đi cùng ai | `db/__init__.py` |
-| `Intake`, `IntakeRow` | Một đợt nhận dữ liệu cho cả trận, và từng dòng đã nhận | `db/__init__.py` |
-| `Feed`, `FeedRow` | Một đợt nhận cho một khu, và từng dòng đã nhận | `db/__init__.py` |
-| `Plan` | Sơ đồ ghế và lối ra của cả khán đài, để tra vé thuộc khu nào | `services/intake_rows.py` |
+| `Crowds` | Người phụ trách chốt số khán giả | `audience/crowds.py` |
+| `Rejected` | Tờ trả lại file, ghi đủ dòng nào sai vì sao | `audience/headcount.py` |
+| `Headcount` | Một lần chốt số người, có tên, giờ, nguồn, lý do chọn | `db/tables/audience.py` |
+| `Ticket` | Một vé đã bỏ mã vé, chỉ còn số thứ tự, ghế, nhóm | `db/tables/audience.py` |
+| `TicketEvent` | Một lần quét vé, quét mặt, vào ghế hoặc rời ghế, và phút xảy ra | `db/tables/audience.py` |
+| `CameraCount` | Số người vào, ra ở một lối trong một khoảng giờ | `db/tables/audience.py` |
+| `SourceFile` | Dấu vết của file đã nộp: mã băm và số dòng, không giữ nội dung | `db/tables/audience.py` |
+| `Audience` | Danh sách cuối: mỗi ghế một người, nhóm nào, đi cùng ai | `db/tables/audience.py` |
+| `Intake`, `IntakeRow` | Một đợt nhận dữ liệu cho cả trận, và từng dòng đã nhận | `db/tables/audience.py` |
+| `Feed`, `FeedRow` | Một đợt nhận cho một khu, và từng dòng đã nhận | `db/tables/audience.py` |
+| `Plan` | Sơ đồ ghế và lối ra của cả khán đài, để tra vé thuộc khu nào | `audience/intake_rows.py` |
 
 ## Vì sao file nằm ở đó
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `headcount.py` | `services` | Chỉ có quy tắc đối chiếu, không đụng database, nên thử được bằng dữ liệu tự tạo |
-| `crowds.py` | `services` | Giữ trình tự: ai được chốt, lúc nào phải dừng chờ chọn |
-| `dataset.py` | `services` | Chỗ ghi các bảng ghế, vé, khán giả. Engine đọc lại đúng những gì đã chốt |
-| `intake.py`, `intake_rows.py`, `intake_checks.py`, `intake_results.py` | `services` | Chia theo việc: nhận và giữ khóa, kiểm từng dòng, kiểm giữa các dòng, chốt |
+| `headcount.py` | `audience` | Chỉ có quy tắc đối chiếu, không đụng database, nên thử được bằng dữ liệu tự tạo |
+| `crowds.py` | `audience` | Giữ trình tự: ai được chốt, lúc nào phải dừng chờ chọn |
+| `dataset.py` | `audience` | Chỗ ghi các bảng ghế, vé, khán giả. Engine đọc lại đúng những gì đã chốt |
+| `intake.py`, `intake_rows.py`, `intake_checks.py`, `intake_results.py` | `audience` | Chia theo việc: nhận và giữ khóa, kiểm từng dòng, kiểm giữa các dòng, chốt |
 | `intakes.py`, `feeds.py` | `api` | Máy gửi dữ liệu đăng nhập bằng khóa, không bằng tài khoản như người dùng, nên tách khỏi `main.py` |
 
 `evac` không có file nào ở luồng này. Engine không cần biết số người tới từ vé hay camera.

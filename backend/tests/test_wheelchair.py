@@ -12,7 +12,7 @@ from evac.simulate import run
 from evac.viewer import analyse
 from evac.place import PlaceError
 from evac.wheelchair import filled, waiting
-from services.simulation import Drawing
+from stands.spec import Drawing
 
 FEET = (3, 15)
 BAY = {"left": 4.0, "right": 13.8, "rear": 0.6, "depth": 3.0, "lane": 4.2, "lane_width": 1.4, "wall": -5.0, "places": 4, "door": "1"}

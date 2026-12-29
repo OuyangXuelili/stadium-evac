@@ -8,9 +8,9 @@ from collections import Counter
 import pytest
 
 import db
-from services import ask
-from services.simulation import CORE
-from services.workflow import Workflow
+from agent import ask
+from runs.request import CORE
+from workflow import Workflow
 
 from .test_api import client, engineer, login  # noqa: F401
 from .test_product import product  # noqa: F401

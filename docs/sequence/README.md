@@ -12,30 +12,40 @@ Mỗi trang là một luồng nghiệp vụ, gồm bốn phần: sơ đồ, bả
 | [6. Cháy, vật rơi và LED](06-chay-vat-roi-led.md) | Chỗ bị chặn, giây bắt đầu | Ai đổi đường, đèn chỉ đi đâu |
 | [7. Chạy chung cả tầng](07-ca-tang.md) | Nhiều khu trên một mặt bằng | Kết quả từng khu |
 
-## Bốn thư mục
+## Các thư mục của backend
 
 ```mermaid
 flowchart LR
-  Web["Web<br/>frontend/src"] -->|HTTP| api["api<br/>địa chỉ, kiểm dữ liệu vào"]
-  worker["worker.py"] --> services
-  api --> services["services<br/>nghiệp vụ, phân quyền"]
-  services --> db["db<br/>bảng dữ liệu"]
-  services --> evac["evac<br/>mô phỏng"]
+  Web["Web<br/>frontend/src"] -->|HTTP| api["api<br/>ghép web, kiểm đăng nhập"]
+  api --> nv
+  worker["worker.py"] --> nv
+  subgraph nv["Nghiệp vụ, mỗi thư mục một việc"]
+    accounts["accounts<br/>tài khoản"]
+    stands["stands<br/>mặt bằng"]
+    audience["audience<br/>số người"]
+    scenarios["scenarios<br/>kịch bản"]
+    runs["runs<br/>chạy mô phỏng"]
+    results["results<br/>kết quả, duyệt"]
+  end
+  nv --> db["db<br/>bảng dữ liệu"]
+  nv --> evac["evac<br/>mô phỏng"]
   evac --> jps["JuPedSim, PedPy"]
 ```
 
+Trong mỗi thư mục nghiệp vụ, `routes.py` là địa chỉ web, các file còn lại là quy tắc.
+
 | Thư mục | Giữ việc gì | Vì sao tách |
 |---|---|---|
-| `backend/evac` | Mặt bằng, cách đi lại, chạy JuPedSim, đọc quỹ đạo | Không biết web và database là gì, nên chạy được bằng dòng lệnh và so được với thí nghiệm. `tests/test_structure.py` báo lỗi nếu có file trong này import `api`, `services`, `db`, FastAPI hoặc SQLAlchemy |
-| `backend/services` | Quy tắc nghiệp vụ: ai được làm gì, số người chốt ra sao, thế nào là đạt | API và worker cùng gọi vào đây, nên mỗi quy tắc chỉ viết một lần |
-| `backend/api` | Địa chỉ web, đọc yêu cầu, trả mã lỗi | Đổi địa chỉ hay cách gửi dữ liệu thì không đụng tới nghiệp vụ |
+| `backend/evac` | Mặt bằng, cách đi lại, chạy JuPedSim, đọc quỹ đạo | Không biết web và database là gì, nên chạy được bằng dòng lệnh và so được với thí nghiệm. `tests/test_structure.py` báo lỗi nếu có file trong này import `api`, `db`, thư mục nghiệp vụ, FastAPI hoặc SQLAlchemy |
+| `accounts`, `stands`, `audience`, `scenarios`, `runs`, `results` | Quy tắc nghiệp vụ: ai được làm gì, số người chốt ra sao, thế nào là đạt | API và worker cùng gọi vào đây, nên mỗi quy tắc chỉ viết một lần. Sửa nghiệp vụ nào thì mở thư mục đó |
+| `backend/api` | Ghép địa chỉ của các nghiệp vụ thành một web, kiểm đăng nhập, đổi lỗi thành câu cho người dùng | Đổi địa chỉ hay cách gửi dữ liệu thì không đụng tới quy tắc |
 | `backend/db` | Bảng, khóa ngoại, các lần đổi cấu trúc | Một chỗ duy nhất biết dữ liệu lưu thế nào, đổi giữa SQLite và PostgreSQL chỉ cần đổi địa chỉ kết nối |
 
-Mọi thay đổi trong `backend/evac` làm đổi mã `CORE` ở `services/simulation.py`. Lượt chạy bằng mã cũ được đánh dấu là lõi cũ và không trộn với lượt mới.
+Mọi thay đổi trong `backend/evac` làm đổi mã `CORE` ở `runs/request.py`. Lượt chạy bằng mã cũ được đánh dấu là lõi cũ và không trộn với lượt mới.
 
 ## Bước chung của mọi yêu cầu từ web
 
-Các sơ đồ bỏ qua bước này cho gọn. Mỗi yêu cầu đi qua hàm `workflow` trong `api/main.py`: `auth.authenticate` kiểm phiên đăng nhập, tạo `Workflow(s, actor, x-stand)`, chạy nghiệp vụ, rồi mới `commit`. Có lỗi giữa chừng thì không dòng nào được ghi. `Workflow` ở `services/workflow.py` gộp các lớp nghiệp vụ `Runs`, `Approvals`, `Live`, `Tiers`.
+Các sơ đồ bỏ qua bước này cho gọn. Mỗi yêu cầu đi qua hàm `workflow` trong `api/deps.py`: `auth.authenticate` kiểm phiên đăng nhập, tạo `Workflow(s, actor, x-stand)`, chạy nghiệp vụ, rồi mới `commit`. Có lỗi giữa chừng thì không dòng nào được ghi. `Workflow` ở `workflow.py` gộp các lớp nghiệp vụ `Runs`, `Approvals`, `Live`, `Tiers`.
 
 ## Cách đọc phần hạn chế
 

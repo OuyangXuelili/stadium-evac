@@ -2,8 +2,8 @@
 import csv
 import io
 
-from services.export import runs_csv
-from services.simulation import verdict
+from results.export import runs_csv
+from results.summary import verdict
 
 
 def option(times, stuck=0):

@@ -45,7 +45,7 @@ Xem riêng số người ở chỗ cháy lúc bị chặn, số hết đường 
 
 Dùng được cho khu có hầm riêng từng lối bậc và khu có cầu thang giữa hàng ghế (khu VIP). [`fire.py`](../backend/evac/fire.py) xác định phần sàn mất đi và cách đổi lối trong một khu. Ở khu VIP, cháy trên chỗ rẽ không tự động chặn cả lòng cầu thang bên dưới.
 
-Trên trang **Cả tầng**, mở **Chạy chung các khu**, chọn khu cần đặt, chọn **Đặt vùng cháy** hoặc **Đặt vật rơi** rồi bấm lên hình. Đổi sang khu khác để đặt tiếp, chỗ đã đặt ở khu trước vẫn giữ. Người bị chặn có thể đi ngang hàng ghế liền nhau hoặc dọc hành lang sang lối ra khu bên cạnh. [`services/tier.py`](../backend/services/tier.py) đổi vị trí cháy sang mặt bằng chung rồi giao cho [`evac/tier.py`](../backend/evac/tier.py) chạy.
+Trên trang **Cả tầng**, mở **Chạy chung các khu**, chọn khu cần đặt, chọn **Đặt vùng cháy** hoặc **Đặt vật rơi** rồi bấm lên hình. Đổi sang khu khác để đặt tiếp, chỗ đã đặt ở khu trước vẫn giữ. Người bị chặn có thể đi ngang hàng ghế liền nhau hoặc dọc hành lang sang lối ra khu bên cạnh. [`runs/tier.py`](../backend/runs/tier.py) đổi vị trí cháy sang mặt bằng chung rồi giao cho [`evac/tier.py`](../backend/evac/tier.py) chạy.
 
 **Vật rơi** chặn một khoảng lối bậc. Chỉ khi có vật rơi mới có tùy chọn đèn LED đổi hướng. Ở khu VIP và khi chạy chung cả tầng, [`signs.py`](../backend/evac/signs.py) chọn hướng cho từng nhóm đèn theo đường còn thông và hàng chờ ở cửa.
 

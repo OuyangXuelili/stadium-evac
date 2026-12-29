@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 import db
-from services import dataset, headcount as counting
+from audience import dataset, headcount as counting
 
 from .test_api import client, engineer, login  # noqa: F401
 from .test_product import product, stand, table  # noqa: F401

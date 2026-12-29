@@ -21,7 +21,7 @@ Trang này dành cho mọi người, không cần biết lập trình. Người 
 | 1. Chốt số người | Vé, lượt quét cổng, số đếm camera | So số vé đã quét với số camera đếm được | Số người và những ghế đang có người |
 | 2. Chia nhóm | Loại vé, đăng ký hỗ trợ, vé đi kèm | Xếp mỗi người vào 1 trong 6 nhóm, ghép cặp và đếm xe lăn | Danh sách người đi bộ, số xe trong khoang và người phải chờ |
 | 3. Mô phỏng | Khán giả, mặt bằng, lối mở, sự cố nếu có | Mỗi lượt đổi seed để rút tốc độ và lúc đứng dậy. Chỉ tính khói, khí độc và nhiệt bức xạ khi có số liệu cháy do người dùng nhập | Quỹ đạo, thời gian thoát, số người chưa ra và ảnh hưởng của sự cố |
-| 4. Đánh giá | Kết quả mọi lượt | Tìm điểm chết, xem riêng từng nhóm, so các phương án. Thiếu lượt thì quay lại bước 3 | Một kết luận nghiệm thu, phiếu phân luồng, phiếu hỗ trợ |
+| 4. Đánh giá | Kết quả mọi lượt | Tìm chỗ ùn, xem riêng từng nhóm, so các phương án. Thiếu lượt thì quay lại bước 3 | Một kết luận nghiệm thu, phiếu phân luồng, phiếu hỗ trợ |
 
 ### Xe lăn nào đi được
 

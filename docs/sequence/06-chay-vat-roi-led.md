@@ -7,8 +7,8 @@
 ```mermaid
 sequenceDiagram
   autonumber
-  participant J as services/jobs.py
-  participant H as services/situation.py
+  participant J as runs/jobs.py
+  participant H as scenarios/situation.py
   participant M as evac/simulate.py
   participant G as Escape, Guide,<br/>Signs hoặc Several
   participant K as Blocking<br/>evac/blocking.py
@@ -16,7 +16,7 @@ sequenceDiagram
   participant E as Crowd<br/>evac/engine.py
 
   J->>H: hazard(request["incident"])
-  H-->>J: Fire hoặc Incident của services
+  H-->>J: Fire hoặc Incident của scenarios
   J->>H: for_engine(led)
   H-->>J: Fire, Incident của evac, hoặc danh sách nhiều chỗ
   J->>M: run(..., incident)
@@ -68,8 +68,8 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   actor KS as Kỹ sư trực
-  participant A as api/main.py
-  participant L as Live<br/>services/live.py
+  participant A as scenarios/routes.py
+  participant L as Live<br/>scenarios/live.py
   participant G as Guide hoặc Signs<br/>evac
   participant B as Database
   participant D as Bộ điều khiển đèn
@@ -99,13 +99,13 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 | Class | Ngoài đời là gì | File |
 |---|---|---|
 | `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Vùng cháy và chỗ rơi được cắt từ mặt sàn của `Stand` | `evac/stand.py` |
-| `Fire` (services) | Tờ khai vùng cháy từ web, có giới hạn từng ô | `services/situation.py` |
+| `Fire` (scenarios) | Tờ khai vùng cháy từ web, có giới hạn từng ô | `scenarios/situation.py` |
 | `Fire` (evac) | Vùng cháy đưa vào mô phỏng: từ đâu tới đâu, từ giây nào | `evac/fire.py` |
-| `Incident` (services và evac) | Vật rơi chặn mấy hàng của một lối bậc | `services/situation.py`, `evac/incident.py` |
+| `Incident` (scenarios và evac) | Vật rơi chặn mấy hàng của một lối bậc | `scenarios/situation.py`, `evac/incident.py` |
 | `Escape` | Phản xạ của khán giả khi thấy cháy: quay sang lối khác | `evac/fire.py` |
 | `Guide` | Hệ thống đèn ở khu có hầm riêng từng lối bậc | `evac/incident.py` |
 | `Signs` | Hệ thống đèn ở khu có cầu thang giữa hàng ghế và ở cả tầng | `evac/signs.py` |
-| `Several` (services) | Tờ khai 2 đến 12 chỗ cháy và vật rơi trong một kịch bản | `services/situation.py` |
+| `Several` (scenarios) | Tờ khai 2 đến 12 chỗ cháy và vật rơi trong một kịch bản | `scenarios/situation.py` |
 | `Several` (evac) | Diễn biến nhiều chỗ bị chặn theo giờ | `evac/several.py` |
 | `Part` | Một chỗ trong số đó: vùng nào, từ giây nào, cháy hay vật rơi | `evac/several.py` |
 | `Detour` | Người biết đường: tìm đường vòng trên các đoạn còn thông | `evac/detour.py` |
@@ -113,18 +113,18 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 | `Blocking` | Vùng sàn mất đi, ai ở đúng chỗ, ai bị cô lập | `evac/blocking.py` |
 | `Air`, `Level` | Tình trạng đám cháy theo từng mốc thời gian: công suất, khói, CO, CO₂, O₂ | `evac/exposure.py` |
 | `Exposure` | Khói và khí tác động lên từng người | `evac/exposure.py` |
-| `Live`, `Report`, `Reading` | Bàn trực: báo chỗ rơi, số camera trực tiếp | `services/live.py` |
+| `Live`, `Report`, `Reading` | Bàn trực: báo chỗ rơi, số camera trực tiếp | `scenarios/live.py` |
 
 ## Vì sao file nằm ở đó
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `situation.py` | `services` | Kiểm số người dùng nhập và đổi sang kiểu của `evac`. Có hai lớp `Fire` vì một bên lo dữ liệu nhập, một bên lo hình học |
+| `situation.py` | `scenarios` | Kiểm số người dùng nhập và đổi sang kiểu của `evac`. Có hai lớp `Fire` vì một bên lo dữ liệu nhập, một bên lo hình học |
 | `fire.py`, `incident.py`, `signs.py` | `evac` | Mỗi loại sự cố một cách phản ứng. Thêm loại mới thì viết thêm một file, lõi không đổi |
 | `several.py` | `evac` | Ghép nhiều chỗ thành từng chặng. Chỉ có một chỗ thì không dùng tới, nên cách chạy cũ giữ nguyên |
 | `detour.py` | `evac` | Tìm đường vòng dùng chung cho cháy, LED và cả tầng |
 | `blocking.py`, `exposure.py` | `evac` | Mất lối đi và khói khí là hai việc khác nhau: có cháy mà chưa có số liệu khói vẫn chạy được |
-| `live.py` | `services` | Lệnh đèn cần người xác nhận, cần nhật ký, nên là nghiệp vụ |
+| `live.py` | `scenarios` | Lệnh đèn cần người xác nhận, cần nhật ký, nên là nghiệp vụ |
 
 ## Hạn chế ở bước này
 

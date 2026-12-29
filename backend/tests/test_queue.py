@@ -18,7 +18,7 @@ def web(monkeypatch):
     monkeypatch.setenv("EVAC_WORKERS", "0")
     main = importlib.import_module("api.main")
     from db import User, session
-    from services.auth import Account, provision
+    from accounts.auth import Account, provision
 
     def open_web():
         return TestClient(main.app, base_url="http://localhost/api/v1/")
@@ -80,7 +80,7 @@ def test_runs_finish_after_web_is_closed(web):
 
 def test_claim_recover_and_ownership(web):
     from db import Option, Run, session
-    from services import jobs, queue
+    from runs import jobs, queue
     ids = order(web, 3)
     org, first = queue.claim("a")
     assert first == ids[0] and queue.claim("b")[1] == ids[1]
@@ -109,6 +109,29 @@ def test_claim_recover_and_ownership(web):
         s.commit()
 
 
+def test_slow_child_is_not_taken_for_dead(web):
+    """Tiến trình con mở quá lâu, chưa tự báo: người giữ báo thay, lượt không bị giao lần nữa."""
+    from db import Run, session
+    from runs import queue
+    ids = order(web, 2)
+    runner = queue.Runner(1)
+    try:
+        assert [queue.claim(runner.id)[1] for _ in ids] == ids
+        with session() as s:
+            for i in ids:
+                s.get(Run, i).beat = 0
+            s.commit()
+        runner.report([ids[0]])
+        assert queue.recover() == 1  # chỉ lượt không còn việc nào giữ mới về hàng đợi
+        assert [r.status for r in look(ids)] == ["running", "queued"]
+    finally:
+        runner.stop()
+        with session() as s:
+            for i in ids:
+                s.get(Run, i).status = "canceled"
+            s.commit()
+
+
 def order_more(web):
     with web() as c:
         login(c, "engineer")
@@ -131,7 +154,7 @@ def test_broken_pool_is_replaced(web, monkeypatch):
     from concurrent.futures.process import BrokenProcessPool
 
     from db import Run, session
-    from services import queue
+    from runs import queue
     ids = order(web, 2)
 
     class Pool:
@@ -165,21 +188,21 @@ def test_broken_pool_is_replaced(web, monkeypatch):
     assert Pool.made == 3 and [r.status for r in look(ids)] == ["canceled"] * 2
 
 
-def test_child_leaves_when_parent_is_killed():
+def test_child_leaves_when_parent_is_killed(tmp_path):
     """Cha bị tắt ngang (đóng cửa sổ, hết giờ) thì tiến trình con không được nằm lại giữ RAM."""
     code = """
 import os, time
 from concurrent.futures import ProcessPoolExecutor
-from services import jobs
+from runs import jobs
 if __name__ == "__main__":
     pool = ProcessPoolExecutor(1, initializer=jobs.start_worker)
     print(pool.submit(os.getpid).result(), flush=True)
     time.sleep(60)
 """
-    script = Path(__file__).parents[1] / f"_cha_{time.time_ns()}.py"
+    backend, script = Path(__file__).parents[1], tmp_path / "parent.py"  # thư mục tạm: bài thử bị ngắt cũng không để lại rác
     script.write_text(code, encoding="utf-8")
     try:
-        parent = subprocess.Popen([sys.executable, str(script)], cwd=script.parent, stdout=subprocess.PIPE, text=True)
+        parent = subprocess.Popen([sys.executable, str(script)], cwd=backend, env=os.environ | {"PYTHONPATH": str(backend)}, stdout=subprocess.PIPE, text=True)
         child = int(parent.stdout.readline())
         assert running(child)
         parent.kill()

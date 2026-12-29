@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 import db
 from scripts.send_match import KINDS, play
-from services import headcount as counting
+from audience import headcount as counting
 
 from .test_api import client, engineer, login  # noqa: F401
 from .test_product import product, stand  # noqa: F401

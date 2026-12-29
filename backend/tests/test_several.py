@@ -14,7 +14,7 @@ from evac.from_stand import to_place
 from evac.hotspots import row_levels
 from evac.incident import Incident, fallen_area
 from evac.several import Several, part_of
-from services.situation import accounted, has_fallen, hazard
+from scenarios.situation import accounted, has_fallen, hazard
 
 from .test_api import client, engineer, wait  # noqa: F401
 from .test_fire import beside

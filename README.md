@@ -39,7 +39,7 @@ Mở http://localhost:5174. Khi triển khai ngoài máy cá nhân, dùng HTTPS 
 1. Quản trị viên mở **Tài khoản** để tạo thành viên, chọn vai trò hoặc đổi quyền. Đổi quyền sẽ kết thúc các phiên của thành viên đó. Mỗi email thuộc một đơn vị. Không có đăng ký công khai.
 2. **Khán giả**: kỹ sư chốt số người từ file vé, quét cổng và camera, hoặc dùng trường hợp kín ghế, dữ liệu giả lập. Web nhận số đếm, chưa tự đếm từ video.
 3. **Kịch bản**: chọn lần chốt và lối ra bị chặn, xem phiếu đề xuất, sửa nếu cần rồi chạy hai cách: khán giả tự đi và theo phiếu. Khán đài hơn 1.000 người, đủ 20 lượt, chạy mất hàng giờ.
-4. Trang kịch bản cho một kết quả nghiệm thu, điểm chết, danh sách camera và bản 3D. Kết quả còn dao động thì trang báo cần chạy thêm bao nhiêu lượt và có nút chạy thêm.
+4. Trang kịch bản cho một kết quả nghiệm thu, chỗ ùn, danh sách camera và bản 3D. Kết quả còn dao động thì trang báo cần chạy thêm bao nhiêu lượt và có nút chạy thêm.
 5. Phiếu gửi duyệt được khi có ít nhất 10 lượt, lượt nào cũng xong và không còn người kẹt.
 6. Người duyệt xem kết quả và phiếu, duyệt hoặc nhập lý do trả lại. Người soạn không thể tự duyệt. Nếu thay đổi phân luồng, kỹ sư chạy phương án mới. Người xem đọc kết quả và phiếu đã duyệt.
 
@@ -132,11 +132,12 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 |---|---|
 | `backend/evac` | Lõi mô phỏng: dựng mặt bằng (`stand.py`), đọc DXF (`drawing.py`), chia khu và đề xuất phiếu (`zones.py`), chọn lại cửa (`rerouting.py`), chạy JuPedSim (`simulate.py`), phân tích bằng PedPy (`viewer.py`) |
 | `backend/db` | Bảng dữ liệu và migration, tự nâng cấp khi API khởi động |
-| `backend/services` | Nghiệp vụ: đăng nhập và phân quyền, phiên bản mặt bằng, chạy mô phỏng nền (`jobs.py`), duyệt phiếu |
-| `backend/api` | Các địa chỉ API và lệnh tạo quản trị viên |
+| `backend/accounts`, `stands`, `audience`, `scenarios`, `runs`, `results` | Nghiệp vụ, mỗi thư mục một việc: tài khoản, mặt bằng, số người, kịch bản, chạy mô phỏng, kết quả. Địa chỉ web nằm ở `routes.py` của từng thư mục |
+| `backend/agent` | Các hàm để agent tra số liệu |
+| `backend/api` | Ghép các địa chỉ thành một web, và lệnh tạo quản trị viên |
 | `backend/scripts` | Lệnh chạy tay: kiểm chứng, hiệu chỉnh, tạo bản vẽ mẫu |
 | `backend/tests` | Kiểm thử tự động |
-| `frontend/src/pages` | Từng màn hình |
+| `frontend/src/features` | Từng chức năng: màn hình và phần riêng của nó |
 | `frontend/src/components` | Phần dùng lại: khán đài 3D, mặt bằng, so sánh hai cách đi, thanh thời gian |
 | `frontend/src/lib` | Gọi API và tính bản đồ nhiệt |
 | `docs` | Tài liệu, hình nằm trong `docs/hinh` |
