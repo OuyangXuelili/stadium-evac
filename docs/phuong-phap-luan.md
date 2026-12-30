@@ -10,10 +10,10 @@
 
 | Bước | Trả lời câu gì | Cách làm | Đạt khi | Hiện trạng |
 |---|---|---|---|---|
-| 1. Kiểm tra code | Code có chạy đúng ý không | 130 bài thử tự động | Tất cả đạt | Đạt |
+| 1. Kiểm tra code | Code có chạy đúng ý không | Bài thử tự động trong `backend/tests` | Tất cả đạt | Đạt |
 | 2. Chỉnh mô hình | Mô hình có tái hiện được một lượt thực nghiệm không | KB-01: 300 người, so với 188 và 179 giây | Mỗi lượt còn 0 người, trung bình lệch không quá 10% | Xem bảng dưới |
 | 3. Kiểm chứng độc lập | Mô hình có đúng với ca chưa dùng để chỉnh không | KB-02, 03, 04: 150, 100, 75 người, so với 107, 79, 64 giây. **Không chỉnh lại thông số** | Mỗi ca lệch không quá 10% | Trong ngưỡng 10%, nhưng **không còn độc lập** từ 24/12, xem bên dưới |
-| 4. Chạy kịch bản | Khán đài này ra mất bao lâu | Hai cách đi, cùng bộ seed, từ 10 đến 65 lượt | Theo mục 3 | Đang chạy |
+| 4. Chạy kịch bản | Khán đài này ra mất bao lâu | Hai cách đi, cùng bộ seed, từ 10 đến 65 lượt | Theo mục 3 | Xong 50 lượt tự đi của [năm kịch bản](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). Chưa đủ lượt theo phiếu |
 | 5. Thử độ nhạy | Kết luận có đổi khi giả định sai không | Đổi từng giả định ở mục 5 | Ghi rõ giả định nào làm đổi kết luận | Chưa làm, hạn 21/01 |
 | 6. Kết luận | Đạt, không đạt hay chưa rõ | Quy tắc ở mục 4 | Người khác chạy lại ra đúng số đó | Phần mềm tự làm |
 
@@ -22,17 +22,17 @@
 <!--DOICHIEU-->
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
 |---|---|---|---|---|---|---|---|
-| KB-01 | 300 | 188 và 179 | 196,6 | 192,5 đến 199,5 | 10 | chậm hơn 4,6%, chậm hơn 9,8% | Đạt |
-| KB-02 | 150 | 107 | 103,1 | 100,5 đến 105,2 | 10 | nhanh hơn 3,7% | Đạt |
-| KB-03 | 100 | 79 | 74,8 | 73,2 đến 75,8 | 10 | nhanh hơn 5,3% | Đạt |
-| KB-04 | 75 | 64 | 64,9 | 60,5 đến 67,2 | 10 | chậm hơn 1,4% | Đạt |
+| KB-01 | 300 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
+| KB-02 | 150 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
+| KB-03 | 100 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
+| KB-04 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
 <!--/DOICHIEU-->
 
-Số ngày 24/12, sau khi đổi mặt bằng và tốc độ. KB-01 dùng để chỉnh mô hình. Ba ca còn lại không dùng để chỉnh từng thông số, nhưng nhóm đã xem kết quả trước khi chọn bộ tốc độ. Chạy lại: `python -m scripts.validate_esprit 10` trong thư mục `backend`.
+Số ngày 30/12, lõi `9843c9dc2b5f`, chạy trên máy đám mây. Mặt bằng và tốc độ như bản đổi ngày 24/12. KB-01 dùng để chỉnh mô hình. Ba ca còn lại không dùng để chỉnh từng thông số, nhưng nhóm đã xem kết quả trước khi chọn bộ tốc độ. Chạy lại: `python -m scripts.validate_esprit 10` trong thư mục `backend`.
 
 **Điều cần dè chừng:**
 
-- KB-01 chậm hơn TU25 9,8%, chỉ cách ngưỡng 0,2 điểm phần trăm.
+- KB-01 chậm hơn TU25 9,4%, chỉ cách ngưỡng 0,6 điểm phần trăm.
 - Ở KB-02 và KB-03, mô hình **nhanh hơn thực tế**. Đây là chiều bất lợi, vì thời gian thực tế có thể dài hơn thời gian mô hình đưa ra.
 - Mỗi ca chỉ có một lần đo thực tế, nên chưa biết số đo đó dao động bao nhiêu.
 - Tài liệu gốc không ghi ghế nào bỏ trống. Nhóm giả định đếm lần lượt theo từng hàng.
@@ -157,7 +157,7 @@ Một lượt vượt mốc là loại. Quy tắc này nghiêng về phía an to
 | Tốc độ từng nhóm | Người lớn 1,05 m/s, người già 0,92 m/s | Đo ở một sân Canada | Giảm 20%, tăng 20% |
 | Lách khi bị khóa | Đứng đầu hàng mà yên 10 giây thì thu người còn bán kính 0,12 m, đi thẳng tới đích | Thêm vào tối 22/12, xem mục 7 | Tắt; 20 giây |
 | Tỷ lệ làm theo phiếu | 100% | Thực tế sẽ có người đi lối quen | 50%; 80%; 100% |
-| Số ghế | 1.454 | Ít hơn thiết kế 7% (1.560 ghế) | 1.560 nếu có sơ đồ ghế |
+| Vị trí từng ghế | 3.717 ghế, 24 hàng, cách nhau 0,46 m | Số ghế từng khu đúng thiết kế, nhưng bản vẽ không vẽ từng ghế | Sơ đồ ghế thật nếu có |
 
 Mỗi mức chạy 10 lượt, đổi từng giả định một, các giả định khác giữ nguyên.
 

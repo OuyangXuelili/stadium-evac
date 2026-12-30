@@ -24,11 +24,12 @@ Chọn theo việc bạn cần. Chưa biết gì về dự án thì đọc hai t
 
 | Trang | Trả lời câu hỏi |
 |---|---|
-| [Kịch bản](kich-ban.md) | Chạy những tình huống nào, trên mặt bằng nào? |
+| [Năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) | Chạy những tình huống nào, ra bao lâu? |
 | [Vùng cháy](vung-chay.md) | Khi cháy thì mô phỏng tính gì, chưa tính gì? |
 | [Đối tượng](doi-tuong.md) | Khán giả gồm những nhóm nào, đi nhanh chậm ra sao? |
 | [Phương pháp luận](phuong-phap-luan.md) | Tính bằng cách nào, dựa trên giả định gì? |
 | [Kiểm chứng](kiem-chung.md) | Mô phỏng lệch bao nhiêu so với người thật? |
 | [Nghiệm thu](nghiem-thu.md) | Chạy bao nhiêu lượt là đủ, thế nào là đạt? |
 | [Đếm người](dem-nguoi.md) | Số người từ video được đếm ra sao? |
-| [Nguồn của từng số liệu](bang-chung.md) | Con số này lấy ở đâu? |
+
+Bảng nguồn của từng số liệu và mô tả chi tiết kịch bản chưa đưa lên repo.

@@ -54,7 +54,7 @@ Hai người đi cùng nhau thì đứng dậy cùng lúc. Người đi trước
 
 | Dữ liệu | Định dạng | Ràng buộc |
 |---|---|---|
-| Mặt bằng `spec` | JSON: `concourse` (đa giác, mét), `obstacles[]`, `aisles[[x1, x2, dài]]`, `seats[[x, y]]`, `doors[[x1, x2]]` | Bản đã xác nhận không sửa được. Mẫu đang dùng: 1.454 ghế, 3 lối bậc, 3 cửa |
+| Mặt bằng `spec` | JSON: `concourse` (đa giác, mét), `obstacles[]`, `aisles[[x1, x2, dài]]`, `seats[[x, y]]`, `doors[[x1, x2]]` | Bản đã xác nhận không sửa được. Đang dùng ba mặt bằng: khu A 1.560 ghế, khu VIP 951, khu B 1.206 |
 | `tickets.csv` | `ticket_id, block, row, seat_number, age_group, support, companion_ticket_id`, thêm `seat_class` nếu có | UTF-8, có tiêu đề, ghế không trùng, hạng vé đúng khu |
 | `gate.csv` | `ticket_id, gate, time` | Mã vé phải có trong `tickets.csv` |
 | `camera.csv` | `time, exit_id, count_in, count_out` | Tổng vào trừ tổng ra là số người trên khán đài |
@@ -64,7 +64,7 @@ Hai người đi cùng nhau thì đứng dậy cùng lúc. Người đi trước
 | Khung hình cho web | gzip JSON `{fps, frames: [[[x, y, s]]]}` | `s`: 0 đang đi, 1 đứng chờ, 2 còn ngồi. Lấy một nửa số khung |
 | Số camera trực tiếp | `POST {"at": giây, "out": {"1": n}}` | Cộng dồn từ lúc báo động |
 
-**Kích thước:** lượt KB-11 seed 1 có 933.896 dòng quỹ đạo, 60 MB SQLite, còn 1,7 MB sau khi bớt khung và nén. Các mức khác ở [bảng đo](cau-hinh-may.md).
+**Kích thước, đo trên mặt bằng cũ 1.454 ghế:** lượt KB-11 seed 1 có 933.896 dòng quỹ đạo, 60 MB SQLite, còn 1,7 MB sau khi bớt khung và nén. Các mức khác ở [bảng đo](cau-hinh-may.md).
 
 ## Gói dữ liệu cho engine
 
@@ -166,16 +166,18 @@ Mặc định là không ưu tiên ai: mọi khán giả ra cùng lúc, đúng n
 - Không hướng dẫn nào nhóm đã đọc cho khách VIP ra trước. Mức `vip` chỉ để chạy so sánh ở KB-14, và luôn đứng sau đợt 1 nếu dùng chung.
 - Khu có cháy là khối ghế dùng chung lối bậc bị chặn. Nhóm suy ra từ "tầng có cháy" trong hướng dẫn cho nhà nhiều tầng; hướng dẫn không cho khoảng cách mét nào.
 - `head_start` là số giây đợt sau được báo chậm hơn. Chưa tìm được nguồn cho con số này nên không có giá trị mặc định: phải tự ghi và chạy thử nhiều mức.
-- Khu VIP có cửa riêng (`doors`) và thời hạn riêng (`time_limit`) theo hồ sơ thiết kế. Nguồn từng số ở [bang-chung.md](bang-chung.md).
+- Khu VIP có cửa riêng (`doors`) và thời hạn riêng (`time_limit`) theo hồ sơ thiết kế. Bảng nguồn từng số chưa đưa lên repo.
 
 ## Kịch bản nào dùng dữ liệu nào
+
+KB-08, KB-11, KB-12, KB-13 và KB-14 là [năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). KB-05, KB-06, KB-07 và KB-10 không chạy tiếp, phần mềm vẫn hỗ trợ.
 
 | Kịch bản | Khai ở đâu | Lõi hiện tại |
 |---|---|---|
 | KB-01 đến KB-04 | Script `validate`, `validate_esprit`, không qua database | Chạy được |
 | KB-05: nhóm tuổi | `POST /headcounts`, `source=mix`, `groups={"adult":159,"young":87,"older":36,"child":18}` | Chạy được |
 | KB-06: đóng một cánh | Kịch bản có `narrowed` | Chạy được |
-| KB-07: ghép cả tầng | `areas` trong file cấu hình | Chờ mặt bằng cả tầng |
+| KB-07: ghép cả tầng | `POST /product/tier/options`, ghép các khu cùng sân | Chạy được |
 | KB-08: xe lăn | `groups` có `wheelchair`, khu có `step_free` | Chạy được khi mặt bằng có khoang xe lăn (`bays`), số xe lấy theo số chỗ của khoang |
 | KB-10: người cần đi kèm | `groups={"assisted":37}`, `fill=true` | Chạy được |
 | KB-11, KB-12 | `source=full` hoặc file vé, `blocked` | Chạy được |
@@ -208,7 +210,7 @@ Khung hình 3D nằm ở file nén trong `backend/data`, không ở trong bản 
 ## Chưa có
 
 - Bảng ghi lỗi nhập trên web: hiện trang Khán giả chỉ hiện câu báo với 5 lỗi đầu.
-- Lấy vé và số camera thẳng từ hệ thống của sân: hiện nhập bằng file.
+- Lấy vé và số camera thẳng từ hệ thống của sân: hiện nhập bằng file hoặc nhận từ [lakehouse](data-flow.md#nối-với-lakehouse), đều là số giả lập.
 - Ô nhập chỗ cháy, cửa đóng bớt, thứ tự ưu tiên trên web: hiện khai qua API.
 - Số người đếm từ video HERMES: đang là file, chưa vào database.
 

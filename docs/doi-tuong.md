@@ -17,7 +17,7 @@ Giới hạn của số liệu:
 - Tốc độ theo tuổi trong bảng đo trên **mặt phẳng**, lúc khán giả ra về bình thường. Trên bậc, người lớn lên 0,77 m/s, xuống 0,71 m/s. Người già lên 0,55 m/s, xuống 0,50 m/s. Đây là các mức dùng để tính tỷ lệ so với đi trên mặt phẳng. Giả định người trẻ, trẻ em và nhóm cần người đi kèm dùng cùng mức trên bậc với người lớn. Xem [SFPE Europe số 19, bảng 2](https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4).
 - Nhóm người trẻ chỉ đo 42 người và độ lệch chuẩn lớn (0,51).
 - Số của nhóm khuyết tật trí tuệ đo ở **học sinh trong lớp học**, không phải sân vận động. Trong đó 34,4% cần người khác nhắc hoặc dắt mới đi.
-- Tốc độ xe lăn trên đường phẳng dùng 1,08 ± 0,46 m/s, xe lăn điện, chỉ đo 17 người; nguồn ở `docs/bang-chung.md`. Xe cách nhau 3 giây là giả định.
+- Tốc độ xe lăn trên đường phẳng dùng 1,08 ± 0,46 m/s, xe lăn điện, chỉ đo 17 người; bảng nguồn chưa đưa lên repo. Xe cách nhau 3 giây là giả định.
 - Nghiên cứu của Geoerg cho thấy người phía sau xe lăn cũng đi chậm theo. Vì vậy xe lăn ảnh hưởng tới cả dòng người, không chỉ tới người ngồi xe.
 
 ## 2. Nhận diện nhóm bằng cách nào
@@ -66,10 +66,10 @@ Khoang xe lăn thay một phần ghế gần lối ra. Hiện chỉ đặt đư�
 | Mức | Số người | Để làm gì |
 |---|---|---|
 | 1 | 300 | Kiểm chứng với thực tế |
-| 2 | 1.400 đến 1.454 | Khu phía Nam, khán đài Đông |
+| 2 | 3.717 | Cả tầng dưới khán đài Đông, ba khu |
 | 3 | đến 15.000 | Một khán đài lớn, kiểm tra khả năng mở rộng |
 
-Mức 2 có 1.454 ghế theo [mặt bằng mô phỏng](kich-ban.md#1-mặt-bằng-chung) trước khi thay ghế bằng khoang xe lăn, thiết kế ghi 1.560 ghế. Mức 3 là mức để thiết kế hệ thống, chưa gắn với sân cụ thể.
+Mức 2 gồm khu A 1.560 ghế, khu VIP 951 và khu B 1.206, đúng số ghế của thiết kế, trước khi thay ghế bằng khoang xe lăn. Mức 3 là mức để thiết kế hệ thống, chưa gắn với sân cụ thể.
 
 ### Chia số người cho 6 nhóm
 

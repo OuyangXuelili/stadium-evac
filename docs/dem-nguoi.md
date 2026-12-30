@@ -27,7 +27,7 @@ Khi có cảnh báo, người phụ trách chọn dùng nguồn nào và ghi lý
 
 **Lập phương án trước trận** thì chưa có ai vào sân, nên dùng số vé đã bán và tính cho trường hợp kín ghế.
 
-**Nhóm khán giả** lấy theo loại vé và đăng ký hỗ trợ, xem [doi-tuong.md](doi-tuong.md). Sân không bán vé theo tuổi thì dùng tỷ lệ 53% người lớn, 29% người trẻ, 12% người già, 6% trẻ em ở [kich-ban.md](kich-ban.md#2-đối-tượng) và ghi rõ là số của một sân ở Canada.
+**Nhóm khán giả** lấy theo loại vé và đăng ký hỗ trợ, xem [doi-tuong.md](doi-tuong.md). Sân không bán vé theo tuổi thì dùng tỷ lệ 53% người lớn, 29% người trẻ, 12% người già, 6% trẻ em ở [đối tượng](doi-tuong.md#chia-số-người-cho-6-nhóm) và ghi rõ là số của một sân ở Canada.
 
 ## Quét mặt
 
@@ -45,7 +45,7 @@ Video HERMES chỉ quay cảnh khán giả đi ra ở một cửa hầm, dùng �
 
 ## Khán đài này cần bao nhiêu camera
 
-**6 camera:** 3 camera đếm treo trong 3 hầm và 3 camera bao quát nhìn lên khu ghế. Vị trí, độ cao và cách tính nằm ở [nghiem-thu.md](nghiem-thu.md#3-camera).
+**Khu A cần 6 camera**, tính trên mặt bằng cũ 1.454 ghế: 3 camera đếm treo trong 3 hầm và 3 camera bao quát nhìn lên khu ghế. Vị trí, độ cao và cách tính nằm ở [nghiem-thu.md](nghiem-thu.md#3-camera).
 
 Khi chưa có camera thực tế, web tạo số đếm từ lượt mô phỏng, cho sót 1% số người. Có thể phát trực tiếp các số này vào web như camera thực tế bằng `scripts/send_cameras.py`. Web so với mô phỏng ở cùng giây và báo lối nào chậm hơn.
 
@@ -63,6 +63,7 @@ Khi chưa có camera thực tế, web tạo số đếm từ lượt mô phỏng
 | Phần | Trạng thái |
 |---|---|
 | Ghép vé, quét cổng, camera; báo lệch quá 5%; thiếu camera | Đã chạy bằng file CSV |
+| Nhận vé, sự kiện, camera từ [lakehouse](data-flow.md#nối-với-lakehouse) | Đã gửi một trận giả lập, 3.717 vé |
 | File giả lập để thử | Có, tải được ở trang Khán giả |
 | Nhận số camera trực tiếp, so với mô phỏng | Đã chạy với số giả lập |
 | AI đếm người từ video | Chưa làm. `camera.csv` hiện là số giả lập |

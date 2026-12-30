@@ -35,6 +35,23 @@ Công thức, vì sao có 2,4 và 65, xác suất kết luận đạt sai: xem [
 
 Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả của lối bậc bị nghẽn, không phải nguyên nhân.
 
+**Năm kịch bản đang dùng**, lõi `9843c9dc2b5f`, 3.717 ghế, 10 lượt mỗi kịch bản. Mọi lối bậc của cả ba khu đều thành chỗ ùn ở cả 10 lượt. Bảng ghi hai lối bậc có hàng chờ lâu nhất, trung bình 10 lượt:
+
+| Kịch bản | Lối bậc | Hàng chờ liên tục | Đông nhất, người |
+|---|---|---|---|
+| KB-08, có xe lăn | Khu B, lối bậc 2 | 362 giây | 422 |
+| KB-08, có xe lăn | Khu B, lối bậc 1 | 356 giây | 438 |
+| KB-11, mở mọi lối | Khu B, lối bậc 2 | 362 giây | 423 |
+| KB-11, mở mọi lối | Khu B, lối bậc 1 | 359 giây | 441 |
+| KB-12, chặn lối 3 khu A | Khu VIP, lối bậc 2 | 616 giây | 650 |
+| KB-12, chặn lối 3 khu A | Khu A, lối bậc 3 | 532 giây | 427 |
+| KB-13, vật rơi | Khu A, lối bậc 3 | 415 giây | 526 |
+| KB-13, vật rơi | Khu B, lối bậc 2 | 363 giây | 423 |
+| KB-14, cháy | Khu A, lối bậc 3 | 432 giây | 548 |
+| KB-14, cháy | Khu B, lối bậc 2 | 362 giây | 423 |
+
+**Lõi cũ, khu A trên mặt bằng cũ 1.454 ghế, chỉ để đối chiếu:**
+
 <!--DIEMCHET-->
 | Kịch bản | Chỗ ùn | Hàng chờ liên tục | Đông nhất, người | Cho qua | Lặp lại, lượt |
 |---|---|---|---|---|---|
@@ -66,7 +83,9 @@ Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả củ
 
 ## 3. Camera
 
-Khán đài cần **6 camera**: 3 camera đếm người và 3 camera bao quát. Code ở [`cameras.py`](../backend/evac/analysis/cameras.py) tự tính số lượng và vị trí từ mặt bằng.
+**Phần này tính trên khu A của mặt bằng cũ 1.454 ghế, chưa tính lại cho mặt bằng 3.717 ghế.**
+
+Khu A cần **6 camera**: 3 camera đếm người và 3 camera bao quát. Code ở [`cameras.py`](../backend/evac/analysis/cameras.py) tự tính số lượng và vị trí từ mặt bằng.
 
 | Camera | Việc | Vị trí (ngang, dọc) | Cao | Vì sao |
 |---|---|---|---|---|
@@ -91,6 +110,20 @@ Khán đài cần **6 camera**: 3 camera đếm người và 3 camera bao quát.
 Kịch bản có hai cách đi là khán giả tự đi và đi theo phiếu. Chỉ chọn phiếu khi tự đi không đạt, hoặc phiếu nhanh hơn ở **mọi** cặp lượt cùng seed.
 
 ## 5. Kết quả trên khán đài Đông
+
+**Năm kịch bản đang dùng**, lõi `9843c9dc2b5f`, 3.717 ghế, khán giả tự đi, 10 lượt mỗi kịch bản. Số từng khu ở [kiểm chứng, mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài).
+
+| Kịch bản | Người | Người cuối ra, 10 lượt | Khu A và khu B so với mốc 480 giây | Khu VIP so với mốc 360 giây, ước tính | Kết luận |
+|---|---|---|---|---|---|
+| KB-08, có xe lăn | 3.350 | 401 đến 414 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-11, mở mọi lối | 3.717 | 400 đến 433 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-12, chặn lối 3 khu A | 3.717 | 582 đến 746 giây | Quá ở 10 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-13, vật rơi ở khu A | 3.717 | 440 đến 505 giây, còn 16 đến 20 người ở chỗ sự cố | Quá ở 1 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-14, cháy ở khu A | 3.717 | 462 đến 632 giây, còn 21 đến 29 người ở chỗ sự cố | Quá ở 5 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+
+### Số của lõi cũ, chỉ để đối chiếu
+
+Từ đây tới hết trang là khu A chạy riêng trên mặt bằng cũ 1.454 ghế, trước ngày 23/12. Không trích làm kết quả.
 
 <!--KETQUA-->
 | Kịch bản | Người | Lượt | Thời gian ra hết | Thời gian nghiệm thu | Kết luận |

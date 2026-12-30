@@ -19,6 +19,8 @@
 
 ## 2. Mất bao lâu
 
+**Số trong mục này và mục 3 đo trên lõi cũ và mặt bằng cũ 3.621 ghế, chưa đo lại trên mặt bằng 3.717 ghế.** Bảng tính theo cách chạy riêng từng khu. Chạy chung cả khán đài trong một lượt thì lâu hơn nhiều.
+
 Mỗi khu chạy 10 lượt, kín ghế, mở hết lối. Đây là số ước tính từ thời gian một lượt đã đo, chưa chạy thử trên các máy này.
 
 | Máy | Một khu, 1.454 người | Một khán đài tầng 1, 3 khu, 3.621 người | Cả sân, 60.000 người |
@@ -55,7 +57,7 @@ Mỗi khu chạy 10 lượt, kín ghế, mở hết lối. Đây là số ước
 | 1.454 | 741 giây | 752 giây | 878 MB | 60 MB | 1,7 MB | 1 |
 <!--/BANGMAY-->
 
-Bản lõi hiện tại, kín ghế, mở hết lối, trung vị 10 lượt:
+Lõi cũ `e7485201e00f`, kín ghế, mở hết lối, trung vị 10 lượt:
 
 | Người | Thời gian một lượt |
 |---|---|

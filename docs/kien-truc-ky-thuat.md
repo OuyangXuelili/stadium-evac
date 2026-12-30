@@ -112,7 +112,7 @@ Lõi nằm ở `backend/evac`, chia bốn nhóm: `layout` (mặt bằng), `movem
 
 Vòng lặp: mỗi 0,25 giây mô phỏng thì cho người tới giờ đứng dậy, chuyển người vừa tới lối bậc sang đường ra, cập nhật tốc độ, rồi chạy 5 bước JuPedSim. Dừng khi hết người, khi 90 giây không ai ra (coi là kẹt), hoặc sau 1.800 giây.
 
-**Chi phí:** tăng nhanh hơn số người, vì người ở lại lâu hơn và đứng dày hơn. Từ 727 lên 1.454 người (gấp 2) thì CPU tăng khoảng 4 lần.
+**Chi phí:** tăng nhanh hơn số người, vì người ở lại lâu hơn và đứng dày hơn. Đo trên mặt bằng cũ, từ 727 lên 1.454 người (gấp 2) thì CPU tăng khoảng 4 lần.
 
 `suggest_plan` tìm phiếu bằng thuật toán leo đồi (hill climbing): chuyển một khu hoặc đổi chỗ hai khu, giữ cách nào làm hàng chờ dài nhất ngắn lại, dừng khi không cải thiện được. Đây là ước tính nhanh, không bảo đảm tối ưu. Con số cuối luôn do mô phỏng tính.
 

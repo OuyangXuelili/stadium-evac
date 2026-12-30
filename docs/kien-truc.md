@@ -1,10 +1,10 @@
 # Kiến trúc hệ thống
 
-Cập nhật 25/12/2026. Trang này dành cho mọi người, không cần biết lập trình. Người làm phần mềm đọc [kiến trúc kỹ thuật](kien-truc-ky-thuat.md). Dữ liệu đi thế nào nằm ở [data flow](data-flow.md), việc nào đã xong nằm ở [tiến độ](workflow.md#tiến-độ-sản-phẩm).
+Cập nhật 30/12/2026. Trang này dành cho mọi người, không cần biết lập trình. Người làm phần mềm đọc [kiến trúc kỹ thuật](kien-truc-ky-thuat.md). Dữ liệu đi thế nào nằm ở [data flow](data-flow.md), việc nào đã xong nằm ở [tiến độ](workflow.md#tiến-độ-sản-phẩm).
 
 ## Hệ thống gồm những gì
 
-**Phạm vi đang làm:** cả tầng dưới khán đài Đông, gồm Khu A (phía Nam, 1.454 ghế, 3 lối ra), Khu VIP (ở giữa, 951 ghế, 2 lối ra) và Khu B (phía Bắc, 1.216 ghế, 2 lối ra). Tổng 3.621 ghế trong mô phỏng, 7 lối ra, chưa trừ chỗ làm khoang xe lăn. Mặt bằng tham khảo bản vẽ. Các bài thử từng khu, như KB-11, dùng [Khu A](kich-ban.md#1-mặt-bằng-chung).
+**Phạm vi đang làm:** cả tầng dưới khán đài Đông, gồm Khu A (phía Nam, 1.560 ghế, 3 lối ra), Khu VIP (ở giữa, 951 ghế, 2 lối ra) và Khu B (phía Bắc, 1.206 ghế, 2 lối ra). Tổng 3.717 ghế trong mô phỏng, 7 lối ra, chưa trừ chỗ làm khoang xe lăn. Mặt bằng tham khảo bản vẽ. [Năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) chạy chung cả ba khu.
 
 **Ý chính:** web xếp lượt vào hàng đợi. Máy chạy mô phỏng lấy lượt ra làm, ghi tiến độ và trả kết quả. Một lượt kín ghế trước đây mất khoảng 12 phút trên máy chạy thử. Để kết luận một phương án của một khu đạt, cần ít nhất 10 lượt.
 
@@ -25,7 +25,9 @@ Trang **Cả tầng** có hai cách xem. Mặc định, web chiếu cùng lúc c
 
 Chọn **Chạy chung các khu** để ghép ít nhất hai khu đã có vị trí trên cùng mặt bằng. Người đi bộ có thể sang lối ra khu bên cạnh nếu có đường nối. Lượt chung dùng cùng hàng đợi với lượt riêng. Bảng kết quả tính theo khu ghế ban đầu. Bản 3D và chỗ ùn tính theo nơi người đó đang đứng.
 
-**Chưa nối với bên ngoài:** camera thật (đang dùng số giả lập) và agent trả lời câu hỏi.
+**Đã nối:** [lakehouse](data-flow.md#nối-với-lakehouse), gửi vé, sự kiện và số đếm camera qua API vào PostgreSQL. Cả ba đều là số giả lập.
+
+**Chưa nối với bên ngoài:** hệ thống vé và camera thật của sân, và agent trả lời câu hỏi.
 
 ## Phạm vi
 
