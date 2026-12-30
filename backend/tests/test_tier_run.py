@@ -7,7 +7,7 @@ import pytest
 from shapely import Point, Polygon
 
 from db import Option, Scenario, session
-from evac.tier_view import area_at, to_local
+from evac.analysis.tier_view import area_at, to_local
 from scripts import load_stand
 from stands.spec import Drawing
 from runs.tier import closure_of, joined
@@ -137,3 +137,31 @@ def test_blocked_part_lands_in_the_right_place():
     back = Polygon(np.column_stack(to_local(place, "B", x, y)))
     left, _, right, _ = stands["B"].aisles[0].bounds
     assert back.bounds[0] == pytest.approx(left - 0.01, abs=0.002) and back.bounds[2] == pytest.approx(right + 0.01, abs=0.002)
+
+
+def test_plan_keeps_people_on_their_sheet(client, venue):  # noqa: F811
+    """Phiếu của từng khu đi vào lượt chạy, và phương án không dùng phiếu thì không có thêm trường nào."""
+    made = add(client, venue, plan=True, shut=["A-1"])
+    assert made.status_code == 202, made.text
+    done = finish(client, venue, made.json()["id"])
+    assert done["plan"] and done["runs"][0]["remaining"] == 0 and done["exits"]["A-1"] == 0
+    with session() as s:
+        kept = s.get(Option, done["id"]).request
+        plain = s.get(Option, add(client, venue, share=0.05).json()["id"]).request
+    plans = {a["code"]: a["plan"] for a in kept["tier"]["areas"]}
+    assert set(plans) == {"A", "B"} and "1" not in plans["A"].values()
+    assert not {"plan", "first", "head_start"} & set(plain) and not {"plan", "wait"} & {k for a in plain["tier"]["areas"] for k in a}
+    fire = {"kind": "fire", "row_from": 2, "row_to": 3, "left": 3, "right": 5, "at": 5}
+    assert add(client, venue, plan=True, where="A", incident=fire).status_code == 422
+
+
+def test_burning_area_leaves_first(client, venue):  # noqa: F811
+    fire = {"kind": "fire", "row_from": 2, "row_to": 3, "left": 3, "right": 5, "at": 5}
+    assert add(client, venue, where="A", incident=fire, first=["B"], head_start=30).status_code == 422
+    assert add(client, venue, where="A", incident=fire, first=["A"]).status_code == 422
+    made = add(client, venue, where="A", incident=fire, first=["A"], head_start=30)
+    assert made.status_code == 202, made.text
+    done = finish(client, venue, made.json()["id"])
+    seen = done["runs"][0]
+    assert done["first"] == ["A"] and seen["remaining"] == seen["incident"]["hit"] + seen["incident"]["cut_off"]
+    assert done["areas"]["B"]["last_out"] > done["areas"]["A"]["last_out"]

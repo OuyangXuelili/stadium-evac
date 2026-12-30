@@ -4,9 +4,9 @@ import ezdxf
 import pytest
 
 from scripts import make_dxf
-from evac.drawing import DrawingError, build_drawing, convert, guess, read
+from evac.layout.drawing import DrawingError, build_drawing, convert, guess, read
 from evac.simulate import run
-from evac.stand import StandSpec, build_stand
+from evac.layout.stand import StandSpec, build_stand
 
 
 def draw(spec=StandSpec(rows=3, aisles=2, seats_per_side=3, doors=2), scale=1000.0, units=4, turn=0, skip=()):

@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 import db
 from evac.audience import Person
-from evac.drawing import stand_from
+from evac.layout.drawing import stand_from
 from evac.simulate import run
 from audience import dataset, headcount as counting
 from scenarios.engine_input import EngineInput

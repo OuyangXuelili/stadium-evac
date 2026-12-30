@@ -2,6 +2,7 @@
  * Nhận: đường dẫn API hoặc hàm lưu. Trả: nội dung trang khi đã có dữ liệu. */
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { Trouble } from '../components/Trouble'
 import { useLoad } from './useLoad'
 
 /** Tải dữ liệu một trang. every: tự tải lại sau bấy nhiêu mili giây, 0 là không. */
@@ -10,8 +11,8 @@ export function Load<T>({ path, every, children }: {
 }) {
   const { data, error, reload } = useLoad<T>(path, every)
   return <>
-    {error && <p role="alert" className="error">{error} <button onClick={reload}>Thử lại</button></p>}
-    {data ? children(data, reload) : !error && <p role="status">Đang tải…</p>}
+    {error && <Trouble text={error} retry={reload} page={!data} />}
+    {data ? children(data, reload) : !error && <p className="wait" role="status">Đang tải…</p>}
   </>
 }
 

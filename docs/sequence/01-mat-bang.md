@@ -11,7 +11,7 @@ sequenceDiagram
   participant W as Web<br/>features/stands/Import.tsx
   participant A as stands/routes.py
   participant S as stands/spec.py,<br/>stands/layout.py
-  participant D as evac/drawing.py
+  participant D as evac/layout/drawing.py
   participant V as Stands<br/>stands/service.py
   participant B as Database
 
@@ -75,19 +75,19 @@ Lỗi bản vẽ (thiếu layer, sai đơn vị, hai ghế quá sát, ghế khô
 
 | Class | Ngoài đời là gì | File |
 |---|---|---|
-| `StandSpec` | Phiếu ghi kích thước của một khán đài đều: mấy hàng, mấy lối, ghế rộng bao nhiêu, cửa rộng bao nhiêu. Chưa có hình | `evac/stand.py` |
-| `Stand` | Mặt sàn thực sự để người đi: vùng đi được (`walkable`), lối bậc (`aisles`), từng ghế (`seats`), từng lối ra (`exits`), hầm, cầu thang giữa hàng ghế (`wells`), khoang xe lăn (`bays`). Mọi mô phỏng chạy trên lớp này | `evac/stand.py` |
+| `StandSpec` | Phiếu ghi kích thước của một khán đài đều: mấy hàng, mấy lối, ghế rộng bao nhiêu, cửa rộng bao nhiêu. Chưa có hình | `evac/layout/stand.py` |
+| `Stand` | Mặt sàn thực sự để người đi: vùng đi được (`walkable`), lối bậc (`aisles`), từng ghế (`seats`), từng lối ra (`exits`), hầm, cầu thang giữa hàng ghế (`wells`), khoang xe lăn (`bays`). Mọi mô phỏng chạy trên lớp này | `evac/layout/stand.py` |
 | `Drawing` | Mặt bằng đọc từ bản vẽ, đã đổi ra mét, chưa dựng thành sàn | `stands/spec.py` |
 | `Spec` | Kích thước người dùng nhập trên web, có giới hạn từng ô. Khi dựng thì đổi sang `StandSpec` | `stands/spec.py` |
 | `Wells`, `Stairs` | Khu có cầu thang đi xuống giữa các hàng ghế, và từng cầu thang | `stands/spec.py` |
-| `Well` | Một cầu thang giữa hàng ghế khi đã dựng xong | `evac/stairwell.py` |
+| `Well` | Một cầu thang giữa hàng ghế khi đã dựng xong | `evac/layout/stairwell.py` |
 | `Bay` | Khoang xe lăn: số chỗ, lối phẳng, đi cùng lối ra nào | `stands/spec.py` |
-| `DrawingError` | Lý do bản vẽ không dùng được, viết cho kỹ sư đọc | `evac/drawing.py` |
+| `DrawingError` | Lý do bản vẽ không dùng được, viết cho kỹ sư đọc | `evac/layout/drawing.py` |
 | `Stands` | Người giữ hồ sơ mặt bằng: tạo bản mới, xác nhận, tìm bản đang dùng | `stands/service.py` |
 | `Stand`, `StandVersion` (bảng) | Một khu khán đài trong hồ sơ, và từng phiên bản mặt bằng của nó | `db/tables/stands.py` |
 | `Seat`, `Area` (bảng) | Từng ghế có số khối, hàng, ghế; và khu theo hạng vé | `db/tables/stands.py` |
 
-**Có hai lớp cùng tên `Stand`.** Lớp ở `evac/stand.py` là hình học của mặt sàn. Lớp ở `db/tables/stands.py` là một dòng hồ sơ, chỉ giữ tên khu và mã bản đang dùng.
+**Có hai lớp cùng tên `Stand`.** Lớp ở `evac/layout/stand.py` là hình học của mặt sàn. Lớp ở `db/tables/stands.py` là một dòng hồ sơ, chỉ giữ tên khu và mã bản đang dùng.
 
 **`StandSpec` khác `Stand` ở đâu:** `StandSpec` là số đo đưa vào, `Stand` là mặt bằng dựng ra. Khán đài vẽ bằng DXF không qua `StandSpec`, nhưng vẫn ra `Stand`. Nhờ vậy phần mô phỏng phía sau chỉ cần biết một kiểu.
 
@@ -95,8 +95,8 @@ Lỗi bản vẽ (thiếu layer, sai đơn vị, hai ghế quá sát, ghế khô
 
 | File | Thư mục | Vì sao tách |
 |---|---|---|
-| `stand.py` | `evac` | Là hình học thuần, dùng chung cho bản vẽ, kích thước nhập tay và ca thí nghiệm |
-| `drawing.py` | `evac` | Đọc DXF chỉ để ra `Stand`. Để ngoài web thì chạy lệnh và chạy thử cũng dùng được |
+| `stand.py` | `evac/layout` | Là hình học thuần, dùng chung cho bản vẽ, kích thước nhập tay và ca thí nghiệm |
+| `drawing.py` | `evac/layout` | Đọc DXF chỉ để ra `Stand`. Để ngoài web thì chạy lệnh và chạy thử cũng dùng được |
 | `spec.py`, `layout.py` | `stands` | Là chỗ nối: kiểm dữ liệu từ web, đổi lỗi của `evac` thành câu báo 422 |
 | `service.py` | `stands` | Phiên bản, xác nhận, phân quyền là quy định của người dùng, không phải hình học |
 | `routes.py` | `stands` | Chỉ nhận file, giới hạn 50 MB và chuyển tiếp |

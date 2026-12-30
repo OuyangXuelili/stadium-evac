@@ -1,0 +1,30 @@
+CHẠY MÔ PHỎNG CẢ KHÁN ĐÀI TRÊN MÁY KHÁC
+
+QUAN TRỌNG: gói có mặt bằng chưa được phép công khai. Không đăng lên mạng, không đưa lên Git, không gửi tiếp cho người khác.
+
+CẦN CÓ
+- Windows 10 hoặc 11 bản 64 bit, có mạng Internet cho lần chạy đầu.
+- Còn trống ít nhất 3,2 GB RAM và khoảng 5 GB ổ đĩa. Không cần cài Python trước.
+
+CÁCH CHẠY
+1. Giải nén cả file zip ra một thư mục trên ổ đĩa, đừng để trong OneDrive hay Google Drive.
+2. Cắm sạc, bấm đúp CHAY.cmd. Windows hỏi thì chọn More info, rồi Run anyway.
+3. Lần đầu máy tự tải công cụ uv (từ astral.sh), Python và thư viện, đều miễn phí.
+4. Để cửa sổ mở, đừng gập máy. Mỗi lượt xong có một dòng.
+5. Lượt đầu tiên là lượt đối chiếu: chạy lại một lượt máy chính đã có. Khác số thì máy vẫn chạy tiếp, nhưng kết quả sẽ để riêng, không trộn với máy chính.
+
+MẤT BAO LÂU
+- Trên laptop 8 GB, một lượt cả khán đài kín ghế mất khoảng 13 đến 34 phút. Máy khác có thể khác nhiều.
+- Gói tự chọn số lượt chạy cùng lúc: nhiều nhất 3 lượt và nửa số nhân, luôn chừa 2 GB RAM trống.
+
+TẮT GIỮA CHỪNG
+- Cứ đóng cửa sổ. Lần sau bấm CHAY.cmd thì chạy tiếp, lượt đang dở chạy lại từ đầu.
+
+XONG THÌ GỬI LẠI
+- File ket-qua.zip nằm cạnh CHAY.cmd, có thời gian, đường đi của từng người để chiếu lại, loại CPU. Không có dữ liệu nào khác của máy.
+
+GẶP LỖI
+- "Cai dat chua xong": kiểm tra mạng rồi bấm lại CHAY.cmd.
+- "Máy thiếu Microsoft Visual C++": cài từ https://aka.ms/vs/17/release/vc_redist.x64.exe rồi bấm lại.
+- Có lượt LỖI: bấm CHAY.cmd lần nữa. Vẫn lỗi thì gửi ket-qua.zip, trong đó có nhật ký.
+- Đừng sửa gì trong thư mục loi và viec.

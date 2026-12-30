@@ -21,9 +21,11 @@ from stands.spec import Drawing, Wells, import_drawing
 
 
 def read_spec(drawing: Path, bays: list[dict] | None = None) -> dict:
-    if drawing.suffix == ".json":  # khán đài có cầu thang giữa hàng ghế, xem evac/stairwell.py
+    if drawing.suffix == ".json":  # mô tả sẵn: khu có hầm riêng (Drawing) hoặc cầu thang giữa hàng ghế (Wells)
         try:
-            return Wells.model_validate_json(drawing.read_bytes()).model_dump(mode="json")
+            plan = json.loads(drawing.read_bytes())
+            kind = Drawing if "concourse" in plan else Wells
+            return kind.model_validate(plan | ({"bays": bays} if bays else {})).model_dump(mode="json")
         except ValidationError as e:
             raise SystemExit(f"Mô tả mặt bằng chưa dùng được: {e.errors()[0]['msg']}")
     read = import_drawing(drawing.name, drawing.read_bytes(), None, None)

@@ -1,6 +1,6 @@
 import numpy as np
 
-from evac.rerouting import choose_doors
+from evac.incidents.rerouting import choose_doors
 
 DOORS = {"1": (0, -5), "2": (10, -5)}
 

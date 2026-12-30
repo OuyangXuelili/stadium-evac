@@ -1,7 +1,7 @@
 """Hai người đi cùng đợi nhau: đợi có hạn, không làm nghẽn lối bậc."""
 from types import SimpleNamespace
 
-from evac.companions import IDLE, WAIT, Companions
+from evac.movement.companions import IDLE, WAIT, Companions
 
 LANE = 0.0  # trục lối bậc, đi xuống y = 0
 

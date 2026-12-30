@@ -11,10 +11,10 @@ from dataclasses import replace
 from pathlib import Path
 
 from evac.audience import by_share
-from evac.drawing import stand_from
-from evac.from_stand import to_place
-from evac.join import Part, join
-from evac.place import Place
+from evac.layout.drawing import stand_from
+from evac.layout.from_stand import to_place
+from evac.layout.join import Part, join
+from evac.layout.place import Place
 from scripts.load_stand import read_spec
 
 

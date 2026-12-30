@@ -1,8 +1,8 @@
-"""Số lượt chạy, điểm chết và camera."""
+"""Số lượt chạy, chỗ ùn và camera."""
 import numpy as np
 import pytest
 
-from evac import cameras, hotspots
+from evac.analysis import cameras, hotspots
 from results.acceptance import MAX_RUNS, MIN_RUNS, MARGIN, assess, conclude, error, factor
 
 from .test_tunnels import simulate, stand  # noqa: F401
@@ -69,7 +69,7 @@ def test_hotspot_is_where_people_stand(stand):  # noqa: F811
     calm = hotspots.find(stand, frame, x, y, [1] * len(x), 10, crossed={"2": list(range(0, 100, 2))})
     merged = hotspots.combine([calm] * 10)
     assert [h["label"] for h in merged if h["dead"]] == ["Lối bậc 2"] and merged[0]["flow"] == pytest.approx(0.5)
-    assert not any(h["dead"] for h in hotspots.combine([calm] + [[]] * 9))  # một lượt xui thì chưa gọi là điểm chết
+    assert not any(h["dead"] for h in hotspots.combine([calm] + [[]] * 9))  # một lượt xui thì chưa gọi là chỗ ùn
     assert hotspots.combine([found] + [[]] * 9)[0]["dead"]  # nhưng có người kẹt thì một lượt cũng tính
     assert not any(h["wait"] for h in hotspots.find(stand, [], [], [], [], 10))
 

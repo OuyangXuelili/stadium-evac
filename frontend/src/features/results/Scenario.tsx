@@ -2,12 +2,14 @@
  * Nhận: dữ liệu kịch bản và các phương án. Trả: phương án mới, phần xem kết quả. */
 import { useEffect, useMemo, useState } from 'react'
 import { blockedText, call, chooseStand, clock, fallenText, isActive, mixOf, MODES, modesOf, narrowText, orderText, placesOf, tone, verdictText, vi, WORDS, zoneName } from '../../lib/api'
+import { Stop } from '../../components/Stop'
 import type { Me, Mode, Option, Plan, Priority, Product, Queue, ScenarioPage } from '../../lib/api'
 import { Load } from '../../lib/Load'
 import { Acceptance } from './Acceptance'
 import { Compare } from './Compare'
 import { RoleNote } from '../../components/Guide'
 import { FireResult, RunBefore } from '../incidents/Fire'
+import { Icon } from '../../components/Icon'
 import { FallenResult } from '../incidents/Leds'
 import { AreaResult, OrderFields, OrderResult } from './Orders'
 import { StandMap } from '../../components/StandMap'
@@ -105,7 +107,7 @@ function History({ options, engineer, reload }: { options: Option[]; engineer: b
           : <span className={tone(o.verdict)}>{verdictText(o.verdict, o.stats)}</span>}
           {failed.length > 0 && <small className="bad">{failed.length} lượt lỗi: {failed[0].error}</small>}</span>
         {done > 0 && <a href={`/api/v1/options/${o.id}/runs.csv`}>Tải CSV</a>}
-        {engineer && isActive(o) && <button onClick={() => act(o, 'cancel')}>Hủy</button>}
+        {engineer && isActive(o) && <Stop text="Hủy" count={o.runs.filter((r) => r.status === 'queued' || r.status === 'running').length} onStop={() => act(o, 'cancel')} />}
         {engineer && !isActive(o) && failed.length > 0 && !o.stale && !o.old_core && <button onClick={() => act(o, 'retry')}>Chạy lại lượt lỗi</button>}
       </li>
     })}</ul>
@@ -137,24 +139,27 @@ export function Scenario({ data, options, product, me, tab, reload }: {
   const outside = headcount?.total != null ? headcount.total - headcount.simulated! : 0
   const parts = (Object.keys(PARTS) as Part[]).filter((p) => (p === 'chay' ? engineer || options.length > 0 : p === 'phieu' ? sheet : p === 'ket-luan' ? options.some((o) => o.stats) : latest.length))
   const part = parts.find((p) => p === tab) ?? parts[0]
+  // đọc phiếu thì chỉ để phiếu và nút duyệt, phần khác mở từ cột bên cạnh
+  const signing = part === 'phieu'
   // kịch bản của khu khác, mở từ trang Phiếu hoặc Cả tầng: chuyển sang khu đó để tên khu và số hàng khớp
   const home = data.version.stand_id
   const elsewhere = home !== product.stand.id && product.stands.some((s) => s.id === home)
   useEffect(() => { if (elsewhere) chooseStand(home) }, [elsewhere, home])
   return <>
-    <a href="#/kich-ban">Mọi kịch bản</a>
+    {signing ? <a className="up" href="#/phieu"><Icon name="back" />Mọi phiếu</a> : <a className="up" href="#/kich-ban"><Icon name="back" />Mọi kịch bản</a>}
     <h1>{scenario.name}<small>{vi(scenario.people)} người được mô phỏng{layout.bays.length > 0 && `, cộng xe lăn trong khoang`}. {blockedText(scenario.blocked)}{narrowText(scenario.narrowed)}{fallenText(scenario.incident)}{headcount?.source === 'sample' && '. Dữ liệu giả lập'}</small></h1>
+    {engineer && !signing && !elsewhere && <p><a href={`#/kich-ban/tao/${scenario.id}`}>Sửa thành kịch bản mới</a></p>}
     {stale && <p className="bad">Mặt bằng đã đổi. Kịch bản này chỉ để đối chiếu, không chạy hay duyệt được nữa.</p>}
     {outside > 0 && <p className="bad">Kết quả chưa gồm {vi(outside)} người dùng xe lăn và đi kèm. Xem phiếu hỗ trợ.</p>}
-    <Running options={options} first={!latest.length} />
-    {latest.length > 0 && <section className="verdicts">{latest.map((o) => <div key={o.id} className="lane big">
+    {!signing && <Running options={options} first={!latest.length} />}
+    {latest.length > 0 && !signing && <section className="verdicts">{latest.map((o) => <div key={o.id} className="lane big">
       <span>{MODES[o.request.mode].name}</span>
       <TimeBar outcome={o} limit={facts.limit} end={end} />
       <strong className={tone(o.verdict)}>{isActive(o) && o.stats?.total_time ? `Đang chạy, tạm tính trung bình ${clock(o.stats.total_time.mean)}` : verdictText(o.verdict, o.stats)}</strong>
     </div>)}</section>}
-    {parts.length > 1 && <nav className="parts" aria-label="Các phần của kịch bản">{parts.map((p) =>
+    {parts.length > 1 && !signing && <nav className="parts" aria-label="Các phần của kịch bản">{parts.map((p) =>
       <a key={p} href={`#/kich-ban/${scenario.id}/${p}`} aria-current={p === part ? 'page' : undefined}>{PARTS[p]}</a>)}</nav>}
-    {latest.length > 0 && <Compare part={part} options={latest} before={before ?? undefined} layout={layout} limit={facts.limit} slope={facts.slope ?? 0} cameras={data.cameras} rows={rows} engineer={engineer && !stale} />}
+    {latest.length > 0 && <Compare part={part} options={latest} before={before ?? undefined} layout={layout} limit={facts.limit} slope={facts.slope ?? 0} cameras={data.cameras} engineer={engineer && !stale} />}
     {part === 'ket-luan' && <>
     {latest.length > 0 && <Acceptance options={latest} engineer={engineer} reload={reload} />}
     {fire ? <FireResult after={latest[0]} before={before ?? undefined} /> : scenario.incident && <FallenResult options={latest} />}

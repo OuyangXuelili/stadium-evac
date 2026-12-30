@@ -102,7 +102,7 @@ Có thêm đường `/feeds` ở `audience/feed_routes.py` cho một khu: bốn 
 
 | Class | Ngoài đời là gì | File |
 |---|---|---|
-| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây chỉ dùng danh sách ghế và lối ra của `Stand` để biết vé, camera có khớp mặt bằng không | `evac/stand.py` |
+| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây chỉ dùng danh sách ghế và lối ra của `Stand` để biết vé, camera có khớp mặt bằng không | `evac/layout/stand.py` |
 | `Crowds` | Người phụ trách chốt số khán giả | `audience/crowds.py` |
 | `Rejected` | Tờ trả lại file, ghi đủ dòng nào sai vì sao | `audience/headcount.py` |
 | `Headcount` | Một lần chốt số người, có tên, giờ, nguồn, lý do chọn | `db/tables/audience.py` |

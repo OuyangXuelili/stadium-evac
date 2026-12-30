@@ -2,15 +2,15 @@
  * Nhận: các phương án, mặt bằng, mốc, phương án lúc chưa cháy nếu có. Trả: hình chuyển động, chênh lệch từng cặp lượt cùng seed. */
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { call, clock, fallenText, GROUPS, mixOf, MODES, vi, WORDS } from '../../lib/api'
-import type { CameraPlan, Frames, Group, Layout, Option, Order } from '../../lib/api'
-import { scenesOf } from '../../lib/hazard3d'
+import type { CameraPlan, Frames, Group, Layout, Option } from '../../lib/api'
+import { scenesOf, withAir } from '../../lib/scenes'
 import { labelsOf } from '../../lib/hazards'
 import { GroupBehaviour } from '../incidents/Fire'
 import { gains } from '../../lib/pairs'
 import { heatOf } from '../../lib/heat'
 import { peopleAt } from '../../lib/motion'
 import { Lazy3D } from '../../components/Lazy3D'
-import { LedDesk, LedState } from '../incidents/Leds'
+import { LedState } from '../incidents/Leds'
 import { PlayerBar } from '../../components/Player'
 import { usePlayer } from '../../lib/player'
 import { StandMap } from '../../components/StandMap'
@@ -48,10 +48,10 @@ function download(options: Option[]) {
 const time = (x: number | null | undefined) => (x == null ? '–' : clock(x))
 
 /** options: kết quả mới nhất của từng cách đi, theo thứ tự cố định để màu không đổi. before: cùng tình huống nhưng không cháy, đặt ở cột đầu. */
-export function Compare({ part, options, before, layout, limit, slope, cameras, rows: rowCount, engineer }: {
+export function Compare({ part, options, before, layout, limit, slope, cameras, engineer }: {
   /** Đang mở phần nào của kịch bản. Phần xem lại chỉ ẩn đi chứ không gỡ, để quay lại thì vẫn ở đúng giây và góc nhìn cũ. */
   part: string
-  options: Option[]; before?: Option; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; rows: number; engineer: boolean
+  options: Option[]; before?: Option; layout: Layout; limit?: number; slope: number; cameras: CameraPlan; engineer: boolean
 }) {
   // chiếu lượt xong có seed nhỏ nhất; bảng là trung bình mọi lượt
   const fire = options.some((o) => o.request.incident && mixOf(o.request.incident) === 'fire')
@@ -67,7 +67,6 @@ export function Compare({ part, options, before, layout, limit, slope, cameras, 
   const [view, setView] = useState<'3d' | 'move' | 'heat'>('3d')
   const [showCameras, setShowCameras] = useState(true)
   const [showLeds, setShowLeds] = useState(true)
-  const [order, setOrder] = useState<Order | null>(null)
   const [showSpots, setShowSpots] = useState(true)
   const [group, setGroup] = useState<Group | null>(null)
   const tint = group ? Object.keys(GROUPS).indexOf(group) : undefined
@@ -125,7 +124,7 @@ export function Compare({ part, options, before, layout, limit, slope, cameras, 
     {view === '3d' && <div className="layers" role="group" aria-label="Lớp hiển thị">
       <label><input type="checkbox" checked={showCameras} onChange={() => setShowCameras(!showCameras)} />Camera</label>
       <label><input type="checkbox" checked={showSpots} onChange={() => setShowSpots(!showSpots)} />Chỗ nghẽn lâu</label>
-      {(order || runs.some((r) => r.summary.incident?.led)) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
+      {runs.some((r) => r.summary.incident?.led) && <label><input type="checkbox" checked={showLeds} onChange={() => setShowLeds(!showLeds)} />Đèn LED</label>}
     </div>}
     {runs[0] && <Live scenario={runs[0].option.scenario_id} run={runs[0].run} onTime={(at) => {
       setPlaying(false)
@@ -138,7 +137,7 @@ export function Compare({ part, options, before, layout, limit, slope, cameras, 
         const over = now >= summary.total_time - 0.05 && !summary.remaining
         const people = over || !data || !watching ? [] : peopleAt(data, now)
         const name = nameOf(option)
-        const inc = order && run === runs[0].run ? { ...order, lit: order.status === 'confirmed' ? order.at : null } : summary.incident
+        const inc = withAir(summary.incident, option.request.incident)
         const hit = scenesOf(inc, now).filter((s) => s.area.length && now >= s.at)
         return <article key={run.id}>
           <h3><i className={`swatch s${slot}`} />{name}</h3>
@@ -169,8 +168,7 @@ export function Compare({ part, options, before, layout, limit, slope, cameras, 
       return f ? [{ name: nameOf(option), slot, fps: f.fps, counts: f.frames }] : []
     })} />
 
-    {engineer && runs[0] && layout.tunnels && !fire && <LedDesk scenario={runs[0].option.scenario_id} run={runs[0].run} now={Math.min(now, end)}
-      layout={layout} rows={rowCount} order={order} onOrder={setOrder} />}
+    {engineer && layout.tunnels && !fire && <p className="note">Có vật rơi thật lúc đang trực thì mở <a href="#/truc">Báo vật rơi</a> để đổi hướng đèn.</p>}
     <GroupBehaviour runs={runs.map(({ option }) => ({ name: nameOf(option), option }))} picked={group} onPick={setGroup} />
     {group && <p className="note">Trên hình chỉ {GROUPS[group].toLowerCase()} được tô màu, các nhóm khác để nhạt.{runs.some((r) => loaded[r.run.id]?.frames[0]?.[0]?.length === 3) && ' Lượt chạy bằng phiên bản cũ chưa ghi nhóm nên không tô được.'}</p>}
     </div>

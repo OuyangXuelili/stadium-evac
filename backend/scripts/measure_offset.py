@@ -14,12 +14,12 @@ from contextlib import closing
 from pathlib import Path
 
 from evac.audience import by_share
-from evac.drawing import stand_from
-from evac.from_stand import to_place
-from evac.join import Part
+from evac.layout.drawing import stand_from
+from evac.layout.from_stand import to_place
+from evac.layout.join import Part
 from evac.simulate import run
-from evac.stand import Stand
-from evac.viewer import analyse
+from evac.layout.stand import Stand
+from evac.analysis.viewer import analyse
 from scripts.load_stand import read_spec
 from stands.layout import describe_layout
 

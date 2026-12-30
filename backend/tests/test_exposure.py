@@ -5,8 +5,8 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from evac.exposure import Air, Level, dose_rate, radiation, sight, slowdown
-from evac.fire import Fire
+from evac.incidents.exposure import Air, Level, dose_rate, radiation, sight, slowdown
+from evac.incidents.fire import Fire
 from scenarios.situation import Fire as FireInput, hazard
 
 from .test_fire import beside

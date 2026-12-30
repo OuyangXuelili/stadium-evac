@@ -7,13 +7,13 @@ from pydantic import ValidationError
 from shapely import Point
 
 from evac.audience import by_share
-from evac.drawing import stand_from
-from evac.exposure import Air, Level
-from evac.fire import Fire, fire_area
-from evac.from_stand import to_place
-from evac.hotspots import row_levels
-from evac.incident import Incident, fallen_area
-from evac.several import Several, part_of
+from evac.layout.drawing import stand_from
+from evac.incidents.exposure import Air, Level
+from evac.incidents.fire import Fire, fire_area
+from evac.layout.from_stand import to_place
+from evac.analysis.hotspots import row_levels
+from evac.incidents.incident import Incident, fallen_area
+from evac.incidents.several import Several, part_of
 from scenarios.situation import accounted, has_fallen, hazard
 
 from .test_api import client, engineer, wait  # noqa: F401

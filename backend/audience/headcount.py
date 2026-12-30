@@ -12,8 +12,8 @@ from random import Random
 from fastapi import HTTPException
 
 from evac.audience import GROUPS, SHARES, SPEEDS, by_share, seat_labels
-from evac.stand import Stand
-from evac.wheelchair import places
+from evac.layout.stand import Stand
+from evac.layout.wheelchair import places
 
 TOLERANCE = 0.05
 MAX_CSV = 2 * 1024 * 1024

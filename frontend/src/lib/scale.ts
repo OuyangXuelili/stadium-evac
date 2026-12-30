@@ -66,9 +66,12 @@ export function besideWell({ wells, seats }: Layout, f: Pick<Fallen, 'aisle' | '
   return !!w && ys[f.row_from - 1] - half < w.landing && ys[Math.min(f.row_to, ys.length) - 1] + half > w.mouth
 }
 
+/** Trục giữa lối bậc. Không lấy trung bình các đỉnh vì đỉnh đầu lặp lại ở cuối. */
+export const laneOf = (aisle: Point[]) => (Math.min(...aisle.map((p) => p[0])) + Math.max(...aisle.map((p) => p[0]))) / 2
+
 /** Dời chỗ vật rơi tới lối bậc gần điểm bấm nhất, giữ số hàng bị chặn, không ra ngoài khán đài. */
 export function fallenAround(layout: Layout, x: number, row: number, now: Fallen, rows: number): Fallen {
-  const mids = layout.aisles.map((a) => a.reduce((n, p) => n + p[0], 0) / a.length)
+  const mids = layout.aisles.map(laneOf)
   const deep = now.row_to - now.row_from
   const from = Math.min(rows - deep, Math.max(1, row - Math.floor(deep / 2)))
   const next = { ...now, aisle: mids.reduce((best, m, i) => (Math.abs(m - x) < Math.abs(mids[best] - x) ? i : best), 0) + 1, row_from: from, row_to: from + deep }

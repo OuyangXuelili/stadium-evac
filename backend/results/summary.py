@@ -5,7 +5,7 @@ from datetime import UTC
 from statistics import fmean
 
 from db import Option, Run
-from evac.hotspots import combine
+from evac.analysis.hotspots import combine
 
 from .acceptance import conclude
 

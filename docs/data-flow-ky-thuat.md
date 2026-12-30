@@ -30,11 +30,11 @@ Mỗi việc nằm ở một file. Đọc theo thứ tự dưới đây là đi 
 
 | Việc | File | Nhận vào | Trả ra |
 |---|---|---|---|
-| 1. Dựng mặt bằng | [`evac/drawing.py`](../backend/evac/drawing.py), [`evac/stand.py`](../backend/evac/stand.py) | File DXF, đơn vị mét | `Stand`: vùng đi được, ghế, lối bậc, cửa, đường hầm |
+| 1. Dựng mặt bằng | [`evac/layout/drawing.py`](../backend/evac/layout/drawing.py), [`evac/layout/stand.py`](../backend/evac/layout/stand.py) | File DXF, đơn vị mét | `Stand`: vùng đi được, ghế, lối bậc, cửa, đường hầm |
 | 2. Chốt khán giả | [`audience/headcount.py`](../backend/audience/headcount.py), [`evac/audience.py`](../backend/evac/audience.py) | `tickets.csv`, `gate.csv`, `camera.csv` | Danh sách `Person`: ghế, nhóm, tốc độ, người đi cùng |
-| 3. Chia khu, đề xuất phiếu | [`evac/zones.py`](../backend/evac/zones.py) | Mặt bằng, lối bị chặn, ghế có người | `{khu ghế: lối ra}` |
-| 4. Mô phỏng một lượt | [`evac/simulate.py`](../backend/evac/simulate.py) gọi [`evac/core.py`](../backend/evac/core.py) | Ba thứ trên và một seed | File SQLite: vị trí từng người, 0,2 đến 0,4 giây một lần |
-| 5. Phân tích lượt | [`evac/viewer.py`](../backend/evac/viewer.py), [`evac/hotspots.py`](../backend/evac/hotspots.py), [`evac/cameras.py`](../backend/evac/cameras.py) | File SQLite | Thời gian ra hết, từng nhóm, hàng chờ ở từng chỗ, số camera đếm được |
+| 3. Chia khu, đề xuất phiếu | [`evac/layout/zones.py`](../backend/evac/layout/zones.py) | Mặt bằng, lối bị chặn, ghế có người | `{khu ghế: lối ra}` |
+| 4. Mô phỏng một lượt | [`evac/simulate.py`](../backend/evac/simulate.py) gọi [`evac/movement/core.py`](../backend/evac/movement/core.py) | Ba thứ trên và một seed | File SQLite: vị trí từng người, 0,2 đến 0,4 giây một lần |
+| 5. Phân tích lượt | [`evac/analysis/viewer.py`](../backend/evac/analysis/viewer.py), [`evac/analysis/hotspots.py`](../backend/evac/analysis/hotspots.py), [`evac/analysis/cameras.py`](../backend/evac/analysis/cameras.py) | File SQLite | Thời gian ra hết, từng nhóm, hàng chờ ở từng chỗ, số camera đếm được |
 | 6. Nghiệm thu | [`results/acceptance.py`](../backend/results/acceptance.py) | Kết quả mọi lượt, mốc thời gian | Một kết luận, các tiêu chí, số lượt cần chạy thêm |
 | 7. Hiển thị | [`workflow.py`](../backend/workflow.py), [`api/main.py`](../backend/api/main.py), [`frontend/src`](../frontend/src) | Kết luận và quỹ đạo | Trang kịch bản, bản 3D, phiếu phân luồng, phiếu hỗ trợ |
 
@@ -82,7 +82,7 @@ Hai người đi cùng nhau thì đứng dậy cùng lúc. Người đi trước
 | `narrowed[]` | Cửa chỉ mở một phần: cửa nào, còn rộng bao nhiêu |
 | `incident` | Vùng cháy (`kind: fire`, từ mét nào tới mét nào, từ hàng nào tới hàng nào, giây thứ mấy) hoặc vật rơi (lối bậc, hàng, giây) |
 | `priority` | Các đợt ra và số giây đợt sau được báo chậm hơn |
-| `sha256` | Mã băm của các trường trên |
+| `sha256` | Mã băm của các trường trên. Riêng hạng ghế băm bằng tên cũ (`thuong`, `xe_lan`) để phương án đã chạy vẫn khớp |
 
 Gói bị từ chối nếu ghế trùng, ghế không tồn tại, cặp đi cùng không khớp hai chiều, số người không khớp hoặc không còn cửa mở.
 

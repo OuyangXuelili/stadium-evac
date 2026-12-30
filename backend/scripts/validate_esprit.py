@@ -16,7 +16,7 @@ from shapely import box, unary_union
 
 from evac.audience import PARAMS
 from evac.simulate import run
-from evac.stand import Stand
+from evac.layout.stand import Stand
 
 # kịch bản: (cứ mấy ghế ngồi một người, các lần đo thực tế tính bằng giây)
 CASES = {"KB-01": (1, (188, 179)), "KB-02": (2, (107,)), "KB-03": (3, (79,)), "KB-04": (4, (64,))}

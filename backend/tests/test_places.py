@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from evac.drawing import stand_from
-from evac.hotspots import row_levels
-from evac.incident import Incident, fallen_area
-from evac.fire import Fire, fire_area
+from evac.layout.drawing import stand_from
+from evac.analysis.hotspots import row_levels
+from evac.incidents.incident import Incident, fallen_area
+from evac.incidents.fire import Fire, fire_area
 from stands.layout import describe_layout
 from scenarios.situation import MAX_HAZARDS, each, hazard
 from shapely import Point

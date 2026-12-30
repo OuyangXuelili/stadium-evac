@@ -17,8 +17,8 @@ import numpy as np
 from shapely import box, unary_union
 
 from evac.audience import PARAMS, Person
-from evac.core import run as run_place
-from evac.place import Dich, Diem, Doan, Nguoi, Place, ring
+from evac.movement.core import run as run_place
+from evac.layout.place import Dich, Diem, Doan, Nguoi, Place, ring
 from evac.simulate import run
 from audience.headcount import mix
 

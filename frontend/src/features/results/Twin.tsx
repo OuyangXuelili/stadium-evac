@@ -1,7 +1,7 @@
 /** Số liệu đi kèm bản chiếu.
  * Nhận: lượt đang chiếu, chỗ nghẽn, phương án camera, số đếm trực tiếp. Trả: các bảng số ở từng lối, chỗ nghẽn, camera, thử tình huống. */
 import { useEffect, useEffectEvent, useState } from 'react'
-import { call, clock, vi } from '../../lib/api'
+import { call, clock, many, vi } from '../../lib/api'
 import type { CameraPlan, Hotspot, Option, Run, ScenarioPage } from '../../lib/api'
 
 /** Số ở từng lối tại thời điểm đang chiếu: camera báo bao nhiêu, thực tế trong mô phỏng bao nhiêu. */
@@ -20,12 +20,14 @@ export function Counters({ run, now, name }: { run: Run; now: number; name: stri
 export function DeadSpots({ spots }: { spots: Hotspot[] }) {
   if (!spots.length) return <p className="note">Lần chạy này chưa có dữ liệu chỗ nghẽn. Hãy chạy lại kịch bản.</p>
   const main = spots.filter((h) => h.lane || h.dead)
+  // chạy chung cả khán đài thì máy chủ chưa đo lưu lượng từng chỗ: bỏ cột, không để cả cột gạch ngang
+  const measured = main.some((h) => h.flow != null || h.last != null)
   const seats = spots.filter((h) => h.place.startsWith('ghe') && h.lasting >= 1).sort((a, b) => b.lasting - a.lasting).slice(0, 4)
   return <>
     <div className="scroll" tabIndex={0} role="region" aria-label="Chỗ nghẽn"><table>
-      <thead><tr><th>Chỗ nghẽn</th><th className="num">Hàng chờ liên tục</th><th className="num">Đông nhất</th><th className="num">Cho qua</th><th className="num">Người cuối qua lúc</th><th>Kết luận</th></tr></thead>
+      <thead><tr><th>Chỗ nghẽn</th><th className="num">Hàng chờ liên tục</th><th className="num">Đông nhất</th>{measured && <><th className="num">Cho qua</th><th className="num">Người cuối qua lúc</th></>}<th>Kết luận</th></tr></thead>
       <tbody>{main.map((h) => <tr key={h.place}><th scope="row">{h.label}</th><td className="num">{clock(h.lasting)}</td><td className="num">{vi(h.queue)} người</td>
-        <td className="num">{h.flow == null ? '–' : `${vi(h.flow, 1)} người/giây`}</td><td className="num">{h.last == null ? '–' : clock(h.last)}</td>
+        {measured && <><td className="num">{h.flow == null ? '–' : `${vi(h.flow, 1)} người/giây`}</td><td className="num">{h.last == null ? '–' : clock(h.last)}</td></>}
         <td className={h.dead ? 'bad' : ''}>{h.stuck ? `Có người kẹt, ${h.stuck} lần` : h.dead ? `Nghẽn lâu, ${h.slow_runs} trong ${h.runs} lượt` : 'Không nghẽn lâu'}</td></tr>)}</tbody>
     </table></div>
     {seats.length > 0 && <p>Ghế phải chờ lâu nhất: {seats.map((h) => `${h.label.replace('Hàng ghế ', '')} (${clock(h.lasting)})`).join('; ')}.</p>}
@@ -34,7 +36,7 @@ export function DeadSpots({ spots }: { spots: Hotspot[] }) {
 
 export function CameraList({ plan }: { plan: CameraPlan }) {
   return <>
-    <p>{plan.count} camera đếm người ở miệng hầm và {plan.view} camera bao quát, tổng {plan.count + plan.view}. Camera bao quát thấy {vi(plan.covered * 100, 1)}% số ghế.</p>
+    <p>{plan.count} camera đếm người ở miệng hầm và {plan.view} camera bao quát, tổng {plan.count + plan.view}. Camera bao quát thấy {many(plan.covered * 100)}% số ghế.</p>
     <div className="scroll" tabIndex={0} role="region" aria-label="Danh sách camera"><table>
       <thead><tr><th>Camera</th><th>Việc</th><th className="num">Ngang (m)</th><th className="num">Dọc (m)</th><th className="num">Cao (m)</th><th>Nhìn thấy</th></tr></thead>
       <tbody>{plan.cameras.map((c) => <tr key={c.id}><th scope="row">{c.id}</th><td>{c.kind === 'count' ? c.door?.startsWith('XL') ? 'Đếm xe lăn ra lối phẳng' : `Đếm người ra lối ${c.door}` : 'Thấy chỗ ùn trên ghế'}</td>
@@ -58,7 +60,7 @@ export function WhatIf({ data, options }: { data: ScenarioPage; options: Option[
     setError('')
     try {
       const name = `${headcount!.name}, ${blocked.length ? `chặn lối ${blocked.slice().sort().join(', ')}` : 'mở mọi lối'}`
-      const made = await call<{ id: string }>(`/stand-versions/${version.id}/scenarios`, { name, blocked, headcount_id: headcount!.id })
+      const made = await call<{ id: string }>(`/stand-versions/${version.id}/scenarios`, { name, blocked, headcount_id: headcount!.id, narrowed: (scenario.narrowed ?? []).filter((n) => !blocked.includes(n.door)) })
       for (const mode of ['nearest', 'plan']) await call(`/scenarios/${made.id}/runs`, { mode, repeats: Math.max(10, options[0]?.runs.length ?? 10), plan: null })
       location.hash = `#/kich-ban/${made.id}`
     } catch (e) { setError((e as Error).message) }

@@ -5,15 +5,15 @@ import pytest
 from shapely import Point, Polygon
 
 from evac.audience import by_share
-from evac.drawing import stand_from
-from evac.engine import overlaps
-from evac.fire import Escape, Fire, aisles_hit, fire_area
-from evac.from_stand import to_place
-from evac.hotspots import row_levels
-from evac.incident import Incident
+from evac.layout.drawing import stand_from
+from evac.movement.engine import overlaps
+from evac.incidents.fire import Escape, Fire, aisles_hit, fire_area
+from evac.layout.from_stand import to_place
+from evac.analysis.hotspots import row_levels
+from evac.incidents.incident import Incident
 from evac.simulate import run
-from evac.stand import StandSpec, build_stand
-from evac.viewer import analyse
+from evac.layout.stand import StandSpec, build_stand
+from evac.analysis.viewer import analyse
 
 from .test_incident import go, stand  # noqa: F401
 from .test_stairwell import well_spec

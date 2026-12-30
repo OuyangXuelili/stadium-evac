@@ -7,7 +7,7 @@ from time import time
 from fastapi import HTTPException
 
 from db import Headcount, StandVersion
-from evac.wheelchair import places
+from evac.layout.wheelchair import places
 
 from . import dataset, headcount as counting
 from accounts.access import check

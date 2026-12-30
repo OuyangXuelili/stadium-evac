@@ -99,7 +99,7 @@ sequenceDiagram
 
 | Class | Ngoài đời là gì | File |
 |---|---|---|
-| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây chỉ dùng để biết ghế nào thuộc khu nào khi soạn phiếu hỗ trợ | `evac/stand.py` |
+| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây chỉ dùng để biết ghế nào thuộc khu nào khi soạn phiếu hỗ trợ | `evac/layout/stand.py` |
 | `Results` | Người đọc kết quả: gộp lượt, so sánh, phiếu hỗ trợ | `results/service.py` |
 | `Runs` | Người cho chạy thêm, chạy lại, hủy | `runs/service.py` |
 | `Approvals` | Bàn duyệt phiếu | `results/approvals.py` |
@@ -117,7 +117,7 @@ sequenceDiagram
 | `acceptance.py` | `results` | Chỉ có phép tính trên danh sách thời gian, không đụng web, database hay mô phỏng. Thử được hàng nghìn lần bằng số giả để biết quy tắc cho đạt nhầm bao nhiêu |
 | `service.py` | `results` | Chỉ đọc. Tách khỏi `runs/service.py` để xem kết quả không bao giờ làm phát sinh lượt chạy |
 | `approvals.py` | `results` | Quy định về người, không phải về con số |
-| `hotspots.py` | `evac` | Tìm chỗ ùn cần hiểu mặt bằng và quỹ đạo. `results/summary.py` chỉ gọi `combine` để gộp nhiều lượt |
+| `hotspots.py` | `evac/analysis` | Tìm chỗ ùn cần hiểu mặt bằng và quỹ đạo. `results/summary.py` chỉ gọi `combine` để gộp nhiều lượt |
 
 Thế nào là đạt nằm ở `results` chứ không ở `evac`, vì đó là quy định của người dùng. Đổi mốc hay đổi số lượt tối thiểu không làm lượt cũ thành lõi cũ.
 

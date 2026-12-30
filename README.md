@@ -97,6 +97,26 @@ Lối 3 ra chậm còn 60% nên trang sẽ báo lệch. Mỗi lần gửi đư�
 
 `--ngay` là ngày diễn ra trận: sự kiện ngoài ngày đó và ngày hôm sau bị trả lại.
 
+## Năm kịch bản chọn lọc
+
+Mở mọi lối, chặn lối gây dồn người nhất, có xe lăn, vật rơi, cháy. Chỗ xảy ra sự cố tính từ mặt bằng đang dùng, nên đổi bản vẽ thì chạy lại lệnh. Thêm `--chay 10` để xếp lượt.
+
+    python -m scripts.five
+    python -m scripts.five --bac 3 --hang 5-7 --giay 120
+    python -m scripts.five --chan 1,2 --muc 75
+
+Trên web, mở một kịch bản rồi bấm **Sửa thành kịch bản mới** để đổi từ bản có sẵn.
+
+Cho cả khán đài, các khu chạy chung: dùng `five_wide`, lối ghi kèm mã khu. Khi chiếu lại cả khán đài, bấm **Quay video** ở dòng dưới thanh phát.
+
+    python -m scripts.five_wide --chay 1
+    python -m scripts.five_wide --chi 2 --chan A-1,B-2 --muc 45 --chay 1
+
+Chạy trên máy khác: đóng gói các phương án đang chờ, giải nén ở máy kia, bấm `CHAY.cmd`, rồi nạp file kết quả về. Gói có mặt bằng của sân, không đưa lên mạng.
+
+    python -m scripts.carry --xuat goi.zip --luot 10
+    python -m scripts.carry --nhap ket-qua.zip
+
 ## Bộ tình huống tính sẵn
 
 Mỗi khu có một bộ: mở hết lối ra hoặc chặn từng lối, với 100%, 75% và 50% số ghế. Lệnh đầu chỉ tạo kịch bản, lệnh sau xếp mỗi tình huống 10 lượt vào hàng đợi. Chạy lại thì bỏ qua cái đã có.
@@ -130,7 +150,7 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 
 | Thư mục | Chứa gì |
 |---|---|
-| `backend/evac` | Lõi mô phỏng: dựng mặt bằng (`stand.py`), đọc DXF (`drawing.py`), chia khu và đề xuất phiếu (`zones.py`), chọn lại cửa (`rerouting.py`), chạy JuPedSim (`simulate.py`), phân tích bằng PedPy (`viewer.py`) |
+| `backend/evac` | Lõi mô phỏng, không biết gì về web và database. `simulate.py` chạy một khu, `tier.py` chạy cả tầng. Bên trong chia bốn nhóm: `layout` dựng mặt bằng, đọc DXF, chia khu; `movement` cho người đi, gọi JuPedSim; `incidents` cháy, vật rơi, đèn LED; `analysis` chỗ ùn, camera, chiếu lại |
 | `backend/db` | Bảng dữ liệu và migration, tự nâng cấp khi API khởi động |
 | `backend/accounts`, `stands`, `audience`, `scenarios`, `runs`, `results` | Nghiệp vụ, mỗi thư mục một việc: tài khoản, mặt bằng, số người, kịch bản, chạy mô phỏng, kết quả. Địa chỉ web nằm ở `routes.py` của từng thư mục |
 | `backend/agent` | Các hàm để agent tra số liệu |

@@ -9,8 +9,8 @@ import pytest
 
 import db
 from evac.audience import GROUPS
-from evac.drawing import stand_from
-from evac.zones import crossing, exit_choices
+from evac.layout.drawing import stand_from
+from evac.layout.zones import crossing, exit_choices
 from audience import dataset, headcount as counting
 from scenarios.engine_input import EngineInput
 from stands.spec import Drawing

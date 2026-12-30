@@ -7,12 +7,12 @@ import pytest
 from shapely import Point, Polygon
 
 from evac.audience import by_share
-from evac.core import run
-from evac.drawing import stand_from
-from evac.from_stand import to_place
-from evac.join import Part, join
-from evac.place import PlaceError, from_dict
-from evac.stand import StandSpec, build_stand
+from evac.movement.core import run
+from evac.layout.drawing import stand_from
+from evac.layout.from_stand import to_place
+from evac.layout.join import Part, join
+from evac.layout.place import PlaceError, from_dict
+from evac.layout.stand import StandSpec, build_stand
 
 from .test_stairwell import well_spec
 

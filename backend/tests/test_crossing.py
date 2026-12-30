@@ -6,14 +6,14 @@ import pytest
 from shapely import Polygon, box
 
 from evac.audience import by_share
-from evac.core import RADIUS
-from evac.crossing import Blocked, chair_goals, close_doors, with_corridor
-from evac.drawing import stand_from
-from evac.from_stand import to_place
-from evac.join import Part, join
-from evac.place import PlaceError
+from evac.movement.core import RADIUS
+from evac.incidents.crossing import Blocked, chair_goals, close_doors, with_corridor
+from evac.layout.drawing import stand_from
+from evac.layout.from_stand import to_place
+from evac.layout.join import Part, join
+from evac.layout.place import PlaceError
 from evac.tier import Closure, run_tier, thin
-from evac.wheelchair import add_chairs
+from evac.layout.wheelchair import add_chairs
 
 from .test_wheelchair import bay_spec
 

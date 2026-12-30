@@ -8,11 +8,11 @@
 sequenceDiagram
   autonumber
   participant J as runs/jobs.py
-  participant D as evac/drawing.py
+  participant D as evac/layout/drawing.py
   participant M as evac/simulate.py
-  participant F as evac/from_stand.py
-  participant C as evac/core.py
-  participant V as evac/viewer.py
+  participant F as evac/layout/from_stand.py
+  participant C as evac/movement/core.py
+  participant V as evac/analysis/viewer.py
   participant B as Database, kho file
 
   J->>D: stand_from(request["spec"])
@@ -57,10 +57,10 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   autonumber
-  participant C as run()<br/>evac/core.py
-  participant W as Walkers<br/>evac/walkers.py
+  participant C as run()<br/>evac/movement/core.py
+  participant W as Walkers<br/>evac/movement/walkers.py
   participant R as Các quy tắc<br/>đi lại
-  participant E as Crowd<br/>evac/engine.py
+  participant E as Crowd<br/>evac/movement/engine.py
   participant P as JuPedSim
 
   C->>C: check(place): ai cũng có đường ra
@@ -109,21 +109,21 @@ Bên trong có hàm con `change`, chỉ dùng khi khán giả được tự đ�
 
 | Class | Ngoài đời là gì | File |
 |---|---|---|
-| `StandSpec` | Phiếu ghi kích thước khán đài đều. Chỉ dùng khi mặt bằng không đến từ bản vẽ, và đã đổi thành `Stand` trước khi vào `simulate.py` | `evac/stand.py` |
-| `Stand` | Mặt sàn khán đài | `evac/stand.py` |
+| `StandSpec` | Phiếu ghi kích thước khán đài đều. Chỉ dùng khi mặt bằng không đến từ bản vẽ, và đã đổi thành `Stand` trước khi vào `simulate.py` | `evac/layout/stand.py` |
+| `Stand` | Mặt sàn khán đài | `evac/layout/stand.py` |
 | `Person` | Một khán giả: ngồi ghế nào, nhóm nào, đi cùng ai, được báo chậm bao nhiêu | `evac/audience.py` |
-| `Place` | Một nơi cần sơ tán nói chung, không riêng khán đài | `evac/place.py` |
-| `Diem`, `Doan`, `Dich` | Điểm rẽ, đoạn đường hoặc bậc, và chỗ bước vào là coi như đã ra | `evac/place.py` |
-| `Nguoi` | Một người trong nơi đó, kèm đường phải đi | `evac/place.py` |
-| `Crowd` | Đám đông đang đi trong JuPedSim. Là chỗ duy nhất gọi JuPedSim | `evac/engine.py` |
-| `Walkers` | Sổ theo dõi: ai ở đoạn nào, đi nhanh bao nhiêu, còn bao xa | `evac/walkers.py` |
-| `Floor` | Người gác ở lối: biết ai vừa vào lối, ai đang trên bậc | `evac/core.py` |
-| `Companions` | Hai người đi cùng chờ nhau | `evac/companions.py` |
-| `Squeezing` | Người xoay vai lách khi kẹt ở đầu hàng ghế | `evac/squeezing.py` |
-| `Passing` | Người nép vào ghế nhường người đi ngược chiều | `evac/passing.py` |
-| `Blocking` | Một vùng sàn mất đi giữa chừng | `evac/blocking.py` |
-| `Exposure` | Khói, khí độc, nhiệt tác động lên từng người | `evac/exposure.py` |
-| `Result` | Bao nhiêu người ra, bao nhiêu còn lại, hết bao lâu | `evac/core.py` |
+| `Place` | Một nơi cần sơ tán nói chung, không riêng khán đài | `evac/layout/place.py` |
+| `Diem`, `Doan`, `Dich` | Điểm rẽ, đoạn đường hoặc bậc, và chỗ bước vào là coi như đã ra | `evac/layout/place.py` |
+| `Nguoi` | Một người trong nơi đó, kèm đường phải đi | `evac/layout/place.py` |
+| `Crowd` | Đám đông đang đi trong JuPedSim. Là chỗ duy nhất gọi JuPedSim | `evac/movement/engine.py` |
+| `Walkers` | Sổ theo dõi: ai ở đoạn nào, đi nhanh bao nhiêu, còn bao xa | `evac/movement/walkers.py` |
+| `Floor` | Người gác ở lối: biết ai vừa vào lối, ai đang trên bậc | `evac/movement/core.py` |
+| `Companions` | Hai người đi cùng chờ nhau | `evac/movement/companions.py` |
+| `Squeezing` | Người xoay vai lách khi kẹt ở đầu hàng ghế | `evac/movement/squeezing.py` |
+| `Passing` | Người nép vào ghế nhường người đi ngược chiều | `evac/movement/passing.py` |
+| `Blocking` | Một vùng sàn mất đi giữa chừng | `evac/movement/blocking.py` |
+| `Exposure` | Khói, khí độc, nhiệt tác động lên từng người | `evac/incidents/exposure.py` |
+| `Result` | Bao nhiêu người ra, bao nhiêu còn lại, hết bao lâu | `evac/movement/core.py` |
 
 ## Vì sao file nằm ở đó
 
@@ -131,17 +131,17 @@ Bên trong có hàm con `change`, chỉ dùng khi khán giả được tự đ�
 |---|---|---|
 | `jobs.py` | `runs` | Phải biết database để ghi tiến độ, nên không để trong `evac` |
 | `simulate.py` | `evac` | Biết khán đài là gì, dịch sang ngôn ngữ chung của lõi |
-| `from_stand.py` | `evac` | Bộ chuyển riêng của khán đài. Nơi khác, ví dụ một tòa nhà, chỉ cần viết bộ chuyển khác |
-| `core.py` | `evac` | Vòng lặp chung, không có chữ nào hỏi đây có phải khán đài không |
-| `engine.py` | `evac` | Gói JuPedSim vào một chỗ. Đổi thư viện thì chỉ viết lại file này |
-| `walkers.py`, `companions.py`, `squeezing.py`, `passing.py`, `blocking.py`, `exposure.py` | `evac` | Mỗi quy tắc đi lại một file, để sửa và thử riêng từng quy tắc |
-| `viewer.py`, `hotspots.py`, `cameras.py` | `evac` | Chỉ đọc quỹ đạo đã ghi, không ảnh hưởng tới lúc chạy |
+| `from_stand.py` | `evac/layout` | Bộ chuyển riêng của khán đài. Nơi khác, ví dụ một tòa nhà, chỉ cần viết bộ chuyển khác |
+| `core.py` | `evac/movement` | Vòng lặp chung, không có chữ nào hỏi đây có phải khán đài không |
+| `engine.py` | `evac/movement` | Gói JuPedSim vào một chỗ. Đổi thư viện thì chỉ viết lại file này |
+| `walkers.py`, `companions.py`, `squeezing.py`, `passing.py`, `blocking.py`, `exposure.py` | `evac/movement`, riêng `exposure.py` ở `evac/incidents` | Mỗi quy tắc đi lại một file, để sửa và thử riêng từng quy tắc |
+| `viewer.py`, `hotspots.py`, `cameras.py` | `evac/analysis` | Chỉ đọc quỹ đạo đã ghi, không ảnh hưởng tới lúc chạy |
 
 ## Hạn chế ở bước này
 
 | Điều | Loại |
 |---|---|
-| So với thí nghiệm ESPRIT arena, 10 lượt mỗi ca, ngày 26/12, lõi `e7485201e00f`: KB-01 chậm hơn 4,6% và 9,8% so với hai lần đo, KB-02 nhanh hơn 3,7%, KB-03 nhanh hơn 5,3%, KB-04 chậm hơn 1,4% ([kiểm chứng](../kiem-chung.md)) | Đã đo. KB-01 sát ngưỡng 10% |
+| So với thí nghiệm ESPRIT arena, 10 lượt mỗi ca, ngày 29/12, lõi `21f017193be7`: KB-01 chậm hơn 4,6% và 9,8% so với hai lần đo, KB-02 nhanh hơn 3,7%, KB-03 nhanh hơn 5,3%, KB-04 chậm hơn 1,4% ([kiểm chứng](../kiem-chung.md)) | Đã đo. KB-01 sát ngưỡng 10% |
 | Tốc độ theo tuổi, tốc độ người lớn và người già trên bậc: đo khán giả ở Canada | Đã đo, ở nơi khác, lúc ra về bình thường |
 | Lúc đứng dậy: 5 đến 70 giây, giữa là 26 giây | Đã đo lúc hết trận, dùng cho sơ tán là giả định |
 | Bán kính người 0,15 m và khoảng cách 0,8 giây | Chỉnh theo chính ca KB-01, nên KB-01 không phải bằng chứng độc lập |

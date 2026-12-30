@@ -7,12 +7,12 @@ import numpy as np
 import pytest
 
 from evac.audience import aisle_of, draw_speeds, Person, by_share, seat_labels, split
-from evac.drawing import build_drawing
-from evac.engine import Crowd
-from evac.from_stand import to_place
+from evac.layout.drawing import build_drawing
+from evac.movement.engine import Crowd
+from evac.layout.from_stand import to_place
 from evac.simulate import run
-from evac.viewer import analyse
-from evac.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
+from evac.analysis.viewer import analyse
+from evac.layout.zones import crossing, exit_choices, nearest_plan, suggest_plan, zone_sizes
 
 FEET = (3, 9, 15)
 names = count()

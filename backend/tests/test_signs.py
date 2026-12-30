@@ -6,11 +6,11 @@ import pytest
 from shapely import Point
 
 from evac.audience import by_share
-from evac.detour import News
-from evac.drawing import stand_from
-from evac.from_stand import to_place
-from evac.incident import Incident, fallen_area
-from evac.signs import guide_wells, where_people_go
+from evac.incidents.detour import News
+from evac.layout.drawing import stand_from
+from evac.layout.from_stand import to_place
+from evac.incidents.incident import Incident, fallen_area
+from evac.incidents.signs import guide_wells, where_people_go
 from scripts.load_stand import load
 
 from .test_api import client, engineer, wait  # noqa: F401

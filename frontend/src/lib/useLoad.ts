@@ -12,9 +12,11 @@ export function useLoad<T>(path: string | null, every?: (data: T) => number) {
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => setRevision((r) => r + 1), [])
   const wait = data && every ? every(data) : 0
+  const [last, setLast] = useState<{ took: number } | null>(null) // lần hỏi gần nhất mất bao lâu
   useEffect(() => {
     if (!path) return
     const abort = new AbortController()
+    const began = performance.now()
     call<T>(path, undefined, abort.signal).then((value) => {
       // nội dung không đổi thì giữ vật cũ, để bản 3D không phải dựng lại
       const known = loaded.get(path)
@@ -23,12 +25,14 @@ export function useLoad<T>(path: string | null, every?: (data: T) => number) {
       setGot({ path, data: same ? known as T : value })
       setError('')
     }).catch((e) => { if (!abort.signal.aborted) setError(e.message) })
+      .finally(() => { if (!abort.signal.aborted) setLast({ took: performance.now() - began }) })
     return () => abort.abort()
   }, [path, revision])
   useEffect(() => {
-    if (!wait) return
-    const timer = setInterval(reload, wait)
-    return () => clearInterval(timer)
-  }, [wait, reload])
+    // máy chủ trả lời xong mới hẹn lần sau, đang chậm thì hỏi thưa ra, để câu hỏi không dồn lại
+    if (!wait || !last) return
+    const timer = setTimeout(reload, Math.max(wait, last.took * 3))
+    return () => clearTimeout(timer)
+  }, [wait, last, reload])
   return { data, error, reload }
 }

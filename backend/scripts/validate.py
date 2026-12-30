@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from evac.simulate import run
-from evac.stand import StandSpec, build_stand
+from evac.layout.stand import StandSpec, build_stand
 
 MEASURED = 185
 

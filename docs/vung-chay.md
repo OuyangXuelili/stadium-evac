@@ -15,11 +15,11 @@ Kết quả không dùng để kết luận khán đài có an toàn khi cháy h
 
 ## Người trong mô phỏng làm gì
 
-1. Đến giây đã chọn, [`blocking.py`](../backend/evac/blocking.py) bỏ vùng cháy khỏi mặt sàn. Ở khu có hầm riêng, vùng chạm vào lối bậc nào thì mất cả bề rộng đoạn đó.
+1. Đến giây đã chọn, [`blocking.py`](../backend/evac/movement/blocking.py) bỏ vùng cháy khỏi mặt sàn. Ở khu có hầm riêng, vùng chạm vào lối bậc nào thì mất cả bề rộng đoạn đó.
 2. Ai ở ngay chỗ bị chặn thì được đếm riêng và đưa ra khỏi mô phỏng. Ai còn trên phần sàn không nối tới cửa mở nào thì đứng lại. Cả hai đều chưa thoát.
 3. Cứ 2 giây, mô hình xét lại ai phải đổi đường. Người đi tới chỗ bị chặn nhận ra khi cách mép vùng cháy 10 m theo mặc định. Nếu bức xạ đã tới 2,5 kW/m² thì có thể quay lại sớm hơn.
 4. Ở khu có hầm riêng, người đi bộ chuyển sang lối bậc gần nhất còn tới được. Nếu đang ở trên lối bậc phía trên chỗ cháy thì lên hàng ghế phía trên rồi đi ngang.
-5. Ở khu có cầu thang giữa hàng ghế và khi chạy chung cả tầng, người đi tới còn có thể được người quay lại báo tin. [`detour.py`](../backend/evac/detour.py) tìm đường vòng trên các đoạn còn thông, có tính việc đi chậm trên bậc.
+5. Ở khu có cầu thang giữa hàng ghế và khi chạy chung cả tầng, người đi tới còn có thể được người quay lại báo tin. [`detour.py`](../backend/evac/incidents/detour.py) tìm đường vòng trên các đoạn còn thông, có tính việc đi chậm trên bậc.
 
 ## Giả định cần xác nhận
 
@@ -43,15 +43,15 @@ Xem riêng số người ở chỗ cháy lúc bị chặn, số hết đường 
 
 ## Chạy một khu và cả tầng
 
-Dùng được cho khu có hầm riêng từng lối bậc và khu có cầu thang giữa hàng ghế (khu VIP). [`fire.py`](../backend/evac/fire.py) xác định phần sàn mất đi và cách đổi lối trong một khu. Ở khu VIP, cháy trên chỗ rẽ không tự động chặn cả lòng cầu thang bên dưới.
+Dùng được cho khu có hầm riêng từng lối bậc và khu có cầu thang giữa hàng ghế (khu VIP). [`fire.py`](../backend/evac/incidents/fire.py) xác định phần sàn mất đi và cách đổi lối trong một khu. Ở khu VIP, cháy trên chỗ rẽ không tự động chặn cả lòng cầu thang bên dưới.
 
 Trên trang **Cả tầng**, mở **Chạy chung các khu**, chọn khu cần đặt, chọn **Đặt vùng cháy** hoặc **Đặt vật rơi** rồi bấm lên hình. Đổi sang khu khác để đặt tiếp, chỗ đã đặt ở khu trước vẫn giữ. Người bị chặn có thể đi ngang hàng ghế liền nhau hoặc dọc hành lang sang lối ra khu bên cạnh. [`runs/tier.py`](../backend/runs/tier.py) đổi vị trí cháy sang mặt bằng chung rồi giao cho [`evac/tier.py`](../backend/evac/tier.py) chạy.
 
-**Vật rơi** chặn một khoảng lối bậc. Chỉ khi có vật rơi mới có tùy chọn đèn LED đổi hướng. Ở khu VIP và khi chạy chung cả tầng, [`signs.py`](../backend/evac/signs.py) chọn hướng cho từng nhóm đèn theo đường còn thông và hàng chờ ở cửa.
+**Vật rơi** chặn một khoảng lối bậc. Chỉ khi có vật rơi mới có tùy chọn đèn LED đổi hướng. Ở khu VIP và khi chạy chung cả tầng, [`signs.py`](../backend/evac/incidents/signs.py) chọn hướng cho từng nhóm đèn theo đường còn thông và hàng chờ ở cửa.
 
 ## Nhiều vùng cháy, nhiều chỗ vật rơi
 
-Một kịch bản đặt được tối đa 12 chỗ, trộn được cả cháy và vật rơi, mỗi chỗ một giờ riêng. [`several.py`](../backend/evac/several.py) xử lý trường hợp từ hai chỗ. Một chỗ vẫn chạy bằng phần cũ.
+Một kịch bản đặt được tối đa 12 chỗ, trộn được cả cháy và vật rơi, mỗi chỗ một giờ riêng. [`several.py`](../backend/evac/incidents/several.py) xử lý trường hợp từ hai chỗ. Một chỗ vẫn chạy bằng phần cũ.
 
 **Đặt trên hình**
 
@@ -85,7 +85,7 @@ Mức 12 chỗ là giới hạn của phần mềm, không phải số từ tiê
 | Khí độc và thiếu ôxy | Khoảng lan (m), CO (ppm) hoặc O₂ (% thể tích), hoặc cả hai. Có CO mới nhập thêm CO₂ (% thể tích) |
 | Nhiệt bức xạ | Công suất cháy Q (kW) từng mốc và phần công suất thành bức xạ f dùng chung cho các mốc (lớn hơn 0, tối đa 1) |
 
-**Giả định** của [`exposure.py`](../backend/evac/exposure.py) là khói và khí phân bố đều trong khoảng đã nhập. Ngoài khoảng đó, người đi không nhận thêm liều khí độc. Bức xạ tính riêng theo khoảng cách tới tâm vùng cháy. Mô hình tính mỗi giây từ mốc đầu tiên.
+**Giả định** của [`exposure.py`](../backend/evac/incidents/exposure.py) là khói và khí phân bố đều trong khoảng đã nhập. Ngoài khoảng đó, người đi không nhận thêm liều khí độc. Bức xạ tính riêng theo khoảng cách tới tâm vùng cháy. Mô hình tính mỗi giây từ mốc đầu tiên.
 
 - **Khói.** Nhân tốc độ khi không có khói với `1 − 0,057 × K / 0,706`. Nếu hệ số này dưới 0,1 thì lấy 0,1. Với K lớn hơn 0, tầm nhìn bằng `ln(10) / K` mét. Đếm riêng người từng đi trong khói và người từng nhìn được dưới 10 m.
 - **Khí độc.** Mỗi giây cộng liều do CO và thiếu O₂. CO₂ làm tăng phần liều do CO. Khi tổng liều tới 1, người đó không tự đi được nữa. Mô hình đưa họ ra khỏi dòng người để không chắn lối, vẫn tính là chưa thoát.

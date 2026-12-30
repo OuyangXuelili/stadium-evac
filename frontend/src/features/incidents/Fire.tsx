@@ -1,7 +1,7 @@
 /** Vùng cháy: ô chọn vùng, kết quả trước và sau khi cháy, hành vi từng nhóm người.
  * Nhận: vùng đang chọn, các phương án có và không có cháy. Trả: vùng mới, các bảng so sánh. */
 import { useState } from 'react'
-import { call, clock, GROUPS, vi } from '../../lib/api'
+import { call, clock, GROUPS, many, vi } from '../../lib/api'
 import { AirFields, ExposureRows } from './Smoke'
 import type { FireArea, Group, Option, ScenarioPage } from '../../lib/api'
 
@@ -39,9 +39,9 @@ export function FireResult({ after, before }: { after?: Option; before?: Option 
       <tbody>
         <tr><th scope="row">Người cuối ra được, trung bình</th><td>{calm ? clock(calm.mean) : 'Chưa có'}</td><td>{clock(seen.last_out)}</td></tr>
         <tr><th scope="row">Người cuối ra được, lâu nhất</th><td>{calm ? clock(calm.max) : 'Chưa có'}</td><td>{clock(seen.last_max)}</td></tr>
-        <tr><th scope="row">Còn trong vùng cháy lúc vùng bị chặn</th><td>–</td><td className={seen.hit ? 'bad' : ''}>{vi(seen.hit, 1)} người</td></tr>
-        <tr><th scope="row">Hết đường ra, cần cứu hộ</th><td>–</td><td className={seen.cut_off ? 'bad' : ''}>{vi(seen.cut_off, 1)} người</td></tr>
-        <tr><th scope="row">Đổi sang lối khác</th><td>–</td><td>{vi(seen.rerouted, 1)} người</td></tr>
+        <tr><th scope="row">Còn trong vùng cháy lúc vùng bị chặn</th><td>–</td><td className={seen.hit ? 'bad' : ''}>{many(seen.hit)} người</td></tr>
+        <tr><th scope="row">Hết đường ra, cần cứu hộ</th><td>–</td><td className={seen.cut_off ? 'bad' : ''}>{many(seen.cut_off)} người</td></tr>
+        <tr><th scope="row">Đổi sang lối khác</th><td>–</td><td>{many(seen.rerouted)} người</td></tr>
         {seen.exposure && <ExposureRows seen={seen.exposure} />}
         <tr><th scope="row">Số lượt</th><td>{before?.stats ? before.stats.count + before.stats.stuck : 0}</td><td>{seen.runs}</td></tr>
       </tbody></table></div>
@@ -68,12 +68,12 @@ export function GroupBehaviour({ runs, picked, onPick }: { runs: { name: string;
       <tbody>{shown.flatMap((g) => runs.map(({ name, option }) => {
         const s = option.stats?.groups[g]
         return <tr key={g + option.id}><th scope="row">{GROUPS[g]}</th><td>{name}</td>
-          {s ? <><td>{vi(s.people)}{!!s.remaining && <small className="bad">{vi(s.remaining, 1)} không ra được</small>}</td>
-            <td>{s.speed == null ? '–' : `${vi(s.speed, 2)} m/s`}</td><td>{s.start == null ? '–' : clock(s.start)}</td><td>{s.switched == null ? '–' : `${vi(s.switched, 1)} người`}</td>
-            <td>{!s.paired ? 'Đi một mình' : `${vi(s.apart ?? 0, 1)} trong ${vi(s.paired)} người có cặp`}</td><td>{clock(s.total_time.mean)}</td></>
+          {s ? <><td>{vi(s.people)}{!!s.remaining && <small className="bad">{many(s.remaining)} không ra được</small>}</td>
+            <td>{s.speed == null ? '–' : `${vi(s.speed, 2)} m/s`}</td><td>{s.start == null ? '–' : clock(s.start)}</td><td>{s.switched == null ? '–' : `${many(s.switched)} người`}</td>
+            <td>{!s.paired ? 'Đi một mình' : `${many(s.apart ?? 0)} trong ${vi(s.paired)} người có cặp`}</td><td>{clock(s.total_time.mean)}</td></>
             : <td colSpan={6}>Chưa có số</td>}</tr>
       }))}</tbody></table></div>
-    <p className="note">Tốc độ là tốc độ trên đường phẳng khi không ai cản; hai người đi cùng thì theo người chậm hơn. Nguồn từng số ở docs/doi-tuong.md. {chairs ? `Xe lăn và người đi cùng tính là một khối, đi lối phẳng riêng, nhân viên cho vào lối cách nhau 3 giây. Vị trí khoang là đề xuất, chưa phải hiện trạng của sân.${chairs.waiting ? ` ${chairs.waiting} xe ở lại khoang chờ nhân viên vì lối không bậc bị đóng, không tính là đã ra.` : ''}` : 'Khu này chưa có khoang xe lăn nên người dùng xe lăn chưa được mô phỏng, xem phiếu hỗ trợ.'}</p>
+    <p className="note">Tốc độ là tốc độ trên đường phẳng khi không ai cản; hai người đi cùng thì theo người chậm hơn. {chairs ? `Xe lăn và người đi cùng tính là một khối, đi lối phẳng riêng, nhân viên cho vào lối cách nhau 3 giây. Vị trí khoang là đề xuất, chưa phải hiện trạng của sân.${chairs.waiting ? ` ${chairs.waiting} xe ở lại khoang chờ nhân viên vì lối không bậc bị đóng, không tính là đã ra.` : ''}` : 'Khu này chưa có khoang xe lăn nên người dùng xe lăn chưa được mô phỏng, xem phiếu hỗ trợ.'}</p>
   </section>
 }
 

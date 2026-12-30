@@ -1,5 +1,7 @@
 /** Gọi API, kiểu dữ liệu API trả về, và cách ghi các số thành chữ.
  * Nhận: đường dẫn, dữ liệu gửi. Trả: dữ liệu có kiểu, hoặc lỗi kèm câu báo. */
+import { showsOld, withoutOld } from './old'
+
 export type Point = [number, number]
 /** Mặt bằng đọc từ bản vẽ, đơn vị mét */
 export type Drawing = {
@@ -62,14 +64,20 @@ export type TierArea = {
 export type WholeTier = { venue: string; areas: TierArea[] }
 /** Một lượt chạy chung cả tầng. by_area: vùng bị chặn và đèn của từng khu, theo tọa độ riêng của khu */
 export type TierRun = {
-  id: string; seed: number; status: Run['status']; error: string | null; remaining: number; sim_time: number; total_time: number | null; chairs_waiting: number | null
+  id: string; seed: number; engine_version?: string; status: Run['status']; error: string | null; remaining: number; sim_time: number; total_time: number | null; chairs_waiting: number | null
   incident: null | Hazard & { led?: boolean; lit?: number | null; hit: number; cut_off: number; rerouted: number; exposure?: Exposure; by_area: Record<string, { area: Point[]; leds: Lamp[]; items?: (Place & { area: Point[] })[] }> }
 }
 /** Phương án chạy chung: người khu này sang được lối ra của khu bên cạnh. Tên lối có mã khu đứng trước. */
 export type TierOption = {
   id: string; name: string; created: string; people: number; shut: string[]; where: string | string[] | null; incident: Hazard | null; led: boolean; share: number
-  areas: Record<string, { people: number; limit: number | null; last_out: number; last_min: number; last_max: number; remaining: number; to_other: number }>
+  /** Theo phiếu phân luồng; khi cháy: mã các khu ra trước và số giây khu khác chờ thêm */
+  plan?: boolean; first?: string[]; head_start?: number
+  areas: Record<string, { people: number; limit: number | null; last_out: number; last_min: number; last_max: number; remaining: number; to_other: number; door?: number }>
   exits: Record<string, number>; hotspots: Record<string, Hotspot[]>; stuck: number; stale: boolean; old_core: boolean; runs: TierRun[]
+  /** Cùng tiêu chí với kịch bản một khu, xét từng khu; khu kém nhất quyết định. areas: trạng thái riêng của mỗi khu */
+  verdict: Verdict & { areas: Record<string, Verdict['state']> }
+  /** Tình huống không cháy, không vật rơi thì có phiếu cho nhân viên */
+  can_sheet: boolean; approval: Approval | null
 }
 export type TierFrames = { fps: number; areas: Record<string, Frames['frames']> }
 export type Product = {
@@ -108,10 +116,19 @@ export type Headcount = {
 }
 /** Một trận đang gửi vé, cổng, camera qua API. Giờ tính bằng giây, trống là chưa có. */
 export type Intake = { id: string; name: string; match_date: string; areas: string[]; opened_at: number; closed_at: number | null; last_received_at: number | null }
-type Spread = { mean: number; min: number; max: number }
+/** Dữ liệu của một đợt đã tới tới lúc này. camera ở by_area: null là lối của khu chưa gửi số nào. must_fix khác rỗng thì chưa chốt được */
+export type Arrived = {
+  tickets: number; events: number; camera: number; entered_without_ticket: number; must_fix: string[]
+  by_area: { area: string; tickets: number; entered: number; in_seat: number; left_seat: number; camera: number | null }[]
+  /** Chốt lúc này được chưa. blockers: mọi lý do chưa được. notices: chốt được nhưng nên biết */
+  settlement?: { allowed: boolean; blockers: IntakeNote[]; notices: IntakeNote[] }
+}
+type IntakeNote = { area: string | null; code: string; reason: string }
+export type Spread = { mean: number; min: number; max: number }
 export type Run = {
   id: string
   seed: number
+  engine_version?: string
   status: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
   remaining: number
   sim_time: number
@@ -141,8 +158,6 @@ export type Tier = 'nguy_hiem' | 'khuyet_tat' | 'vip'
 export type Priority = { order: Tier[][]; head_start: number }
 /** Số người theo khu, nhóm và chỗ đang đứng tại một giờ. */
 export type AtRow = { area: string; seat_class: SeatClass; status: 'in_seat' | 'left_seat' | 'entered' | 'not_entered'; person_group: Group; people: number }
-/** Một dòng sai trong file nhập */
-export type Issue = { file: 'tickets' | 'gate' | 'camera' | 'events'; line: number; message: string }
 /** Vật rơi chặn một khoảng lối bậc. Hàng 1 gần lối ra nhất, at là giây sau hiệu lệnh. */
 export type Fallen = { aisle: number; row_from: number; row_to: number; at: number
   /** Chỉ khu có cầu thang giữa hàng ghế: vật rơi chặn một trong hai lối phụ cạnh cầu thang, bỏ trống là chặn cả bề ngang */
@@ -240,9 +255,9 @@ export type Option = {
   stale: boolean
   old_core: boolean // có lượt chạy bằng phiên bản mô phỏng cũ
 }
-export type Outcome = Pick<Option, 'id' | 'stats' | 'verdict' | 'approval'>
+export type Outcome = Pick<Option, 'id' | 'stats' | 'verdict' | 'approval' | 'old_core'>
 export type ScenarioRow = {
-  id: string; name: string; people: number; blocked: string[]; incident: Hazard | null; narrowed: Narrowed[]; stale: boolean
+  id: string; name: string; people: number; groups: Headcount['groups']; blocked: string[]; incident: Hazard | null; narrowed: Narrowed[]; stale: boolean
   results: Partial<Record<Mode, Outcome>>
 }
 export type ScenarioPage = {
@@ -255,11 +270,13 @@ export type ScenarioPage = {
   version: { id: string; stand_id: string }
   cameras: CameraPlan
 }
-type Seat = [number, number, number]
+export type Seat = [number, number, number]
 export type Support = {
   rows: { seat: Seat; need: 'assisted' | 'wheelchair'; mate: Seat | null; exit: string | null; staff: boolean }[]
   staff: number
   outside: number
+  /** Chỗ ngồi là giả định: kín ghế, dữ liệu mẫu, hoặc chỉ có camera đếm nên không biết ai ngồi đâu */
+  assumed: boolean
 }
 export type Role = 'admin' | 'engineer' | 'reviewer' | 'viewer'
 export type Me = { member_id: string; id: string; role: Role; csrf: string }
@@ -289,9 +306,10 @@ export function chooseStand(id: string) {
 
 export type Queue = { queued: number; running: number; workers: number; slots: number; same_core: boolean }
 
-export async function call<T>(path: string, body?: unknown, signal?: AbortSignal, method = 'POST'): Promise<T> {
+/** at: hỏi cho khu khác với khu đang xem. */
+export async function call<T>(path: string, body?: unknown, signal?: AbortSignal, method = 'POST', at = localStorage.getItem(STAND)): Promise<T> {
   let response: Response
-  const stand: Record<string, string> = localStorage.getItem(STAND) ? { 'X-Stand': localStorage.getItem(STAND)! } : {}
+  const stand: Record<string, string> = at ? { 'X-Stand': at } : {}
   try {
     response = await fetch('/api/v1' + path, {
       signal,
@@ -318,7 +336,8 @@ export async function call<T>(path: string, body?: unknown, signal?: AbortSignal
     throw new Error(typeof detail === 'string' ? detail : `Máy chủ báo lỗi ${response.status}`)
   }
   if (body !== undefined) loaded.clear()
-  return response.json()
+  const got = await response.json()
+  return body === undefined && !showsOld() ? withoutOld(path, got) as T : got
 }
 
 export const MODES: Record<Mode, { name: string; hint: string }> = {
@@ -354,19 +373,28 @@ export function zoneName(zone: string, rows?: number) {
   return `Khối ${block}${side}, ${middle ? (low ? `hàng 1 đến ${middle}` : `hàng ${middle + 1} đến ${rows}`) : low ? 'các hàng gần lối ra' : 'các hàng xa lối ra'}`
 }
 export const seatName = ([block, row, n]: Seat) => `Khối ${block}, hàng ${row}, ghế ${n}`
-export const blockedText = (blocked: string[]) => (blocked.length ? `Chặn lối ${blocked.join(', ')}` : 'Mở mọi lối ra')
+/** Tên lối để đọc: "2", "A2", "VIP 1". Mã máy chủ dùng là A-2, VIP-1. */
+export const doorText = (code: string) => code.replace(/^(?:(\w+)-)?xe-lan-(\d+)$/, (_, area?: string, n?: string) => `Khoang xe lăn ${n}${area ? ` khu ${area}` : ''}`).replace(/^(\w)-/, '$1').replace('-', ' ')
+export const blockedText = (blocked: string[]) => (blocked.length ? `Chặn lối ${blocked.map(doorText).join(', ')}` : 'Mở mọi lối ra')
 export const isActive = (o: Option) => o.verdict.state === 'running'
 
 export const vi = (x: number, digits = 0) =>
   x.toLocaleString('vi', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+/** Số trung bình: 18 chứ không 18,0; 7,3 thì giữ một số lẻ. */
+/** Số người trung bình các lượt, viết tròn người: 7,3 người thì không ai hình dung được. */
+/** Số người trung bình: tròn thì bỏ phần lẻ, "0 người" chứ không "0,0 người". */
+export const many = (x: number) => vi(x, Math.abs(x - Math.round(x)) < 0.05 ? 0 : 1)
+/** Giữ "lối bậc 2", "khu A" trên cùng một dòng. */
+export const glue = (text: string) => text.replace(/(lối bậc|lối ra|lối|khối|khu|hàng|tới|đến) (?=[\dA-Z])/gi, (_, w: string) => `${w.replace(' ', '\u00a0')}\u00a0`)
+export const mean1 = (x: number) => (x > 0 && x < 1 ? 'chưa tới 1' : vi(Math.round(x)))
 /** 443 thành "7 phút 23 giây" */
 export function clock(seconds: number) {
   const s = Math.round(seconds)
   const minutes = Math.floor(s / 60)
-  return [minutes && `${minutes} phút`, (s % 60 || !minutes) && `${s % 60} giây`].filter(Boolean).join(' ')
+  return [minutes && `${minutes}\u00a0phút`, (s % 60 || !minutes) && `${s % 60}\u00a0giây`].filter(Boolean).join(' ')
 }
 export const passed = ({ state }: Verdict) => state === 'ok' || state === 'noted'
-export function verdictText({ state, limit, within, count, needed, fit, notes }: Verdict, stats: Stats | null) {
+export function verdictText({ state, limit, within, count, needed, fit, notes }: Verdict, stats: Pick<Stats, 'stuck' | 'total_time'> | null) {
   const longest = stats?.total_time?.max
   switch (state) {
     case 'running': return 'Đang chạy'
@@ -382,3 +410,7 @@ export function verdictText({ state, limit, within, count, needed, fit, notes }:
 }
 export const tone = ({ state }: Verdict) =>
   state === 'ok' || state === 'noted' ? 'good' : state === 'over' || state === 'stuck' || state === 'failed' ? 'bad' : ''
+/** Giờ trong ngày của một mốc tính bằng giây. */
+export const hour = (at: number) => new Date(at * 1000).toLocaleTimeString('vi', { hour: '2-digit', minute: '2-digit' })
+/** 12 ký tự đầu của mã lõi, cùng cách ghi với tài liệu kiểm chứng. */
+export const coreOf = (version: string) => version.split('/').at(-1)!.slice(0, 12)

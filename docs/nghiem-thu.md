@@ -31,7 +31,7 @@ Công thức, vì sao có 2,4 và 65, xác suất kết luận đạt sai: xem [
 
 ## 2. Chỗ ùn của mặt bằng
 
-**Chỗ ùn là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên**, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Đứng chờ nghĩa là đi chậm hơn 0,2 m/s. Hàng chờ tan ra dưới 5 giây rồi tụ lại thì vẫn tính là liên tục. Các ngưỡng này do nhóm đề xuất. Code ở [`hotspots.py`](../backend/evac/hotspots.py).
+**Chỗ ùn là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên**, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Đứng chờ nghĩa là đi chậm hơn 0,2 m/s. Hàng chờ tan ra dưới 5 giây rồi tụ lại thì vẫn tính là liên tục. Các ngưỡng này do nhóm đề xuất. Code ở [`hotspots.py`](../backend/evac/analysis/hotspots.py).
 
 Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả của lối bậc bị nghẽn, không phải nguyên nhân.
 
@@ -66,7 +66,7 @@ Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả củ
 
 ## 3. Camera
 
-Khán đài cần **6 camera**: 3 camera đếm người và 3 camera bao quát. Code ở [`cameras.py`](../backend/evac/cameras.py) tự tính số lượng và vị trí từ mặt bằng.
+Khán đài cần **6 camera**: 3 camera đếm người và 3 camera bao quát. Code ở [`cameras.py`](../backend/evac/analysis/cameras.py) tự tính số lượng và vị trí từ mặt bằng.
 
 | Camera | Việc | Vị trí (ngang, dọc) | Cao | Vì sao |
 |---|---|---|---|---|
