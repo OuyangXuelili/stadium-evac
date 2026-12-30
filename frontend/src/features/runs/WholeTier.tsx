@@ -164,7 +164,7 @@ export function WholeTier({ data, me, open = '' }: { data: Data; me: Me; open?: 
     </Suspense>
     <p className="legend">
       <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span><span><i className="dot wait" />Đứng chờ</span>
-      <span><i className="dot seat" />Ghế trống</span><span><i className="dot seat-vip" />Ghế trống khu VIP</span>
+      <span><i className="dot seat" />Ghế trống</span>
       {areas.some((a) => a.facts.links?.length) && <span><i className="dot link" />Hành lang nối hai khu{!joint && ', lượt đang chiếu chưa dùng'}</span>}
       {areas.some((a) => a.facts.bays?.length) && <label><input type="checkbox" checked={bays} onChange={() => setBays(!bays)} />Khoang xe lăn đề xuất, chưa có trong lượt đang chiếu</label>}
     </p>

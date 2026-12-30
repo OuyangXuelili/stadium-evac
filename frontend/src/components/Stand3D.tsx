@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as THREE from 'three'
-import type { CameraPlan, Frames, Hotspot, Incident, Layout, Plan, Point, Scene } from '../lib/api'
+import type { CameraPlan, Frames, Hotspot, Incident, Layout, Point, Scene } from '../lib/api'
 import { Icon } from './Icon'
 import { boxOf, hazard, SETTLED } from '../lib/hazard3d'
 import { airAt, phaseOf, scenesOf } from '../lib/scenes'
@@ -11,8 +11,8 @@ import type { Phase } from '../lib/scenes'
 import { Drawn } from '../features/incidents/Drawn'
 import { counters, watchers } from '../lib/devices3d'
 import { picker } from '../lib/pick3d'
-import { exitColor, zoneAt } from '../lib/scale'
-import { isFire, vi } from '../lib/api'
+import { zoneAt } from '../lib/scale'
+import { isFire, vi, withNames } from '../lib/api'
 import { still, tween } from '../lib/tween'
 import { blockOf, blockSigns } from '../lib/labels3d'
 import { bayPlate, placePeople, standBody } from '../lib/stand3d'
@@ -26,7 +26,6 @@ type Props = {
   /** Độ dốc tính từ lối ra đi vào, số âm là thấp dần về phía sân cỏ */
   slope: number
   people?: Frames['frames'][number]
-  plan?: Plan
   cameras?: CameraPlan
   /** Số camera đã đếm được ở từng lối tới lúc đang chiếu */
   counts?: Record<string, number>
@@ -220,7 +219,7 @@ function clear(s: Stage, group: THREE.Group) {
 }
 
 /** Khán đài dựng khối từ mặt bằng và độ dốc trong hồ sơ; người là vị trí thật của lượt chạy. */
-export default function Stand3D({ layout, blocked, slope, people, plan, cameras, counts, watching = true, spots, incident, preview, group, showLeds = true, now = 0, onDoor, onSpot, shot: asked, docked = false, fill = false, quiet = false, label, className = '' }: Props) {
+export default function Stand3D({ layout, blocked, slope, people, cameras, counts, watching = true, spots, incident, preview, group, showLeds = true, now = 0, onDoor, onSpot, shot: asked, docked = false, fill = false, quiet = false, label, className = '' }: Props) {
   // không nói rõ thì có sự cố nhìn từ phía sân, vì từ hành lang lưng ghế che mất lối bậc
   const shot = asked ?? (incident ? 'pitch' : 'back')
   const box = useRef<HTMLDivElement>(null)
@@ -268,19 +267,14 @@ export default function Stand3D({ layout, blocked, slope, people, plan, cameras,
 
   const filled = useRef(false)
   useEffect(() => { if (!fill) filled.current = false }, [fill])
-  const playing = !!people
   useEffect(() => {
     const s = stage.current
     if (!s) return
     const plain = css('--seat3d')
-    const colors: Record<string, THREE.Color> = {}
-    layout.seats.forEach(([x, y], i) => {
-      const door = plan?.[zoneAt(layout, x, y)]
-      s.seats.setColorAt(i, door && !playing ? (colors[door] ??= css(exitColor(door)).lerp(new THREE.Color('#fff'), 0.3)) : plain)
-    })
+    layout.seats.forEach((_, i) => s.seats.setColorAt(i, plain)) // một màu dịu, để người trên ghế nổi lên
     s.seats.instanceColor!.needsUpdate = true
     s.draw()
-  }, [layout, shut, slope, plan, playing])
+  }, [layout, shut, slope])
 
   useEffect(() => {
     const s = stage.current
@@ -324,9 +318,9 @@ export default function Stand3D({ layout, blocked, slope, people, plan, cameras,
   useEffect(() => {
     const s = stage.current
     if (!s || !cameras) return
-    const made = counters(cameras.cameras.filter((c) => c.kind === 'count'), s.height, layout)
+    const made = counters(withNames(cameras.cameras).filter((c) => c.kind === 'count'), s.height, layout)
     const group = new THREE.Group().add(made.group)
-    if (watching) group.add(watchers(cameras.cameras.filter((c) => c.kind === 'view'), cameras.angle, s.height, layout.bounds))
+    if (watching) group.add(watchers(withNames(cameras.cameras).filter((c) => c.kind === 'view'), cameras.angle, s.height, layout.bounds))
     gates.current = made
     s.scene.add(group)
     s.cast()

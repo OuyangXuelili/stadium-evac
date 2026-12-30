@@ -150,6 +150,9 @@ export type Camera = {
   id: string; kind: 'count' | 'view'; door: string | null; at: Point; height: number
   heading: number | null; reach: number; width?: number; seats?: number
 }
+/** Tên camera cho người đọc: Cam 1, Cam 2… theo thứ tự trong phương án. Mã của máy chủ (D1, Q1) chỉ dùng khi gửi dữ liệu. */
+export const withNames = (all: Camera[], from = 0) => all.map((c, i) => ({ ...c, name: `Cam ${from + i + 1}` }))
+export type NamedCamera = ReturnType<typeof withNames>[number]
 export type SeatClass = 'vip' | 'standard' | 'wheelchair'
 /** Cửa chỉ mở một phần. side là phía còn mở. */
 export type Narrowed = { door: string; width: number; side: 'trai' | 'phai' }

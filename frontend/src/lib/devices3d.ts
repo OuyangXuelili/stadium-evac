@@ -3,7 +3,7 @@
  * Nhận: danh sách thiết bị, mặt sàn. Trả: vật thể 3D, hàm ghi số và hàm cho nó chuyển động. */
 import * as THREE from 'three'
 import { vi } from './api'
-import type { Camera, Lamp, Layout } from './api'
+import type { Lamp, Layout, NamedCamera } from './api'
 import { GLOW } from './effects3d'
 import type { Tick } from './effects3d'
 import { exitColor } from './scale'
@@ -31,7 +31,7 @@ function plate(w: number, h: number, round: number, deep: number) {
 
 /** Camera đếm: treo trên khung ngang miệng hầm, cố định, nhìn thẳng xuống vạch đếm. Thân máy vẽ to hơn thật để từ xa còn nhận ra.
  * write: số cộng dồn của từng lối, bỏ trống thì chỉ ghi tên máy. */
-export function counters(cameras: Camera[], height: Height, layout: Layout, named = true) {
+export function counters(cameras: NamedCamera[], height: Height, layout: Layout) {
   const group = new THREE.Group()
   const blue = css('--e1')
   const steel = new THREE.MeshStandardMaterial({ color: '#c3ccd0', roughness: 0.4, metalness: 0.25 })
@@ -76,8 +76,7 @@ export function counters(cameras: Camera[], height: Height, layout: Layout, name
     const text = new Label(`#${blue.getHexString()}`, 'eye', 2)
     // nhãn nằm ngay trên thân máy; cầu thang giữa hàng ghế thì nổi lên trên miệng thang
     text.position.set(0, layout.wells.length ? 4.9 : top + 0.75, 0)
-    text.write('', c.id)
-    text.visible = named
+    text.write('', c.name)
     gate.add(text)
     group.add(gate)
     return { c, zone, line, sweep, deep, text, count: -1, flash: 0 }
@@ -88,8 +87,8 @@ export function counters(cameras: Camera[], height: Height, layout: Layout, name
       const n = seen?.[m.c.door ?? '']
       // một lối có nhiều máy thì số là của cả lối, ghi ở máy đầu
       const mine = n != null && !/\.(?!1$)\d+$/.test(m.c.id)
-      m.text.write('', mine ? vi(n) : m.c.id)
-      m.text.more = mine ? `Camera ${m.c.id}: ${vi(n)} người đã qua lối ${m.c.door}` : `Camera ${m.c.id}`
+      m.text.write(mine ? m.c.name : '', mine ? vi(n) : m.c.name)
+      m.text.more = mine ? `${m.c.name}: ${vi(n)} người đã qua lối ${m.c.door}` : `${m.c.name}, đếm người ra lối ${m.c.door}`
       if (n != null && n > m.count && m.count >= 0) m.flash = time
       m.count = n ?? -1
     }
@@ -108,7 +107,7 @@ export function counters(cameras: Camera[], height: Height, layout: Layout, name
 }
 
 /** Camera bao quát: loại vòm trên cột, cố định, hướng theo hồ sơ, vùng thấy trải trên mặt bậc, nhạt dần ra xa. */
-export function watchers(cameras: Camera[], angle: number, height: Height, bounds: Layout['bounds']) {
+export function watchers(cameras: NamedCamera[], angle: number, height: Height, bounds: Layout['bounds']) {
   const group = new THREE.Group()
   const blue = css('--e1')
   const [left, , right, top] = bounds
@@ -126,7 +125,7 @@ export function watchers(cameras: Camera[], angle: number, height: Height, bound
     head.rotation.y = Math.PI / 2 + ((c.heading ?? 0) * Math.PI) / 180
     head.scale.setScalar(1.5) // to hơn thật một chút, để từ xa còn nhận ra
     pole.add(head)
-    const text = new Label(`#${blue.getHexString()}`, 'solid', 4).write(c.id)
+    const text = new Label(`#${blue.getHexString()}`, 'solid', 4).write(c.name)
     text.position.set(0, 1, 0)
     pole.add(text)
     const [from, turn] = c.heading == null ? [0, 360] : [c.heading - angle / 2, angle]

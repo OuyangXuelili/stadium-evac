@@ -3,12 +3,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Frames, Hotspot, Incident, Point, Scene, TierArea } from '../lib/api'
-import { isFire, vi } from '../lib/api'
+import { isFire, vi, withNames } from '../lib/api'
 import { counters } from '../lib/devices3d'
 import { boxOf, hazard, SETTLED } from '../lib/hazard3d'
 import { Label } from '../lib/labels3d'
 import { picker } from '../lib/pick3d'
-import { exitColor, zoneAt } from '../lib/scale'
 import { css, free, openStage, overlay, pitchSide } from '../lib/scene3d'
 import { airAt, phaseOf, scenesOf } from '../lib/scenes'
 import { bayPlate, chairPlaces, corridor, tunnelsOf, ghost, placePeople, putArea, standBody } from '../lib/stand3d'
@@ -26,7 +25,7 @@ type Eye = { from: THREE.Vector3; to: THREE.Vector3 }
 type Stage = {
   show: (people: (People | undefined)[], fill?: boolean) => void
   /** Tô ghế theo lối ra quen thuộc của từng khối, lúc đang chọn khu; không thì ghế trơn */
-  paint: (colored: boolean) => void
+  paint: () => void
   bays: (on: boolean) => void; spots: (on: boolean) => void; cameras: (on: boolean) => void
   look: (view: View, area?: number) => void; zoom: (k: number) => void; roam: () => void; near: (area: number, ring: Point[]) => void
   /** Sự cố của từng khu, vẽ lại khi vật rơi hoặc đèn đổi hướng. preview: đang đặt, chưa chạy. */
@@ -62,6 +61,7 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots: Re
   const bays = new THREE.Group()
   const links = areas.flatMap((a) => a.facts.links ?? [])
   const beside = (x: number, side: 'left' | 'right') => parts.some((p) => Math.abs((side === 'left' ? p.right : p.left) - x) < TOUCH)
+  let numbered = 0 // số camera nối tiếp từ khu này sang khu kia, không trùng tên
   const made = parts.map(({ a, place, base, left: l, right: r, far: f, near: n }) => {
     const code = place.code.length > 1 ? place.code + ' ' : place.code
     const ends = [beside(l, 'left'), beside(r, 'right')]
@@ -71,7 +71,8 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots: Re
     putArea(group, place, base)
     const spots = overlay(height, (hotspots ? hotspots[place.code] : a.replay?.hotspots)?.filter((h) => h.dead), code)
     // cả khán đài chỉ hiện camera đếm người; camera bao quát xem ở từng kịch bản
-    const cameras = counters(a.cameras.cameras.filter((c) => c.kind === 'count'), height, a.layout, false).group
+    const cameras = counters(withNames(a.cameras.cameras.filter((c) => c.kind === 'count'), numbered), height, a.layout).group
+    numbered += a.cameras.cameras.filter((c) => c.kind === 'count').length
     const marks = new THREE.Group()
     group.add(spots, cameras, marks)
     const taps = picker(a.layout, body, marks)
@@ -174,14 +175,10 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots: Re
   })
   return { stage: {
     look, near: near3, zoom: view.zoom, roam: view.roam,
-    paint(colored) {
+    paint() {
       const plain = css('--seat3d')
       for (const { a, chairs } of made) {
-        const tones: Record<string, THREE.Color> = {}
-        a.layout.seats.forEach(([x, y], i) => {
-          const door = a.layout.usual[zoneAt(a.layout, x, y)] ?? '1'
-          chairs.setColorAt(i, colored ? (tones[door] ??= css(exitColor(door)).lerp(new THREE.Color('#fff'), 0.3)) : plain)
-        })
+        a.layout.seats.forEach((_, i) => chairs.setColorAt(i, plain)) // một màu dịu, để người trên ghế nổi lên
         chairs.instanceColor!.needsUpdate = true
       }
       view.draw()
@@ -290,7 +287,6 @@ export default function Tier3D({ areas, people, showBays = false, showSpots = fa
   const aim = useEffectEvent(() => shot)
   const was = useRef({ picked, shot, docked })
   const shifted = useEffectEvent(() => was.current.shot !== shot || was.current.docked !== docked)
-  const colored = !!onPick
   const closed = shut.join()
   const last = useRef<{ areas: TierArea[]; eye?: Eye }>(null)
   useEffect(() => {
@@ -310,7 +306,7 @@ export default function Tier3D({ areas, people, showBays = false, showSpots = fa
     if (picked != null && picked >= 0 && old.picked !== picked) stage.current?.look(areas[picked].layout.wells.length ? 'pitch' : shot, picked)
     else stage.current?.look(shot)
   }, [areas, picked, shot, docked])
-  useEffect(() => { stage.current?.paint(colored) }, [areas, closed, hotspots, colored])
+  useEffect(() => { stage.current?.paint() }, [areas, closed, hotspots])
   const filled = useRef(false)
   useEffect(() => {
     stage.current?.show(people, fill && !filled.current)

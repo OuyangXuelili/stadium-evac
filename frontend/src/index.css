@@ -6,8 +6,8 @@
   --ink: #10201a; --ink2: #55645d; --body: #2b3933;
   --act: #00754c; --act2: #005f3d; --tint: #e5f4ed; --focus: #1b66d1;
   --good: #00754c; --bad: #c3352b; --badtint: #fdeeec; --heat: #c24c10;
-  --e1: #2a68d8; --e2: #a85f08; --e3: #7a48c9; --e4: #b8336f;
-  --move: #0b7a55; --wait: #f0681c; --sit: #7c97b5; --seat: #c6d2d8; --chair: #bcc7c2; --seat3d: #2c4a78; --move3d: #17b07c; --wait3d: #ff7a2b; --sit3d: #a9c0dc; --seat-vip: #e6d3a3; --link: #bcd3e6;
+  --e1: #3f6da8; --e2: #8a6630; --e3: #7360a3; --e4: #9c4f76;
+  --move: #1f8a69; --wait: #d98a2b; --sit: #6489b5; --seat: #c6d2d8; --chair: #bcc7c2; --seat3d: #c9d3d8; --move3d: #2fae86; --wait3d: #f0a445; --sit3d: #6f97c6; --link: #bcd3e6;
   --s0: #8a9791; --s1: #00754c;
   --floor: #e9eeec; --stair: #c9d2ce;
   /* Nhịp chuyển động: vào ra dùng out, di chuyển trên màn dùng inout */

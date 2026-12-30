@@ -358,11 +358,11 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
           shut={step === STAND ? undefined : step === RESULT ? whole.shut : draft.blocked} preview={step >= SITUATION && step <= RUN && isPlacing(draft) ? whole.placed : undefined}
           incidents={step === RESULT ? whole.incidents : undefined} now={now} hotspots={whole.hotspots} showSpots={step === RESULT && !!whole.run} tour={tour}
           shot={tool ? 'pitch' : SHOTS[step]} docked={filmed} fill={step === PEOPLE || step === RUN} quiet /></Suspense>
-        : plane ? <div className="stage tall flat"><StandMap layout={scene} blocked={blocked} people={people} plan={step === STAND ? layout.usual : undefined}
+        : plane ? <div className="stage tall flat"><StandMap layout={scene} blocked={blocked} people={people}
           fallen={preview ? placesOf(preview).flatMap((h) => fallenArea(layout, h)) : struckNow.length ? struckNow.map((s) => s.area) : undefined} names={labelsOf(struckNow)}
           onToggleDoor={step === SITUATION ? toggle : undefined} onPick={placing.press} onDraw={placing.draw} label={label} /></div>
         : <Lazy3D className="tall" layout={scene} blocked={blocked} slope={facts.slope ?? 0} people={people} label={label} shot={tool ? 'pitch' : SHOTS[step]} docked={step === RESULT && !!run} fill={step === PEOPLE || step === RUN}
-          plan={step === STAND ? layout.usual : undefined} incident={incident} preview={scenes} now={scenes ? Infinity : now} spots={step === RESULT ? shown?.stats?.hotspots?.filter((h) => h.dead) : undefined}
+          incident={incident} preview={scenes} now={scenes ? Infinity : now} spots={step === RESULT ? shown?.stats?.hotspots?.filter((h) => h.dead) : undefined}
           onDoor={step === SITUATION ? toggle : undefined} onSpot={placing.press}
           cameras={counting && counts ? page?.cameras : undefined} counts={counting ? counts : undefined} watching={false} quiet={step === RESULT} />}
       <div className="over">

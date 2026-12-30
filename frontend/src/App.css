@@ -564,7 +564,7 @@ progress::-moz-progress-bar { border-radius: 8px; background: var(--act); }
 .legend label { display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
 .dot, .swatch { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; }
 .swatch { border-radius: 3px; }
-.dot.seat { background: var(--seat); } .dot.seat-vip { background: var(--seat-vip); } .dot.link { background: var(--link); } .dot.sit { background: var(--sit); } .dot.move { background: var(--move); } .dot.wait { background: var(--wait); }
+.dot.seat { background: var(--seat); } .dot.link { background: var(--link); } .dot.sit { background: var(--sit); } .dot.move { background: var(--move); } .dot.wait { background: var(--wait); }
 .swatch.s0 { background: var(--s0); } .swatch.s1 { background: var(--s1); }
 .ramp { display: inline-block; width: 120px; height: 10px; margin: 0 6px; background: linear-gradient(90deg, var(--floor), var(--heat)); }
 
