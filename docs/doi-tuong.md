@@ -25,7 +25,7 @@ Giới hạn của số liệu:
 | Nhóm | Nhận từ đâu | Camera giúp gì |
 |---|---|---|
 | Người lớn, người trẻ, người già, trẻ em | Loại vé | Chỉ đếm số lượng |
-| Người dùng xe lăn | Vé ghi `xe_lan` ở cột `ho_tro` | Đối chiếu tổng số người, không xác định ai dùng xe lăn |
+| Người dùng xe lăn | Vé ghi `wheelchair` ở cột `support` | Đối chiếu tổng số người, không xác định ai dùng xe lăn |
 | Khuyết tật trí tuệ | Khách hoặc người đi kèm tự đăng ký hỗ trợ | Không dùng |
 
 **Không dùng camera để đoán tuổi hay khuyết tật trí tuệ.** Khuyết tật trí tuệ không nhìn ra được qua hình ảnh, đoán sai thì xếp sai người cần giúp. Đây cũng là thông tin sức khỏe nhạy cảm. Hệ thống chỉ lưu "cần người đi kèm" và vị trí ghế, không lưu tên bệnh.

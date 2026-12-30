@@ -38,7 +38,7 @@ class StandVersion(Base):
 class Area(Base):
     """Khu ghế theo loại vé của một phiên bản mặt bằng."""
     __tablename__ = "area"
-    __table_args__ = (CheckConstraint("seat_class IN ('vip', 'thuong', 'xe_lan')", name="ck_area_class"),
+    __table_args__ = (CheckConstraint("seat_class IN ('vip', 'standard', 'wheelchair')", name="ck_area_class"),
                       CheckConstraint("time_limit > 0", name="ck_area_limit"))
     version_id: Mapped[str] = mapped_column(String(32), ForeignKey("stand_version.id"), primary_key=True)
     name: Mapped[str] = mapped_column(String(60), primary_key=True)

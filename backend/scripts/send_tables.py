@@ -1,4 +1,4 @@
-"""Gửi dữ liệu khách từ database có các bảng khu, ghe, khach, ve, su_kien sang máy mô phỏng.
+"""Gửi dữ liệu khách từ database có các bảng areas, seats, customers, tickets, events sang máy mô phỏng.
 
     uv run python -m scripts.send_tables --may http://127.0.0.1:8001 --dot <mã đợt> --nap-ghe   nạp khu và ghế chuẩn, chỉ khi hai bảng còn trống
     uv run python -m scripts.send_tables --may http://127.0.0.1:8001 --dot <mã đợt> --thu       gửi thử, không ghi gì
@@ -6,7 +6,7 @@
     uv run python -m scripts.send_tables --may http://127.0.0.1:8001 --dot <mã đợt> --lap 10    cứ 10 giây gửi một lần
 
 Biến môi trường: KHACH_DATABASE_URL là database của các bảng trên, EVAC_KHOA_GHI là khóa ghi của đợt.
-Gửi lại không tính thêm. Đổi ghế, hủy vé thì sửa hoặc xóa dòng trong bảng ve rồi gửi lại.
+Gửi lại không tính thêm. Đổi ghế, hủy vé thì sửa hoặc xóa dòng trong bảng tickets rồi gửi lại.
 """
 import argparse
 import os
@@ -16,9 +16,9 @@ from datetime import datetime
 import httpx
 from sqlalchemy import create_engine, text
 
-TICKETS = text("""SELECT v.ma_ve, k.ten AS khu, g.khoi, g.hang, g.so_ghe, v.loai_ve, v.hang_ve, h.ho_tro, v.ma_ve_di_kem
-FROM ve v JOIN ghe g ON g.ghe_id = v.ghe_id JOIN khu k ON k.khu_id = g.khu_id JOIN khach h ON h.khach_id = v.khach_id ORDER BY v.ma_ve""")
-EVENTS = text("SELECT su_kien_id, ma_ve, loai, thoi_gian, diem FROM su_kien WHERE su_kien_id > :after ORDER BY su_kien_id")
+TICKETS = text("""SELECT t.ticket_id, a.name AS area, s.block, s."row", s.seat_number, t.age_group, t.seat_class, c.support, t.companion_ticket_id
+FROM tickets t JOIN seats s ON s.seat_id = t.seat_id JOIN areas a ON a.area_id = s.area_id JOIN customers c ON c.customer_id = t.customer_id ORDER BY t.ticket_id""")
+EVENTS = text("SELECT event_id, ticket_id, event_type, occurred_at, location FROM events WHERE event_id > :after ORDER BY event_id")
 BATCH = 10_000
 AGAIN = 500  # gửi lại chừng này sự kiện cuối, vì sự kiện ghi cùng lúc có thể hiện ra không đúng thứ tự số
 
@@ -36,40 +36,40 @@ def answer(r) -> dict:
 
 def load_seats(c, database) -> str:
     """Nạp khu và ghế chuẩn vào hai bảng còn trống."""
-    plan = answer(c.get("mat-bang"))
+    plan = answer(c.get("seat-map"))
     with database.begin() as d:
-        if d.scalar(text("SELECT COUNT(*) FROM khu")) or d.scalar(text("SELECT COUNT(*) FROM ghe")):
-            raise SystemExit("Bảng khu hoặc ghe đã có dữ liệu nên không nạp. Hãy xem lại hai bảng đó trước.")
-        number = {k["ten"]: n for n, k in enumerate(plan["khu"], 1)}
-        d.execute(text("INSERT INTO khu (khu_id, ten, hang_ve) VALUES (:id, :ten, :hang_ve)"), [{"id": number[k["ten"]], "ten": k["ten"], "hang_ve": k["hang_ve"]} for k in plan["khu"]])
-        d.execute(text("INSERT INTO ghe (ghe_id, khu_id, hang_ve, khoi, hang, so_ghe) VALUES (:id, :khu_id, :hang_ve, :khoi, :hang, :so_ghe)"),
-                  [g | {"id": n, "khu_id": number[g["khu"]]} for n, g in enumerate(plan["ghe"], 1)])
-    return f"Đã nạp {len(plan['khu'])} khu, {len(plan['ghe'])} ghế"
+        if d.scalar(text("SELECT COUNT(*) FROM areas")) or d.scalar(text("SELECT COUNT(*) FROM seats")):
+            raise SystemExit("Bảng areas hoặc seats đã có dữ liệu nên không nạp. Hãy xem lại hai bảng đó trước.")
+        number = {a["name"]: n for n, a in enumerate(plan["areas"], 1)}
+        d.execute(text("INSERT INTO areas (area_id, name, seat_class) VALUES (:id, :name, :seat_class)"), [{"id": number[a["name"]], "name": a["name"], "seat_class": a["seat_class"]} for a in plan["areas"]])
+        d.execute(text("INSERT INTO seats (seat_id, area_id, seat_class, block, \"row\", seat_number) VALUES (:id, :area_id, :seat_class, :block, :row, :seat_number)"),
+                  [s | {"id": n, "area_id": number[s["area"]]} for n, s in enumerate(plan["seats"], 1)])
+    return f"Đã nạp {len(plan['areas'])} khu, {len(plan['seats'])} ghế"
 
 
 def send(c, database, after: int = 0) -> tuple[list[tuple[str, dict]], int]:
     """Gửi cả danh sách vé và các sự kiện sau số after. Trả về ([(bảng, câu trả lời)] của từng lượt gửi, số sự kiện cuối)."""
     tickets, events = rows(database, TICKETS), rows(database, EVENTS, after=max(0, after - AGAIN))
-    last = max((e.pop("su_kien_id") for e in events), default=after)
-    got = [("vé", answer(c.put("ve", json={"dong": tickets})))] if tickets else []
-    return got + [("sự kiện", answer(c.post("su-kien", json={"dong": events[i:i + BATCH]}))) for i in range(0, len(events), BATCH)], last
+    last = max((e.pop("event_id") for e in events), default=after)
+    got = [("vé", answer(c.put("tickets", json={"rows": tickets})))] if tickets else []
+    return got + [("sự kiện", answer(c.post("events", json={"rows": events[i:i + BATCH]}))) for i in range(0, len(events), BATCH)], last
 
 
 def trial(c, database) -> dict:
     tickets, events = rows(database, TICKETS), rows(database, EVENTS, after=0)
     if not tickets and not events:
-        raise SystemExit("Hai bảng ve và su_kien đang trống nên chưa có gì để gửi thử")
+        raise SystemExit("Hai bảng tickets và events đang trống nên chưa có gì để gửi thử")
     for e in events:
-        del e["su_kien_id"]
-    return answer(c.post("kiem-tra", json={"ve": tickets, "su_kien": events}))
+        del e["event_id"]
+    return answer(c.post("validate", json={"tickets": tickets, "events": events}))
 
 
 def tell(got: dict, name: str) -> None:
-    print(f"{name}: nhận {got['nhan']} dòng, mới {got.get('moi', 0)}, sửa {got.get('sua', 0)}, đã có {got.get('trung', 0)}, hủy {got.get('huy', 0)}, lỗi {len(got['loi'])}")
-    for e in got["loi"][:20]:
-        print(f"  dòng {e['dong']}, cột {e['cot']}: {e['ly_do']}")
-    if got["cot_bo_qua"]:
-        print(f"  cột không dùng: {', '.join(got['cot_bo_qua'])}")
+    print(f"{name}: nhận {got['received']} dòng, mới {got.get('new', 0)}, sửa {got.get('updated', 0)}, đã có {got.get('duplicate', 0)}, hủy {got.get('cancelled', 0)}, lỗi {len(got['errors'])}")
+    for e in got["errors"][:20]:
+        print(f"  dòng {e['line']}, cột {e['column']}: {e['reason']}")
+    if got["ignored_columns"]:
+        print(f"  cột không dùng: {', '.join(got['ignored_columns'])}")
 
 
 def main():
@@ -84,21 +84,21 @@ def main():
     if not url.startswith("sqlite"):
         url = "postgresql+psycopg://" + url.partition("://")[2]
     database, after = create_engine(url), 0
-    with httpx.Client(base_url=f"{a.may}/api/v1/dot-nhan/{a.dot}/", timeout=120, headers={"X-API-Key": os.environ["EVAC_KHOA_GHI"]}) as c:
+    with httpx.Client(base_url=f"{a.may}/api/v1/intakes/{a.dot}/", timeout=120, headers={"X-API-Key": os.environ["EVAC_KHOA_GHI"]}) as c:
         if a.nap_ghe:
             return print(load_seats(c, database))
         if a.thu:
             found = trial(c, database)
-            for name in ("ve", "su_kien"):
+            for name in ("tickets", "events"):
                 if found[name]:
                     tell(found[name], name)
-            return print("Gửi thử đạt" if found["dat"] else "Gửi thử chưa đạt", found["sau_khi_nhan"]["can_sua"][:20] or "")
+            return print("Gửi thử đạt" if found["valid"] else "Gửi thử chưa đạt", found["status_after"]["must_fix"][:20] or "")
         while True:
             got, after = send(c, database, after)
             for name, one in got:
                 tell(one, name)
-            now = answer(c.get("tinh-trang"))
-            print("; ".join(f"khu {k['khu']}: {k['ve']} vé, {k['da_vao']} đã vào, {k['o_ghe']} ở ghế" for k in now["theo_khu"]))
+            now = answer(c.get("status"))
+            print("; ".join(f"khu {k['area']}: {k['tickets']} vé, {k['entered']} đã vào, {k['in_seat']} ở ghế" for k in now["by_area"]))
             if not a.lap:
                 return
             time.sleep(a.lap)

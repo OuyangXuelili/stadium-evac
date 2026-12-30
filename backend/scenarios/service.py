@@ -124,10 +124,10 @@ class Scenarios(Crowds):
         rows = []
         for wait, group in ((False, packed.audience), (True, packed.waiting)):
             for p in group:
-                rows.append({"khu": p.area, "hang_ve": classes[p.area], "ghe": labels[p.seat], "nhom": p.group,
-                             "di_cung_ghe": labels[p.mate] if p.mate is not None else "", "muc_ra": p.rank + 1,
-                             "loi_de_xuat": "" if wait else plan[zone_of(built, *built.seats[p.seat])], "nhan_vien_dua": "co" if wait else ""})
-        return sorted(rows, key=lambda r: (r["muc_ra"], r["khu"], r["ghe"]))
+                rows.append({"area": p.area, "seat_class": classes[p.area], "seat": labels[p.seat], "group": p.group,
+                             "companion_seat": labels[p.mate] if p.mate is not None else "", "release_order": p.rank + 1,
+                             "suggested_exit": "" if wait else plan[zone_of(built, *built.seats[p.seat])], "staff_escort": "yes" if wait else ""})
+        return sorted(rows, key=lambda r: (r["release_order"], r["area"], r["seat"]))
 
     def guests_csv(self, key, priority=None):
         require(self.actor, "engineer")

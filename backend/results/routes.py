@@ -31,7 +31,7 @@ def option(w: Service, key: str):
 
 @router.get("/options/{key}/runs.csv")
 def runs_csv(w: Service, key: str):
-    return Response(w.runs_csv(key), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="ket-qua-tung-luot.csv"'})
+    return Response(w.runs_csv(key), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="run-results.csv"'})
 
 
 @router.get("/runs/{key}")

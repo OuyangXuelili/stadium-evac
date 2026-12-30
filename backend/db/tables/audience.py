@@ -63,16 +63,16 @@ class Ticket(Base):
 
 
 class TicketEvent(Base):
-    """Việc xảy ra với một vé và giờ xảy ra. quet_mat chỉ ghi là đã qua máy, không lưu ảnh hay dữ liệu khuôn mặt."""
+    """Việc xảy ra với một vé và giờ xảy ra. face_scan chỉ ghi là đã qua máy, không lưu ảnh hay dữ liệu khuôn mặt."""
     __tablename__ = "ticket_event"
     __table_args__ = (
         ForeignKeyConstraint(["headcount_id", "number"], ["ticket.headcount_id", "ticket.number"], name="fk_event_ticket"),
-        CheckConstraint("kind IN ('quet_ve', 'quet_mat', 'vao_ghe', 'roi_ghe')", name="ck_event_kind"),
+        CheckConstraint("kind IN ('ticket_scan', 'face_scan', 'seat_enter', 'seat_leave')", name="ck_event_kind"),
         CheckConstraint("at >= 0 AND at < 2880", name="ck_event_at"))
     headcount_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     number: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     at: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)  # phút tính từ 0 giờ ngày diễn ra trận; quá nửa đêm thì từ 1440
-    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12), primary_key=True)
 
 
 class CameraCount(Base):
@@ -152,9 +152,9 @@ class Intake(Base):
 class IntakeRow(Base):
     """Bản mới nhất của mỗi vé, mỗi sự kiện, mỗi khoảng đếm. Mã vé đã băm."""
     __tablename__ = "intake_row"
-    __table_args__ = (CheckConstraint("kind IN ('ve', 'su_kien', 'camera')", name="ck_intake_kind"),)
+    __table_args__ = (CheckConstraint("kind IN ('tickets', 'events', 'camera')", name="ck_intake_kind"),)
     intake_id: Mapped[str] = mapped_column(String(32), ForeignKey("intake.id"), primary_key=True)
     kind: Mapped[str] = mapped_column(String(10), primary_key=True)
     key: Mapped[str] = mapped_column(String(200), primary_key=True)
     body: Mapped[dict] = mapped_column(JSON)
-    updated: Mapped[float] = mapped_column(Float)  # cap_nhat của nơi gửi, không có thì lấy lúc nhận
+    updated: Mapped[float] = mapped_column(Float)  # updated_at của nơi gửi, không có thì lấy lúc nhận

@@ -65,7 +65,7 @@ def test_large_gap_needs_a_person(stand):
 
 
 def test_missing_sources(stand):
-    ticket = table("tickets", "A,1,1,1,nguoi_lon,,", "B,1,1,2,tre_em,,A", "C,1,1,3,nguoi_gia,xe_lan,")
+    ticket = table("tickets", "A,1,1,1,adult,,", "B,1,1,2,child,,A", "C,1,1,3,older,wheelchair,")
     found = counting.count(stand, ticket, None, None)
     assert found["chosen"] == "tickets" and len(found["notes"]) == 2
     people = settle(stand, found)
@@ -76,7 +76,7 @@ def test_missing_sources(stand):
 
 
 @pytest.mark.parametrize("line", [
-    "A,9,1,1,nguoi_lon,,", "A,1,1,1,nguoi_la,,", "A,1,1,1,nguoi_lon,,Z", ",1,1,1,nguoi_lon,,", "A,mot,1,1,nguoi_lon,,"])
+    "A,9,1,1,adult,,", "A,1,1,1,nguoi_la,,", "A,1,1,1,adult,,Z", ",1,1,1,adult,,", "A,mot,1,1,adult,,"])
 def test_bad_tickets(stand, line):
     with pytest.raises(Exception) as e:
         counting.count(stand, table("tickets", line), None, None)
@@ -95,9 +95,9 @@ def test_verdict():
 
 def test_from_count_to_support_sheet(client, product):  # noqa: F811
     assert product["layout"]["tunnels"] and product["blocks"] == 3 and product["rows"] == 3
-    assert client.get("headcounts/sample/tickets.csv").text.startswith("\ufeffma_ve")
-    files = {"tickets": table("tickets", "A,1,1,1,nguoi_lon,,", "B,1,1,2,nguoi_lon,di_kem,A", "C,1,1,3,nguoi_gia,xe_lan,",
-                              "D,2,1,1,nguoi_tre,,", "E,3,2,1,nguoi_lon,di_kem,"),
+    assert client.get("headcounts/sample/tickets.csv").text.startswith("\ufeffticket_id")
+    files = {"tickets": table("tickets", "A,1,1,1,adult,,", "B,1,1,2,adult,assisted,A", "C,1,1,3,older,wheelchair,",
+                              "D,2,1,1,young,,", "E,3,2,1,adult,assisted,"),
              "camera": table("camera", "19:30,1,3,0", "19:30,2,1,0")}
     head = client.post("headcounts", data={"name": "Trận thử", "source": "files"}, files=files).json()
     assert head["chosen"] is None and head["total"] is None

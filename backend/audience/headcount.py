@@ -17,18 +17,18 @@ from evac.wheelchair import places
 
 TOLERANCE = 0.05
 MAX_CSV = 2 * 1024 * 1024
-KINDS = {"nguoi_lon": "adult", "nguoi_tre": "young", "nguoi_gia": "older", "tre_em": "child"}
-NEEDS = {"": None, "di_kem": "assisted", "xe_lan": "wheelchair"}
+KINDS = ("adult", "young", "older", "child")  # nhóm tuổi ghi trên vé
+NEEDS = ("", "assisted", "wheelchair")
 FILES = {
-    "tickets": ("vé", ("ma_ve", "khoi", "hang", "ghe", "loai_ve", "ho_tro", "ma_ve_di_kem")),
-    "gate": ("quét cổng", ("ma_ve", "cong", "gio")),
-    "camera": ("camera", ("gio", "loi_ra", "vao", "ra")),
-    "events": ("sự kiện", ("ma_ve", "su_kien", "gio")),
+    "tickets": ("vé", ("ticket_id", "block", "row", "seat_number", "age_group", "support", "companion_ticket_id")),
+    "gate": ("quét cổng", ("ticket_id", "gate", "time")),
+    "camera": ("camera", ("time", "exit_id", "count_in", "count_out")),
+    "events": ("sự kiện", ("ticket_id", "event_type", "time")),
 }
-EVENTS = ("quet_ve", "quet_mat", "vao_ghe", "roi_ghe")  # cũng là thứ tự trong cùng một phút
+EVENTS = ("ticket_scan", "face_scan", "seat_enter", "seat_leave")  # cũng là thứ tự trong cùng một phút
 
 
-CLASSES = ("vip", "thuong", "xe_lan")
+CLASSES = ("vip", "standard", "wheelchair")
 CLOCK = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 SHOWN = 5  # số lỗi ghi trong câu báo; danh sách đủ nằm ở Rejected.issues
 
@@ -77,13 +77,13 @@ def number(text: str) -> int | None:
 
 def read_tickets(stand: Stand, data: bytes, issues: list[dict], classes: list[str] | None = None) -> dict[str, dict]:
     """{mã vé: {seat, group, mate}}. mate là mã vé của người đi cùng. Dòng sai thì ghi vào issues.
-    classes: loại chỗ của từng ghế, để bắt vé bán sai khu khi file có cột hang_ve."""
+    classes: loại chỗ của từng ghế, để bắt vé bán sai khu khi file có cột seat_class."""
     place = {label: i for i, label in enumerate(seat_labels(stand))}
     tickets, used, lines = {}, {}, {}
-    for n, r in enumerate(rows("tickets", data, ("hang_ve",)), 2):
+    for n, r in enumerate(rows("tickets", data, ("seat_class",)), 2):
         found = []
-        key = tuple(number(r[c]) for c in ("khoi", "hang", "ghe"))
-        seat, code, sold_as = place.get(key), r["ma_ve"], r.get("hang_ve")
+        key = tuple(number(r[c]) for c in ("block", "row", "seat_number"))
+        seat, code, sold_as = place.get(key), r["ticket_id"], r.get("seat_class")
         if None in key:
             found.append("khối, hàng, ghế phải là số nguyên")
         elif seat is None:
@@ -94,10 +94,10 @@ def read_tickets(stand: Stand, data: bytes, issues: list[dict], classes: list[st
             found.append("thiếu mã vé")
         elif code in lines:
             found.append(f"mã vé đã có ở dòng {lines[code]}")
-        if r["loai_ve"] not in KINDS:
-            found.append(f"loại vé “{r['loai_ve']}” không đúng")
-        if r["ho_tro"] not in NEEDS:
-            found.append(f"loại hỗ trợ “{r['ho_tro']}” không đúng")
+        if r["age_group"] not in KINDS:
+            found.append(f"loại vé “{r['age_group']}” không đúng")
+        if r["support"] not in NEEDS:
+            found.append(f"loại hỗ trợ “{r['support']}” không đúng")
         if sold_as and sold_as not in CLASSES:
             found.append(f"hạng vé “{sold_as}” không đúng")
         elif sold_as and classes and seat is not None and sold_as != classes[seat]:
@@ -108,7 +108,7 @@ def read_tickets(stand: Stand, data: bytes, issues: list[dict], classes: list[st
         if code:
             lines.setdefault(code, n)
         if not found:
-            tickets[code] = {"seat": seat, "group": NEEDS[r["ho_tro"]] or KINDS[r["loai_ve"]], "mate": r["ma_ve_di_kem"] or None}
+            tickets[code] = {"seat": seat, "group": r["support"] or r["age_group"], "mate": r["companion_ticket_id"] or None}
     for code, t in list(tickets.items()):
         if not t["mate"]:
             continue
@@ -136,11 +136,11 @@ def read_gate(data: bytes, issues: list[dict]) -> tuple[dict[str, tuple], int]:
     """({mã vé: (cổng, phút) của lần quét đầu tiên}, số vé bị quét nhiều lần)."""
     gates, times = {}, Counter()
     for n, r in enumerate(rows("gate", data), 2):
-        if not r["ma_ve"] or not CLOCK.fullmatch(r["gio"]) or len(r["cong"]) > 20:
+        if not r["ticket_id"] or not CLOCK.fullmatch(r["time"]) or len(r["gate"]) > 20:
             issues.append({"file": "gate", "line": n, "message": "thiếu mã vé, tên cổng quá dài hoặc giờ không theo dạng 18:05"})
             continue
-        gates.setdefault(r["ma_ve"], (r["cong"] or None, minute(r["gio"])))
-        times[r["ma_ve"]] += 1
+        gates.setdefault(r["ticket_id"], (r["gate"] or None, minute(r["time"])))
+        times[r["ticket_id"]] += 1
     return gates, sum(n > 1 for n in times.values())
 
 
@@ -148,10 +148,10 @@ def read_events(data: bytes, issues: list[dict], entered: dict[str, int]) -> dic
     """{mã vé: [(phút, sự kiện)]} theo thứ tự giờ. entered: phút quét ở cổng, để bắt người ngồi vào ghế trước khi vào sân."""
     found = {}
     for n, r in enumerate(rows("events", data), 2):
-        if not r["ma_ve"] or r["su_kien"] not in EVENTS or not CLOCK.fullmatch(r["gio"]):
+        if not r["ticket_id"] or r["event_type"] not in EVENTS or not CLOCK.fullmatch(r["time"]):
             issues.append({"file": "events", "line": n, "message": "thiếu mã vé, tên sự kiện không đúng hoặc giờ không theo dạng 18:05"})
             continue
-        found.setdefault(r["ma_ve"], []).append((minute(r["gio"]), EVENTS.index(r["su_kien"]), n))
+        found.setdefault(r["ticket_id"], []).append((minute(r["time"]), EVENTS.index(r["event_type"]), n))
     for code, seen in found.items():
         seen.sort()
         came = min([at for at, k, _ in seen if k < 2] + ([entered[code]] if code in entered else []), default=None)
@@ -178,18 +178,18 @@ def read_camera(stand: Stand, data: bytes, issues: list[dict]) -> list[dict]:
     """Số vào, ra ở từng lối trong từng khoảng giờ."""
     table, seen = [], {}
     for n, r in enumerate(rows("camera", data), 2):
-        key, into, out = (r["gio"], r["loi_ra"]), number(r["vao"]), number(r["ra"])
-        if not CLOCK.fullmatch(r["gio"]):
+        key, into, out = (r["time"], r["exit_id"]), number(r["count_in"]), number(r["count_out"])
+        if not CLOCK.fullmatch(r["time"]):
             message = "giờ không theo dạng 19:30"
-        elif r["loi_ra"] not in stand.exits:
-            message = f"không có lối ra “{r['loi_ra']}”"
+        elif r["exit_id"] not in stand.exits:
+            message = f"không có lối ra “{r['exit_id']}”"
         elif into is None or out is None:
             message = "số vào, số ra phải là số nguyên từ 0 trở lên"
         elif key in seen:
             message = f"trùng giờ và lối ra với dòng {seen[key]}"
         else:
             seen[key] = n
-            table.append({"at": r["gio"], "door": r["loi_ra"], "count_in": into, "count_out": out})
+            table.append({"at": r["time"], "door": r["exit_id"], "count_in": into, "count_out": out})
             continue
         issues.append({"file": "camera", "line": n, "message": message})
     return table
@@ -238,12 +238,12 @@ def compare(stand: Stand, table: list[dict], counts: list[dict], notes: list[str
 
 
 def anonymous(sold: dict[str, dict], gates: dict[str, tuple] | None, happened: dict[str, list] | None = None) -> list[dict]:
-    """Thay mã vé bằng số thứ tự, để không lưu mã vé. Lượt quét ở cổng cũng thành một sự kiện quet_ve."""
+    """Thay mã vé bằng số thứ tự, để không lưu mã vé. Lượt quét ở cổng cũng thành một sự kiện ticket_scan."""
     order = {c: i for i, c in enumerate(sold)}
     known, gates, happened = gates is not None or happened is not None, gates or {}, happened or {}
     return [{"number": order[c], "seat": t["seat"], "group": t["group"], "mate": order.get(t["mate"]),
              "scanned": not known or c in gates or c in happened, "gate": gates.get(c, (None,))[0],
-             "events": sorted({*happened.get(c, []), *([(gates[c][1], "quet_ve")] if c in gates else [])})} for c, t in sold.items()]
+             "events": sorted({*happened.get(c, []), *([(gates[c][1], "ticket_scan")] if c in gates else [])})} for c, t in sold.items()]
 
 
 def settle(stand: Stand, tickets: list[dict], target: int | None, seed: int = 1) -> list[dict]:
@@ -274,7 +274,7 @@ def mix(stand: Stand, counts: dict[str, int], fill: bool = False, classes: list[
     if set(counts) - set(GROUPS) or any(n < 0 for n in counts.values()):
         bad("Nhóm người không đúng hoặc số người âm")
     counts = {g: counts.get(g, 0) for g in GROUPS}
-    chair_seats = {i for i, c in enumerate(classes or []) if c == "xe_lan"}
+    chair_seats = {i for i, c in enumerate(classes or []) if c == "wheelchair"}
     normal = [i for i in range(len(stand.seats)) if i not in chair_seats]
     if fill:
         rest = len(normal) - sum(n for g, n in counts.items() if g != "wheelchair")
@@ -352,9 +352,8 @@ def sample(stand: Stand, wrong_camera: bool = False, classes: list[str] | None =
     labels, total = seat_labels(stand), len(stand.seats)
     seats = sorted(rng.sample(range(total), round(total * 0.97)))
     code = {s: f"V{n:05}" for n, s in enumerate(seats, 1)}
-    ticket_type = {v: k for k, v in KINDS.items()}
-    ve = [[code[p.seat], *labels[p.seat], ticket_type.get(p.group, "nguoi_lon"),
-           "di_kem" if p.group == "assisted" else "", code.get(p.mate, ""), *([classes[p.seat]] if classes else [])] for p in by_share(stand, seats, 2026)]
+    ve = [[code[p.seat], *labels[p.seat], p.group if p.group in KINDS else "adult",
+           "assisted" if p.group == "assisted" else "", code.get(p.mate, ""), *([classes[p.seat]] if classes else [])] for p in by_share(stand, seats, 2026)]
     late = {v[0] for v in rng.sample([v for v in ve if not v[6]], round(len(ve) * 0.03))}
     came = [v for v in ve if v[0] not in late]
     quet = [[v[0], f"C{rng.randint(1, 4)}", f"{18 + m // 60}:{m % 60:02}"] for v in came for m in [rng.randint(0, 89)]]
@@ -369,19 +368,19 @@ def sample(stand: Stand, wrong_camera: bool = False, classes: list[str] | None =
     came_at = {q[0]: minute(q[2]) for q in quet}
     for v in came:
         mate = v[6] if v[6] in came_at else None
-        log += [[v[0], "quet_mat", clock(came_at[v[0]])]]
+        log += [[v[0], "face_scan", clock(came_at[v[0]])]]
         if mate and mate < v[0]:
             continue  # đã ghi cùng người kia
         pair, sit = [v[0], *([mate] if mate else [])], max(came_at[c] for c in (v[0], mate or v[0])) + life.randint(3, 12)
-        steps = [("vao_ghe", sit)]
+        steps = [("seat_enter", sit)]
         if life.random() < 0.08:
             gone = 20 * 60 + 15 + life.randint(0, 5)
-            steps += [("roi_ghe", gone), ("vao_ghe", gone + life.randint(8, 15))]
+            steps += [("seat_leave", gone), ("seat_enter", gone + life.randint(8, 15))]
         log += [[c, kind, clock(at)] for c in pair for kind, at in steps]
 
     def table(kind, data, extra=()):
         out = io.StringIO()
         csv.writer(out, lineterminator="\r\n").writerows([(*FILES[kind][1], *extra), *data])
         return ("\ufeff" + out.getvalue()).encode()
-    return {"tickets": table("tickets", ve, ("hang_ve",) if classes else ()), "gate": table("gate", quet), "camera": table("camera", camera),
+    return {"tickets": table("tickets", ve, ("seat_class",) if classes else ()), "gate": table("gate", quet), "camera": table("camera", camera),
             "events": table("events", log)}

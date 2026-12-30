@@ -37,40 +37,40 @@ class Row(BaseModel):
 
 class TicketRow(Row):
     """Một vé đã bán. Hai người đi cùng phải nằm trong cùng một lượt gửi."""
-    ma_ve: Code
-    khoi: Small
-    hang: Small
-    ghe: Small
-    loai_ve: Literal["nguoi_lon", "nguoi_tre", "nguoi_gia", "tre_em"]
-    ho_tro: Literal["", "di_kem", "xe_lan"] = ""
-    ma_ve_di_kem: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] = ""
-    hang_ve: Literal["", "vip", "thuong", "xe_lan"] = ""
+    ticket_id: Code
+    block: Small
+    row: Small
+    seat_number: Small
+    age_group: Literal["adult", "young", "older", "child"]
+    support: Literal["", "assisted", "wheelchair"] = ""
+    companion_ticket_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=64)] = ""
+    seat_class: Literal["", "vip", "standard", "wheelchair"] = ""
 
 
 class GateRow(Row):
     """Một lượt quét vé ở cổng."""
-    ma_ve: Code
-    cong: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] = ""
-    gio: Clock
+    ticket_id: Code
+    gate: Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)] = ""
+    time: Clock
 
 
 class CameraRow(Row):
-    """Số người vào và ra ở một lối trong khoảng giờ bắt đầu từ gio."""
-    gio: Clock
-    loi_ra: Annotated[str, StringConstraints(max_length=8)]
-    vao: Small
-    ra: Small
+    """Số người vào và ra ở một lối trong khoảng giờ bắt đầu từ time."""
+    time: Clock
+    exit_id: Annotated[str, StringConstraints(max_length=8)]
+    count_in: Small
+    count_out: Small
 
 
 class EventRow(Row):
     """Một sự kiện của vé: qua máy quét mặt, ngồi vào ghế, rời ghế. Không gửi ảnh hay dữ liệu khuôn mặt."""
-    ma_ve: Code
-    su_kien: Literal["quet_ve", "quet_mat", "vao_ghe", "roi_ghe"]
-    gio: Clock
+    ticket_id: Code
+    event_type: Literal["ticket_scan", "face_scan", "seat_enter", "seat_leave"]
+    time: Clock
 
 
 # Các cột làm nên một dòng. Gửi lại dòng đã có thì không tính thêm, nên thiết bị mất mạng cứ gửi lại.
-SAME = {"tickets": ("ma_ve",), "gate": ("ma_ve", "cong", "gio"), "camera": ("gio", "loi_ra"), "events": ("ma_ve", "su_kien", "gio")}
+SAME = {"tickets": ("ticket_id",), "gate": ("ticket_id", "gate", "time"), "camera": ("time", "exit_id"), "events": ("ticket_id", "event_type", "time")}
 
 
 def view(feed: Feed) -> dict:
@@ -137,12 +137,12 @@ def stored(s, feed: Feed, kind: str) -> list[FeedRow]:
 def receive(s, feed: Feed, kind: str, rows: list[Row]) -> dict:
     """Ghi các dòng mới. duplicate: đã có y hệt; conflict: đã có nhưng khác nội dung, giữ bản đến trước."""
     hide = lambda code: hmac.new(feed.salt.encode(), code.encode(), hashlib.sha256).hexdigest()[:32] if code else ""  # noqa: E731
-    bodies = [{k: hide(str(v)) if k.startswith("ma_ve") else str(v) for k, v in r.model_dump().items()} for r in rows]
+    bodies = [{k: hide(str(v)) if k.endswith("ticket_id") else str(v) for k, v in r.model_dump().items()} for r in rows]
     keys = ["|".join(b[c] for c in SAME[kind]) for b in bodies]
     version = s.get(StandVersion, feed.version_id)
     if kind == "camera":
         doors = stand_of(version.spec).exits
-        if wrong := sorted({b["loi_ra"] for b in bodies} - set(doors)):
+        if wrong := sorted({b["exit_id"] for b in bodies} - set(doors)):
             raise HTTPException(422, f"Không có lối ra {', '.join(wrong)}")
     if kind == "tickets":
         check_tickets(s, feed, version, keys, bodies)
@@ -189,18 +189,18 @@ def status(w, key: str) -> dict:
     """Số người tính tới lúc này, từ những dòng đã nhận."""
     feed = w.find(Feed, key)
     got = {k: [r.body for r in stored(w.s, feed, k)] for k in KINDS}
-    sold = {t["ma_ve"] for t in got["tickets"]}
-    scans = {g["ma_ve"] for g in got["gate"]} | {e["ma_ve"] for e in got["events"]}
+    sold = {t["ticket_id"] for t in got["tickets"]}
+    scans = {g["ticket_id"] for g in got["gate"]} | {e["ticket_id"] for e in got["events"]}
     last = {}
-    for e in sorted((e for e in got["events"] if e["su_kien"] in ("vao_ghe", "roi_ghe")), key=lambda e: e["gio"]):
-        last[e["ma_ve"]] = e["su_kien"]
+    for e in sorted((e for e in got["events"] if e["event_type"] in ("seat_enter", "seat_leave")), key=lambda e: e["time"]):
+        last[e["ticket_id"]] = e["event_type"]
     places = [v for c, v in last.items() if c in sold]
-    times = [r["gio"] for k in ("gate", "camera", "events") for r in got[k]]
+    times = [r["time"] for k in ("gate", "camera", "events") for r in got[k]]
     return view(feed) | {
         "rows": {k: len(v) for k, v in got.items()}, "latest": max(times, default=None),
         "sold": len(sold), "inside": len(scans & sold), "unknown": len(scans - sold),
-        "seated": places.count("vao_ghe"), "left": places.count("roi_ghe"),
-        "camera": sum(int(r["vao"]) - int(r["ra"]) for r in got["camera"]) if got["camera"] else None}
+        "seated": places.count("seat_enter"), "left": places.count("seat_leave"),
+        "camera": sum(int(r["count_in"]) - int(r["count_out"]) for r in got["camera"]) if got["camera"] else None}
 
 
 def settle(w, key: str, name: str) -> dict:
@@ -212,7 +212,7 @@ def settle(w, key: str, name: str) -> dict:
         raise HTTPException(422, "Chưa nhận được vé nào")
     if not got["gate"] and not got["events"]:
         raise HTTPException(422, "Chưa nhận được lượt quét nào")
-    got["gate"].sort(key=lambda r: r["gio"])  # mạng chậm có thể làm lượt quét sau tới trước
+    got["gate"].sort(key=lambda r: r["time"])  # mạng chậm có thể làm lượt quét sau tới trước
     version = w.s.get(StandVersion, feed.version_id)
     built, dropped = stand_of(version.spec), 0
     dataset.fill_seats(w.s, version)

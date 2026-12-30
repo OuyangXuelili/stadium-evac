@@ -46,40 +46,40 @@ def lan_address() -> str | None:
 
 
 def open_match(c, name: str, day: str, say=print) -> dict:
-    found = answer(c.post("dot-nhan", json={"ten": name, "ngay": day}))
-    say(f"Mã đợt:   {found['id']}\nKhóa ghi: {found['khoa_ghi']}\nKhóa đọc: {found['khoa_doc']}")
-    say(f"Các khu:  {', '.join(found['khu'])}. Nhận sự kiện từ 0 giờ ngày {found['ngay']} tới hết ngày hôm sau, giờ Việt Nam.")
+    found = answer(c.post("intakes", json={"name": name, "match_date": day}))
+    say(f"Mã đợt:   {found['id']}\nKhóa ghi: {found['write_key']}\nKhóa đọc: {found['read_key']}")
+    say(f"Các khu:  {', '.join(found['areas'])}. Nhận sự kiện từ 0 giờ ngày {found['match_date']} tới hết ngày hôm sau, giờ Việt Nam.")
     return found
 
 
 def show(c, key: str, submitted: str, say=print) -> dict:
     """Tình trạng đọc bằng khóa của đợt, giống như bên gửi nhìn thấy."""
-    found = answer(c.get(f"dot-nhan/{key}/tinh-trang", headers={"X-API-Key": submitted}))
-    say(f"{found['ve']} vé, {found['su_kien']} sự kiện, mới nhất {found['su_kien_moi_nhat'] or 'chưa có'}")
-    for k in found["theo_khu"]:
-        say(f"  khu {k['khu']}: {k['ve']} vé, {k['da_vao']} đã vào, {k['o_ghe']} ở ghế, {k['roi_ghe']} rời ghế")
-    for wrong in found["can_sua"]:
+    found = answer(c.get(f"intakes/{key}/status", headers={"X-API-Key": submitted}))
+    say(f"{found['tickets']} vé, {found['events']} sự kiện, mới nhất {found['latest_event'] or 'chưa có'}")
+    for k in found["by_area"]:
+        say(f"  khu {k['area']}: {k['tickets']} vé, {k['entered']} đã vào, {k['in_seat']} ở ghế, {k['left_seat']} rời ghế")
+    for wrong in found["must_fix"]:
         say(f"  cần sửa: {wrong}")
     return found
 
 
 def settle(c, key: str, name: str, say=print) -> list[dict]:
-    found = answer(c.post(f"dot-nhan/{key}/chot", json={"ten": name}))
-    for h in found["da_chot"]:
-        say(f"Khu {h['khu']}: " + (f"{h['total']} người, lấy theo {'camera' if h['chosen'] == 'camera' else 'vé'}" if h["chosen"] else
+    found = answer(c.post(f"intakes/{key}/headcounts", json={"name": name}))
+    for h in found["headcounts"]:
+        say(f"Khu {h['area']}: " + (f"{h['total']} người, lấy theo {'camera' if h['chosen'] == 'camera' else 'vé'}" if h["chosen"] else
             f"CHƯA CHỐT, vé {h['scanned']} và camera {h['camera']} lệch nhau quá 5%. Mở trang Khán giả của khu này để chọn nguồn"))
         for note in h["notes"]:
             say(f"  ghi chú: {note}")
-    if found["chua_co_nguoi"]:
-        say(f"Chưa có ai vào: khu {', '.join(found['chua_co_nguoi'])}")
-    return found["da_chot"]
+    if found["empty_areas"]:
+        say(f"Chưa có ai vào: khu {', '.join(found['empty_areas'])}")
+    return found["headcounts"]
 
 
 def play(c, key: str, repeats: int, say=print) -> list[str]:
     """Lập kịch bản mở hết lối cho lần chốt mới nhất của từng khu rồi xếp lượt vào hàng đợi. Trả về mã các phương án."""
     latest = {}
-    for h in answer(c.get(f"dot-nhan/{key}/chot")):  # cũ trước, mới sau
-        latest[h["khu"]] = h
+    for h in answer(c.get(f"intakes/{key}/headcounts")):  # cũ trước, mới sau
+        latest[h["area"]] = h
     if not latest:
         raise SystemExit("Đợt này chưa chốt số người, hãy chạy lệnh chot trước")
     done = []
@@ -123,9 +123,10 @@ def main():
         elif a.viec == "chay":
             play(c, a.dot, a.luot)
         elif a.viec == "khoa":
-            print(f"Khóa {'ghi' if a.loai == 'ghi' else 'đọc'} mới: {answer(c.post(f'dot-nhan/{a.dot}/khoa/{a.loai}'))[f'khoa_{a.loai}']}")
+            name, kind = {"ghi": ("ghi", "write"), "doc": ("đọc", "read")}[a.loai]
+            print(f"Khóa {name} mới: {answer(c.post(f'intakes/{a.dot}/keys/{kind}'))[f'{kind}_key']}")
         else:
-            answer(c.post(f"dot-nhan/{a.dot}/dong"))
+            answer(c.post(f"intakes/{a.dot}/close"))
             print("Đã đóng đợt nhận")
 
 

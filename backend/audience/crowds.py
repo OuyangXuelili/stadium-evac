@@ -124,8 +124,8 @@ class Crowds(Stands):
             away[r["status"]] += r["people"]
         if not people:
             raise HTTPException(422, f"Lúc {counting.clock(at)} chưa có ai ngồi ở ghế")
-        notes = [f"Lúc {counting.clock(at)}: {len(people)} người ở ghế, {away['roi_ghe']} người đã rời ghế, "
-                 f"{away['da_vao']} người vào sân nhưng chưa ngồi. Chỉ người ở ghế được đưa vào mô phỏng"]
+        notes = [f"Lúc {counting.clock(at)}: {len(people)} người ở ghế, {away['left_seat']} người đã rời ghế, "
+                 f"{away['entered']} người vào sân nhưng chưa ngồi. Chỉ người ở ghế được đưa vào mô phỏng"]
         if alone := sum(p["group"] in ("child", "assisted") and p["mate"] is None for p in people):
             notes.append(f"{alone} trẻ em hoặc người cần đi kèm đang ngồi mà không có người đi cùng ở ghế")
         new = Headcount(organization_id=self.org, version_id=item.version_id, author_id=self.actor.user_id, name=name,

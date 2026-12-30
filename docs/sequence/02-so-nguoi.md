@@ -70,12 +70,12 @@ sequenceDiagram
   participant W as Workflow
   participant B as Database
 
-  KS->>A: POST /dot-nhan (ten, ngay)
+  KS->>A: POST /intakes (name, match_date)
   A->>I: open_intake(w, name, day)
   I->>B: Intake, chỉ lưu mã băm của khóa
   I-->>KS: khóa ghi và khóa đọc, hiện một lần
   loop Suốt trận
-    M->>A: PUT hoặc POST /dot-nhan/{id}/ve, /su-kien, /camera
+    M->>A: PUT hoặc POST /intakes/{id}/tickets, /events, /camera
     A->>I: enter(s, key, submitted, write)
     I-->>A: đúng khóa, đợt còn mở
     A->>I: receive(s, item, plan, kind, rows)
@@ -83,7 +83,7 @@ sequenceDiagram
     I->>B: IntakeRow, dòng gửi sau thay dòng trước
     I-->>M: số dòng đã ghi, dòng sai kèm lý do
   end
-  KS->>A: POST /dot-nhan/{id}/chot
+  KS->>A: POST /intakes/{id}/headcounts
   A->>R: settle(w, key, name)
   R->>R: problems, timeline, pairs
   loop Từng khu

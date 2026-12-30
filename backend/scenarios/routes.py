@@ -42,7 +42,7 @@ def levels(order: str | None, head_start: float | None):
 def guests_csv(w: Service, key: str, order: str | None = None, head_start: float | None = None):
     """Danh sách khách lúc sự cố kèm mức ra và lối đề xuất. order viết như ở engine-input."""
     return Response(w.guests_csv(key, levels(order, head_start)), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="danh-sach-khach.csv"'})
+                    headers={"Content-Disposition": 'attachment; filename="guests.csv"'})
 
 
 @router.post("/scenarios/{key}/live")

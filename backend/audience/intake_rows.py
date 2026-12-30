@@ -75,12 +75,12 @@ def edited(value) -> float | None:
 
 
 COLUMNS = {
-    "ve": {"ma_ve": text(64), "khu": text(130, False), "khoi": whole, "hang": whole, "so_ghe": whole,
-           "loai_ve": one_of(*counting.KINDS), "hang_ve": one_of("", *counting.CLASSES, default=""),
-           "ho_tro": one_of(*counting.NEEDS, default=""), "ma_ve_di_kem": text(64, False),
-           "trang_thai": one_of("ban", "huy", default="ban"), "cap_nhat": edited},
-    "su_kien": {"ma_ve": text(64), "loai": one_of(*counting.EVENTS), "thoi_gian": moment, "diem": text(20, False)},
-    "camera": {"loi_ra": text(130), "tu": moment, "den": moment, "vao": whole, "ra": whole, "cap_nhat": edited},
+    "tickets": {"ticket_id": text(64), "area": text(130, False), "block": whole, "row": whole, "seat_number": whole,
+                "age_group": one_of(*counting.KINDS), "seat_class": one_of("", *counting.CLASSES, default=""),
+                "support": one_of(*counting.NEEDS, default=""), "companion_ticket_id": text(64, False),
+                "status": one_of("sold", "cancelled", default="sold"), "updated_at": edited},
+    "events": {"ticket_id": text(64), "event_type": one_of(*counting.EVENTS), "occurred_at": moment, "location": text(20, False)},
+    "camera": {"exit_id": text(130), "start_time": moment, "end_time": moment, "count_in": whole, "count_out": whole, "updated_at": edited},
 }
 
 
@@ -95,16 +95,16 @@ class Plan:
             for i, block, row, number, zone in s.execute(select(Seat.idx, Seat.block, Seat.row, Seat.number, Seat.area).where(
                     Seat.version_id == version.id).order_by(Seat.block, Seat.row, Seat.number)):
                 self.seats[block + a["shift"], row, number] = SimpleNamespace(
-                    area=a["code"], idx=i, khu=a["code"] if len(zones) == 1 else f"{a['code']} {zone}", hang_ve=zones[zone])
+                    area=a["code"], idx=i, zone=a["code"] if len(zones) == 1 else f"{a['code']} {zone}", seat_class=zones[zone])
             for door in stand_of(version.spec).exits:
                 self.doors[f"{a['code']}-{door}"] = (a["code"], door)
 
     def report(self) -> dict:
-        """Danh sách ghế và lối ra chuẩn, để nơi gửi nạp vào bảng khu và ghe."""
-        sizes = Counter((s.khu, s.hang_ve) for s in self.seats.values())
-        return {"khu": [{"ten": k, "hang_ve": h, "tong_ghe": n} for (k, h), n in sizes.items()],
-                "ghe": [{"khu": s.khu, "hang_ve": s.hang_ve, "khoi": b, "hang": r, "so_ghe": n} for (b, r, n), s in self.seats.items()],
-                "loi_ra": [{"loi_ra": d, "khu": a} for d, (a, _) in self.doors.items()]}
+        """Danh sách ghế và lối ra chuẩn, để nơi gửi nạp vào bảng areas và seats."""
+        sizes = Counter((s.zone, s.seat_class) for s in self.seats.values())
+        return {"areas": [{"name": k, "seat_class": h, "seat_count": n} for (k, h), n in sizes.items()],
+                "seats": [{"area": s.zone, "seat_class": s.seat_class, "block": b, "row": r, "seat_number": n} for (b, r, n), s in self.seats.items()],
+                "exits": [{"exit_id": d, "area": a} for d, (a, _) in self.doors.items()]}
 
 
 def day_start(item: Intake) -> datetime:
@@ -119,15 +119,15 @@ def clean(item: Intake, plan: Plan, kind: str, raw: dict) -> tuple[str, dict, fl
     """Một dòng thô thành (khóa, nội dung lưu, giờ cập nhật). Sai thì báo mọi ô sai của dòng đó."""
     row, wrong = {}, []
     columns = COLUMNS[kind]
-    if kind == "ve" and raw.get("trang_thai") == "huy":  # hủy vé chỉ cần mã vé
-        columns = {c: columns[c] for c in ("ma_ve", "trang_thai", "cap_nhat")}
+    if kind == "tickets" and raw.get("status") == "cancelled":  # hủy vé chỉ cần mã vé
+        columns = {c: columns[c] for c in ("ticket_id", "status", "updated_at")}
     for name, read in columns.items():
         try:
             row[name] = read(raw.get(name))
         except ValueError as e:
             wrong.append((name, str(e)))
     first, last = day_start(item), day_start(item) + timedelta(days=DAYS)
-    for name in ("thoi_gian", "tu", "den"):
+    for name in ("occurred_at", "start_time", "end_time"):
         if name in row and not first <= row[name] < last:
             wrong.append((name, f"“{raw[name]}” ngoài thời gian của trận, đợt này nhận từ {first:%d/%m/%Y} tới hết ngày hôm sau, giờ Việt Nam"))
     if wrong:
@@ -135,27 +135,27 @@ def clean(item: Intake, plan: Plan, kind: str, raw: dict) -> tuple[str, dict, fl
 
     def hide(code):
         return hmac.new(item.salt.encode(), code.encode(), hashlib.sha256).hexdigest()[:32] if code else ""
-    if kind == "ve":
-        if row["trang_thai"] == "huy":
-            return hide(row["ma_ve"]), {"huy": True}, row["cap_nhat"]
-        seat = plan.seats.get((row["khoi"], row["hang"], row["so_ghe"]))
+    if kind == "tickets":
+        if row["status"] == "cancelled":
+            return hide(row["ticket_id"]), {"cancelled": True}, row["updated_at"]
+        seat = plan.seats.get((row["block"], row["row"], row["seat_number"]))
         if seat is None:
-            raise Wrong([("so_ghe", f"không có ghế khối {row['khoi']}, hàng {row['hang']}, ghế {row['so_ghe']}")])
-        if row["khu"] not in ("", seat.khu):
-            raise Wrong([("khu", f"ghế này thuộc khu {seat.khu}, không phải {row['khu']}")])
-        if row["hang_ve"] not in ("", seat.hang_ve):
-            raise Wrong([("hang_ve", f"vé hạng {row['hang_ve']} nhưng ghế thuộc hạng {seat.hang_ve}")])
-        return hide(row["ma_ve"]), {k: row[k] for k in ("khoi", "hang", "so_ghe", "loai_ve", "ho_tro")} | {
-            "di_kem": hide(row["ma_ve_di_kem"])}, row["cap_nhat"]
+            raise Wrong([("seat_number", f"không có ghế khối {row['block']}, hàng {row['row']}, ghế {row['seat_number']}")])
+        if row["area"] not in ("", seat.zone):
+            raise Wrong([("area", f"ghế này thuộc khu {seat.zone}, không phải {row['area']}")])
+        if row["seat_class"] not in ("", seat.seat_class):
+            raise Wrong([("seat_class", f"vé hạng {row['seat_class']} nhưng ghế thuộc hạng {seat.seat_class}")])
+        return hide(row["ticket_id"]), {k: row[k] for k in ("block", "row", "seat_number", "age_group", "support")} | {
+            "companion_ticket_id": hide(row["companion_ticket_id"])}, row["updated_at"]
     stamp = {k: v.isoformat(timespec="microseconds") for k, v in row.items() if isinstance(v, datetime)}
-    if kind == "su_kien":
-        body = {"ve": hide(row["ma_ve"]), "loai": row["loai"], "diem": row["diem"]} | stamp
-        return f"{body['ve']}|{body['loai']}|{body['thoi_gian']}", body, None
-    if row["loi_ra"] not in plan.doors:
-        raise Wrong([("loi_ra", f"không có lối ra {row['loi_ra']}, chỉ có: {', '.join(plan.doors)}")])
-    if row["den"] <= row["tu"]:
-        raise Wrong([("den", "phải sau giờ ở cột tu")])
-    return f"{row['loi_ra']}|{stamp['tu']}", {k: row[k] for k in ("loi_ra", "vao", "ra")} | stamp, row["cap_nhat"]
+    if kind == "events":
+        body = {"ticket_id": hide(row["ticket_id"]), "event_type": row["event_type"], "location": row["location"]} | stamp
+        return f"{body['ticket_id']}|{body['event_type']}|{body['occurred_at']}", body, None
+    if row["exit_id"] not in plan.doors:
+        raise Wrong([("exit_id", f"không có lối ra {row['exit_id']}, chỉ có: {', '.join(plan.doors)}")])
+    if row["end_time"] <= row["start_time"]:
+        raise Wrong([("end_time", "phải sau giờ ở cột start_time")])
+    return f"{row['exit_id']}|{stamp['start_time']}", {k: row[k] for k in ("exit_id", "count_in", "count_out")} | stamp, row["updated_at"]
 
 
 class Wrong(ValueError):

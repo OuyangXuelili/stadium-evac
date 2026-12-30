@@ -1,7 +1,7 @@
 """Nap khan dai cua san pham tu file cau hinh: python -m scripts.load_stand <file .json>
 
 File gom: venue, name, drawing (duong dan DXF hoac file .json mo ta cau thang giua hang ghe, tinh tu cho dat file), facts (limit tinh bang giay,
-limit_source, design_seats, source, url, notes), areas neu co chia khu: [{"name", "class": vip | thuong | xe_lan,
+limit_source, design_seats, source, url, notes), areas neu co chia khu: [{"name", "class": vip | standard | wheelchair,
 "blocks": [1, 2], "rows": [1, 3], "doors": ["1"], "step_free": false, "time_limit": 360}],
 bays neu dat khoang xe lan (chi cho ban ve DXF, xem evac/wheelchair.py): ghe trong khoang bi bo khoi mat bang.
 old_names: cac ten cu cua khu nay, de doi ten ma khong tao khu moi.

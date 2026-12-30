@@ -68,7 +68,7 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
   const { data: heads, error: noHeads, reload: reloadHeads } = useLoad<Headcount[]>('/headcounts')
   const { data: items, reload: reloadItems } = useLoad<ScenarioRow[]>('/scenarios')
   const { data: tier, error: noTier } = useLoad<WholeTier>('/product/tier')
-  const { data: intakes } = useLoad<Intake[]>('/dot-nhan')
+  const { data: intakes } = useLoad<Intake[]>('/intakes')
   // số vừa lấy chưa kịp có trong danh sách tải lại, giữ nó để không lùi về số khác
   const [taken, setTaken] = useState<Headcount>()
   const usable = [...(taken && draft.head === taken.id && !heads?.some((h) => h.id === taken.id) ? [taken] : []), ...heads ?? []].filter((h) => !h.stale)
