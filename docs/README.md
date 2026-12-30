@@ -15,6 +15,7 @@ Chọn theo việc bạn cần. Chưa biết gì về dự án thì đọc hai t
 | Trang | Trả lời câu hỏi |
 |---|---|
 | [Data flow kỹ thuật](data-flow-ky-thuat.md) | Hàm nào xử lý, bảng nào lưu, đọc code bắt đầu từ đâu? |
+| [Sequence của backend](sequence/README.md) | Từng luồng nghiệp vụ gọi hàm nào theo thứ tự nào, class nào là gì ngoài đời, còn hạn chế gì? |
 | [Bảng file code](doc-code.md) | Mỗi file làm gì, nhận gì, trả gì? |
 | [Kiến trúc kỹ thuật](kien-truc-ky-thuat.md) | Dùng công nghệ gì, vì sao chọn, lỗi thì xử lý thế nào? |
 | [Cấu hình máy](cau-hinh-may.md) | Cần máy mạnh cỡ nào, một lượt chạy bao lâu? |

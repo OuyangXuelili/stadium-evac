@@ -10,9 +10,11 @@ from .audience import PARAMS, Person, by_share
 from .core import DT, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
 from .core import run as run_place
 from .from_stand import to_place
+from .hotspots import row_levels
 from .fire import Escape, Fire
 from .incident import Guide, Incident
 from .rerouting import choose_doors
+from .several import Several, part_of
 from .signs import guide_wells
 from .squeezing import JAM_TIME
 from .stand import Stand
@@ -27,13 +29,13 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
         time_gap: float = TIME_GAP, react: bool = True, stall: float = 90,
         wall: float = WALL_PUSH, dt: float = DT, plan: dict[str, str] | None = None,
         people: int | None = None, audience: list[Person] | None = None,
-        scale: float = SCALE, incident: Incident | Fire | None = None,
+        scale: float = SCALE, incident: Incident | Fire | list[Incident | Fire] | None = None,
         params: dict | None = None, way: str = "len", chair_speed: float | None = None, chairs: int | None = None,
         on_progress: Callable[[float, int], None] | None = None) -> Result:
     """plan: {khu: cửa} theo phiếu phân luồng; khu không có trong phiếu đi cửa gần nhất.
     people: số khán giả, chọn ngẫu nhiên trong các ghế; bỏ trống = kín ghế.
     audience: danh sách khán giả có nhóm và người đi cùng, thay cho people.
-    incident: vật rơi chặn một khoảng lối bậc, hoặc vùng cháy, lúc đang chạy.
+    incident: vật rơi chặn một khoảng lối bậc, hoặc vùng cháy, lúc đang chạy. Nhiều chỗ thì đưa danh sách.
     params, way: xem to_place.
     chair_speed: mọi xe lăn đi đúng tốc độ này, bỏ trống thì rút theo tài liệu.
     chairs: số xe lăn có mặt, bỏ trống thì đầy khoang.
@@ -54,7 +56,9 @@ def run(stand: Stand, open_exits: list[str], out: Path, reroute: bool = False,
     if stand.bays:
         place = add_chairs(place, stand, seed, chair_speed, chairs)
     guide = None
-    if isinstance(incident, Fire):
+    if isinstance(incident, list):
+        guide = Several(place, [part_of(stand, h) for h in incident], [float(v) for v in row_levels(stand)], np.random.default_rng(seed + 10_000))
+    elif isinstance(incident, Fire):
         guide = Escape(stand, incident, place)
     elif incident and stand.wells:
         guide = guide_wells(stand, incident, place, np.random.default_rng(seed + 10_000))

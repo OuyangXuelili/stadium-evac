@@ -126,7 +126,8 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
 
     floor, companions = Floor(w, bool(incident)), Companions(w, notes["pairs"])
     squeezing, passing, blocking = Squeezing(w, jam), Passing(w), Blocking(w, incident)
-    exposure = Exposure(w, incident and incident.area, getattr(incident, "air", None))
+    air = getattr(incident, "air", None)
+    exposure = Exposure(w, getattr(incident, "sources", None) or ([(incident.area, air)] if air else []))
     total, switched, next_change = len(who), blocking.switched, REROUTE_EVERY
     left, last_progress = crowd.count, 0.0
     while crowd.count > len(blocking.cut_off) and crowd.time < limit:
@@ -159,7 +160,9 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
     if incident:
         notes["hit"] = sorted(hit)  # đã nằm trong stuck, ghi riêng để không lẫn với chỗ ùn
         notes["incident"] = incident.report() | {"hit": len(hit), "cut_off": len(blocking.cut_off), "rerouted": len(switched)}
-        if exposure.air:
+        for stage, n in zip(notes["incident"].get("stages", []), blocking.hits):
+            stage["hit"] = n
+        if exposure.sources:
             notes["incident"]["exposure"] = exposure.report()
             notes["down"] = sorted(down)
     notes["goal"] = w.target

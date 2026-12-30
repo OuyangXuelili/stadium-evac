@@ -8,9 +8,9 @@ from collections import Counter
 import pytest
 
 import db
-from services import ask
-from services.simulation import CORE
-from services.workflow import Workflow
+from agent import ask
+from runs.request import CORE
+from workflow import Workflow
 
 from .test_api import client, engineer, login  # noqa: F401
 from .test_product import product  # noqa: F401
@@ -55,12 +55,12 @@ def truth(client, product, quiet):  # noqa: F811
     finish(few["id"], NEAREST[:3])
     read = lambda k: list(csv.DictReader(io.StringIO(files[k].decode("utf-8-sig"))))  # noqa: E731
     state = {}
-    for e in sorted(read("events"), key=lambda e: e["gio"]):
-        if e["gio"] <= "20:20" and e["su_kien"] in ("vao_ghe", "roi_ghe"):
-            state[e["ma_ve"]] = e["su_kien"]
+    for e in sorted(read("events"), key=lambda e: e["time"]):
+        if e["time"] <= "20:20" and e["event_type"] in ("seat_enter", "seat_leave"):
+            state[e["ticket_id"]] = e["event_type"]
     seats = len(product["layout"]["seats"])
     guests = list(csv.DictReader(io.StringIO(client.get(f"scenarios/{closed}/guests.csv").content.decode("utf-8-sig"))))
-    return {"exits": exits, "seats": seats, "sold": len(read("tickets")), "in": len({r["ma_ve"] for r in read("gate")}),
+    return {"exits": exits, "seats": seats, "sold": len(read("tickets")), "in": len({r["ticket_id"] for r in read("gate")}),
             "camera": match["camera"], "here": Counter(state.values()), "guests": guests, "match": match}
 
 
@@ -81,10 +81,10 @@ QUESTIONS = [
     ("Kịch bản Cháy mất bao lâu?", "result", {"scenario": "Cháy"}, lambda r: r["about"], lambda t: "chưa có"),
     ("Ngày thường ùn ở đâu, xếp hàng dài nhất bao nhiêu người?", "crowding", {"scenario": "Ngày thường"}, lambda r: r["places"][0]["longest_queue_people"], lambda t: 9),
     ("Trận bán bao nhiêu vé, bao nhiêu người đã vào?", "audience", {"name": "Trận"}, lambda r: (r["sold"], r["scanned"], r["camera"]), lambda t: (t["sold"], t["in"], t["camera"])),
-    ("Lúc 20:20 bao nhiêu người ở ghế, bao nhiêu đã rời ghế?", "audience_at", {"name": "Trận", "at": "20:20"}, lambda r: (r["in_seat"], r["left_seat"]), lambda t: (t["here"]["vao_ghe"], t["here"]["roi_ghe"])),
+    ("Lúc 20:20 bao nhiêu người ở ghế, bao nhiêu đã rời ghế?", "audience_at", {"name": "Trận", "at": "20:20"}, lambda r: (r["in_seat"], r["left_seat"]), lambda t: (t["here"]["seat_enter"], t["here"]["seat_leave"])),
     ("Lúc 20:20 của lần chốt Kín có ai ở ghế?", "audience_at", {"name": "Kín", "at": "20:20"}, lambda r: r["about"], lambda t: "chưa có"),
     ("Chặn một lối thì mỗi lối còn lại nhận bao nhiêu người?", "exits", {"scenario": "Chặn một lối"}, lambda r: (r["by_exit"], r["need_staff"]),
-     lambda t: (dict(Counter(g["loi_de_xuat"] for g in t["guests"] if not g["nhan_vien_dua"])), sum(g["nhan_vien_dua"] == "co" for g in t["guests"]))),
+     lambda t: (dict(Counter(g["suggested_exit"] for g in t["guests"] if not g["staff_escort"])), sum(g["staff_escort"] == "yes" for g in t["guests"]))),
     ("Tạo giúp kịch bản chặn lối cuối với khán giả của Trận", "draft", {"name": "Thử", "audience": "Trận", "blocked": "CUOI"}, lambda r: (r["needs_confirmation"], r["scenario"]["blocked"]), lambda t: (True, t["exits"][-1:])),
     ("Tạo giúp kịch bản chặn lối Z9", "draft", {"name": "Thử", "audience": "Trận", "blocked": ["Z9"]}, lambda r: r["about"], lambda t: "chưa có"),
 ]
@@ -113,11 +113,11 @@ def test_guest_list_matches_the_engine(client, truth, product):  # noqa: F811
     key = next(s["id"] for s in client.get("scenarios").json() if s["name"] == "Chặn một lối")
     packed = client.get(f"scenarios/{key}/engine-input").json()
     assert len(rows) == len(packed["audience"]) + len(packed["waiting"]) == truth["match"]["total"]
-    assert len({r["ghe"] for r in rows}) == len(rows) and truth["exits"][0] not in {r["loi_de_xuat"] for r in rows}
+    assert len({r["seat"] for r in rows}) == len(rows) and truth["exits"][0] not in {r["suggested_exit"] for r in rows}
     order = "?order=khuyet_tat&head_start=30"
     ranked = list(csv.DictReader(io.StringIO(client.get(f"scenarios/{key}/guests.csv{order}").content.decode("utf-8-sig"))))
-    level = {r["ghe"]: r["muc_ra"] for r in ranked}
-    assert set(level.values()) == {"1", "2"} and all(level[r["di_cung_ghe"]] == r["muc_ra"] for r in ranked if r["di_cung_ghe"])
-    assert all(r["muc_ra"] == "1" for r in ranked if r["nhom"] in ("assisted", "wheelchair"))
+    level = {r["seat"]: r["release_order"] for r in ranked}
+    assert set(level.values()) == {"1", "2"} and all(level[r["companion_seat"]] == r["release_order"] for r in ranked if r["companion_seat"])
+    assert all(r["release_order"] == "1" for r in ranked if r["group"] in ("assisted", "wheelchair"))
     login(client, "viewer")
     assert client.get(f"scenarios/{key}/guests.csv").status_code == 403

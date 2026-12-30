@@ -11,7 +11,9 @@ Giả định: khói đều nhau trong khoảng `reach` mét quanh vùng cháy, 
 độ dốc khán đài. Nhiệt chỉ làm người ta quay lại sớm hơn và được đếm lại, không tính bỏng.
 Kết quả không dùng để nói khán đài an toàn hay không.
 
-Nhận: Walkers, vùng cháy, Air. Trả: ai đi chậm lại, ai không tự đi được nữa, và số liệu để báo cáo."""
+Nhiều đám cháy cùng có số: người ở chỗ khói chồng nhau thì cộng hệ số tắt và cộng liều, bức xạ của các đám cũng cộng lại.
+
+Nhận: Walkers, [(vùng cháy, Air)]. Trả: ai đi chậm lại, ai không tự đi được nữa, và số liệu để báo cáo."""
 import math
 from dataclasses import dataclass
 
@@ -87,9 +89,9 @@ def nearby(area: Polygon, point, see: float, air: Air | None, time: float) -> bo
 
 
 class Exposure:
-    def __init__(self, walkers: Walkers, area: Polygon | None, air: Air | None):
-        self.w, self.area, self.air = walkers, area, air
-        self.next = air.levels[0].at if air else math.inf
+    def __init__(self, walkers: Walkers, sources: list[tuple[Polygon, Air]]):
+        self.w, self.sources = walkers, sources
+        self.next = min((air.levels[0].at for _, air in sources), default=math.inf)
         self.dose, self.down = {}, set()
         self.in_smoke, self.dim, self.hot, self.peak = set(), set(), set(), 0.0
 
@@ -99,27 +101,34 @@ class Exposure:
         if w.crowd.time < self.next:
             return set()
         self.next += EVERY
-        level, places = self.air.now(w.crowd.time), w.crowd.places()
+        places = w.crowd.places()
         ids, spots = np.array(list(places)), shapely.points(np.array(list(places.values())).reshape(-1, 2))
-        inside = ids[shapely.distance(spots, self.area) <= level.reach] if level.reach is not None and len(ids) else []
-        smoky = {int(a) for a in inside}
-        if level.power and self.air.radiative and len(ids):
-            heat = radiation(level.power, self.air.radiative, shapely.distance(spots, self.area.centroid))
-            self.hot |= {int(a) for a in ids[heat >= PAIN]}
-            self.peak = max(self.peak, float(heat.max()))
-        rate = dose_rate(level) * EVERY
-        for a in smoky if rate else ():
-            self.dose[a] = self.dose.get(a, 0.0) + rate
-        fallen = {a for a in smoky if self.dose.get(a, 0) >= DOWN}
+        heat, rate, smoke = np.zeros(len(ids)), {}, {}
+        for area, air in self.sources:
+            level = air.now(w.crowd.time)
+            if level is None:  # đám này chưa có số ở giây này
+                continue
+            inside = ids[shapely.distance(spots, area) <= level.reach] if level.reach is not None and len(ids) else []
+            if level.power and air.radiative and len(ids):
+                heat += radiation(level.power, air.radiative, shapely.distance(spots, area.centroid))
+            more = dose_rate(level) * EVERY
+            for a in {int(a) for a in inside}:
+                if more:
+                    rate[a] = rate.get(a, 0.0) + more
+                if level.smoke:
+                    smoke[a] = smoke.get(a, 0.0) + level.smoke
+        self.hot |= {int(a) for a in ids[heat >= PAIN]}
+        self.peak = max(self.peak, float(heat.max(initial=0.0)))
+        for a, more in rate.items():
+            self.dose[a] = self.dose.get(a, 0.0) + more
+        fallen = {a for a in rate if self.dose[a] >= DOWN}
         if fallen:
             self.down |= fallen
             w.crowd.remove(fallen)
             w.forget(fallen)
-        slow = {a: slowdown(level.smoke) for a in smoky - fallen} if level.smoke else {}
-        if level.smoke:
-            self.in_smoke |= smoky
-            if sight(level.smoke) < DIM:
-                self.dim |= smoky
+        slow = {a: slowdown(k) for a, k in smoke.items() if a not in fallen}
+        self.in_smoke |= smoke.keys()
+        self.dim |= {a for a, k in smoke.items() if sight(k) < DIM}
         changed = {a for a in slow.keys() | w.hazy.keys() if slow.get(a) != w.hazy.get(a)} & places.keys() - fallen
         w.hazy = slow
         return changed

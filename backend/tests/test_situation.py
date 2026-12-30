@@ -11,11 +11,11 @@ import db
 from evac.audience import GROUPS
 from evac.drawing import stand_from
 from evac.zones import crossing, exit_choices
-from services import dataset, headcount as counting
-from services.engine_input import EngineInput
-from services.simulation import Drawing
-from services.situation import Incident, Priority, lane_of, narrow, rank
-from services.workflow import Workflow
+from audience import dataset, headcount as counting
+from scenarios.engine_input import EngineInput
+from stands.spec import Drawing
+from scenarios.situation import Incident, Priority, lane_of, narrow, rank
+from workflow import Workflow
 
 from .test_api import client, engineer, login, wait  # noqa: F401
 from .test_tunnels import tunnel_spec
@@ -23,9 +23,9 @@ from .test_wheelchair import bay_spec
 
 # 3 loi bac, moi loi 30 ghe: khoi 1 la VIP co cua rieng, hang 1 khoi 3 la xe lan co loi phang
 AREAS = [{"name": "VIP", "class": "vip", "blocks": [1], "doors": ["1"], "time_limit": 360},
-         {"name": "Xe lăn", "class": "xe_lan", "blocks": [3], "rows": [1, 1], "doors": ["3"], "step_free": True},
-         {"name": "Thường A", "class": "thuong", "blocks": [2], "doors": ["2"]},
-         {"name": "Thường B", "class": "thuong", "blocks": [3], "doors": ["3"]}]
+         {"name": "Xe lăn", "class": "wheelchair", "blocks": [3], "rows": [1, 1], "doors": ["3"], "step_free": True},
+         {"name": "Thường A", "class": "standard", "blocks": [2], "doors": ["2"]},
+         {"name": "Thường B", "class": "standard", "blocks": [3], "doors": ["3"]}]
 FIRE = {"aisle": 2, "row_from": 2, "row_to": 2, "at": 120}
 
 
@@ -83,11 +83,11 @@ def test_group_mix():
     people = counting.mix(stand, {"assisted": 5, "wheelchair": 3}, True, classes)  # KB-10, KB-08
     sizes, seat = counting.group_sizes(people), {p["seat"]: p for p in people}
     assert sizes["assisted"] == 5 and sizes["wheelchair"] == 3
-    assert len(people) == classes.count("vip") + classes.count("thuong") + 6
+    assert len(people) == classes.count("vip") + classes.count("standard") + 6
     for p in people:
         if p["group"] in ("child", "assisted", "wheelchair"):
             assert seat[p["mate"]]["group"] == "adult" and seat[p["mate"]]["mate"] == p["seat"]
-        assert (classes[p["seat"]] == "xe_lan") == ("wheelchair" in (p["group"], (seat.get(p["mate"]) or {}).get("group")))
+        assert (classes[p["seat"]] == "wheelchair") == ("wheelchair" in (p["group"], (seat.get(p["mate"]) or {}).get("group")))
     for wrong in ({"adult": 1, "child": 2}, {"adult": 500}, {"la": 1}, {"adult": 2, "wheelchair": 1}):
         with pytest.raises(Exception) as e:
             counting.mix(stand, wrong)
@@ -176,7 +176,7 @@ def test_order_reaches_the_engine(client, version):  # noqa: F811
     plain, later = (wait(client, r.json()["id"]) for r in both)
     assert later["request"]["priority"] == order and set(later["stats"]["ranks"]) == {"0", "1"}
     assert plain["input_hash"] != later["input_hash"]
-    gap = later["stats"]["ranks"]["1"]["total_time"]["mean"] - plain["stats"]["classes"]["thuong"]["total_time"]["mean"]
+    gap = later["stats"]["ranks"]["1"]["total_time"]["mean"] - plain["stats"]["classes"]["standard"]["total_time"]["mean"]
     assert gap > 30  # khach thuong duoc bao cham 60 giay nen ra muon hon ro
     first = [o["results"]["nearest"]["id"] for o in client.get("scenarios").json() if o["id"] == key]
     assert first == [plain["id"]]  # bang ket qua khong lay phuong an co uu tien
@@ -195,7 +195,7 @@ def test_results_by_ticket_class(client, version):  # noqa: F811
     assert option.status_code == 202, option.text
     done = wait(client, option.json()["id"])
     stats, summary = done["stats"], done["runs"][0]["summary"]
-    assert set(stats["classes"]) == {"vip", "thuong"} and set(stats["areas"]) == {"VIP", "Thường A", "Thường B"}
+    assert set(stats["classes"]) == {"vip", "standard"} and set(stats["areas"]) == {"VIP", "Thường A", "Thường B"}
     assert stats["areas"]["VIP"]["limit"] == 360 and stats["areas"]["VIP"]["within"] is True
     assert "limit" not in stats["areas"]["Thường A"]
     for kind in ("groups", "areas", "classes", "ranks"):
@@ -243,11 +243,11 @@ def test_wheelchairs_come_from_the_tickets(client):  # noqa: F811
     """Ve ghi bao nhieu xe lan thi engine nhan bay nhieu, qua so cho cua khoang thi phan du cho nhan vien."""
     made, before = add_version(Drawing(**bay_spec()).model_dump(mode="json"))
     try:
-        header = "ma_ve,khoi,hang,ghe,loai_ve,ho_tro,ma_ve_di_kem"
+        header = "ticket_id,block,row,seat_number,age_group,support,companion_ticket_id"
         for riders, runs in ((0, 0), (2, 2), (6, 4)):
-            lines = [header, "A,1,1,1,nguoi_lon,,"]
+            lines = [header, "A,1,1,1,adult,,"]
             for i in range(riders):
-                lines += [f"X{i},1,{i + 2},1,nguoi_lon,xe_lan,K{i}", f"K{i},1,{i + 2},2,nguoi_lon,,"]
+                lines += [f"X{i},1,{i + 2},1,adult,wheelchair,K{i}", f"K{i},1,{i + 2},2,adult,,"]
             files = {"tickets": ("ve.csv", "\n".join(lines), "text/csv")}
             head = client.post("headcounts", data={"name": f"{riders} xe", "source": "files"}, files=files).json()
             assert head["total"] == 1 + 2 * riders and head["simulated"] == 1 + 2 * runs, head
@@ -265,7 +265,7 @@ def test_wheelchairs_come_from_the_tickets(client):  # noqa: F811
                 # Cùng danh sách vé, phương án lưu trước khi có trường chairs luôn chạy đầy khoang.
                 old = {k: v for k, v in found.items() if k != "chairs"}
                 text = json.dumps(old, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-                digest = hashlib.sha256(text.encode()).hexdigest()
+                digest = hashlib.sha256(text.replace('"seat_class":"standard"', '"seat_class":"thuong"').encode()).hexdigest()  # hồi đó hạng ghế còn tên cũ
                 assert digest != done["input_hash"] and EngineInput(**old).fingerprint() == digest
                 with db.session() as s:
                     w = Workflow(s, SimpleNamespace(organization_id="initial", role="engineer"))
@@ -282,7 +282,7 @@ def test_wheelchairs_come_from_the_tickets(client):  # noqa: F811
                                                "groups": json.dumps({"adult": 3, "wheelchair": 2})}).json()
         assert fixed["simulated"] == fixed["total"] == 5
         assert pack(client, scenario(client, made, fixed).json()["id"])["people"] == 1
-        pair = "\n".join([header, "X,1,2,1,nguoi_lon,xe_lan,K", "K,1,2,2,nguoi_lon,,"])
+        pair = "\n".join([header, "X,1,2,1,adult,wheelchair,K", "K,1,2,2,adult,,"])
         head = client.post("headcounts", data={"name": "Một cặp", "source": "files"}, files={"tickets": ("ve.csv", pair, "text/csv")}).json()
         key = scenario(client, made, head).json()["id"]
         found = pack(client, key)

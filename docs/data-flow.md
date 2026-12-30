@@ -21,11 +21,11 @@ Trang này dành cho mọi người, không cần biết lập trình. Người 
 | 1. Chốt số người | Vé, lượt quét cổng, số đếm camera | So số vé đã quét với số camera đếm được | Số người và những ghế đang có người |
 | 2. Chia nhóm | Loại vé, đăng ký hỗ trợ, vé đi kèm | Xếp mỗi người vào 1 trong 6 nhóm, ghép cặp và đếm xe lăn | Danh sách người đi bộ, số xe trong khoang và người phải chờ |
 | 3. Mô phỏng | Khán giả, mặt bằng, lối mở, sự cố nếu có | Mỗi lượt đổi seed để rút tốc độ và lúc đứng dậy. Chỉ tính khói, khí độc và nhiệt bức xạ khi có số liệu cháy do người dùng nhập | Quỹ đạo, thời gian thoát, số người chưa ra và ảnh hưởng của sự cố |
-| 4. Đánh giá | Kết quả mọi lượt | Tìm điểm chết, xem riêng từng nhóm, so các phương án. Thiếu lượt thì quay lại bước 3 | Một kết luận nghiệm thu, phiếu phân luồng, phiếu hỗ trợ |
+| 4. Đánh giá | Kết quả mọi lượt | Tìm chỗ ùn, xem riêng từng nhóm, so các phương án. Thiếu lượt thì quay lại bước 3 | Một kết luận nghiệm thu, phiếu phân luồng, phiếu hỗ trợ |
 
 ### Xe lăn nào đi được
 
-- **Chốt từ vé.** Đếm vé có `ho_tro` là `xe_lan` trong danh sách đã chốt. Có bao nhiêu xe thì xếp bấy nhiêu, tối đa bằng số chỗ. Không có vé xe lăn thì khoang trống.
+- **Chốt từ vé.** Đếm vé có `support` là `wheelchair` trong danh sách đã chốt. Có bao nhiêu xe thì xếp bấy nhiêu, tối đa bằng số chỗ. Không có vé xe lăn thì khoang trống.
 - **Chốt kín ghế.** Mọi khoang đều đầy. Nếu tự đặt số từng nhóm, bỏ trống số xe thì đầy khoang, ghi 0 thì không có xe.
 - **Chờ nhân viên.** Không có khoang hoặc hết chỗ thì người chưa có chỗ và người đi cùng chờ nhân viên. Nếu lối phẳng bị đóng từ đầu, xe đã xếp vào khoang đó cũng phải chờ. Ghi riêng số xe chờ, không tính là đã ra.
 

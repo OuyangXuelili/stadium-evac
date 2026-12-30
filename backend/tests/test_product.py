@@ -4,8 +4,8 @@ import json
 import pytest
 
 from evac.drawing import build_drawing
-from services import headcount as counting
-from services.simulation import verdict
+from audience import headcount as counting
+from results.summary import verdict
 
 from .test_api import client, engineer, login, wait  # noqa: F401
 from .test_tunnels import tunnel_spec
@@ -65,7 +65,7 @@ def test_large_gap_needs_a_person(stand):
 
 
 def test_missing_sources(stand):
-    ticket = table("tickets", "A,1,1,1,nguoi_lon,,", "B,1,1,2,tre_em,,A", "C,1,1,3,nguoi_gia,xe_lan,")
+    ticket = table("tickets", "A,1,1,1,adult,,", "B,1,1,2,child,,A", "C,1,1,3,older,wheelchair,")
     found = counting.count(stand, ticket, None, None)
     assert found["chosen"] == "tickets" and len(found["notes"]) == 2
     people = settle(stand, found)
@@ -76,7 +76,7 @@ def test_missing_sources(stand):
 
 
 @pytest.mark.parametrize("line", [
-    "A,9,1,1,nguoi_lon,,", "A,1,1,1,nguoi_la,,", "A,1,1,1,nguoi_lon,,Z", ",1,1,1,nguoi_lon,,", "A,mot,1,1,nguoi_lon,,"])
+    "A,9,1,1,adult,,", "A,1,1,1,nguoi_la,,", "A,1,1,1,adult,,Z", ",1,1,1,adult,,", "A,mot,1,1,adult,,"])
 def test_bad_tickets(stand, line):
     with pytest.raises(Exception) as e:
         counting.count(stand, table("tickets", line), None, None)
@@ -95,9 +95,9 @@ def test_verdict():
 
 def test_from_count_to_support_sheet(client, product):  # noqa: F811
     assert product["layout"]["tunnels"] and product["blocks"] == 3 and product["rows"] == 3
-    assert client.get("headcounts/sample/tickets.csv").text.startswith("\ufeffma_ve")
-    files = {"tickets": table("tickets", "A,1,1,1,nguoi_lon,,", "B,1,1,2,nguoi_lon,di_kem,A", "C,1,1,3,nguoi_gia,xe_lan,",
-                              "D,2,1,1,nguoi_tre,,", "E,3,2,1,nguoi_lon,di_kem,"),
+    assert client.get("headcounts/sample/tickets.csv").text.startswith("\ufeffticket_id")
+    files = {"tickets": table("tickets", "A,1,1,1,adult,,", "B,1,1,2,adult,assisted,A", "C,1,1,3,older,wheelchair,",
+                              "D,2,1,1,young,,", "E,3,2,1,adult,assisted,"),
              "camera": table("camera", "19:30,1,3,0", "19:30,2,1,0")}
     head = client.post("headcounts", data={"name": "Trận thử", "source": "files"}, files=files).json()
     assert head["chosen"] is None and head["total"] is None
@@ -110,7 +110,9 @@ def test_from_count_to_support_sheet(client, product):  # noqa: F811
     scenario = client.post(path, json=body).json()
     assert scenario["people"] == 4
     page = client.get("scenarios/" + scenario["id"]).json()
-    assert len(page["layout"]["seats"]) == 4 and page["layout"]["usual"]["1-trai-duoi"] == "2"
+    assert page["layout"]["seats"] == product["layout"]["seats"]  # vắng người thì khán đài vẫn đủ ghế
+    assert len(page["layout"]["taken"]) == 4 and all(p in page["layout"]["seats"] for p in page["layout"]["taken"])
+    assert sum(page["layout"]["zones"].values()) == 4 and page["layout"]["usual"]["1-trai-duoi"] == "2"
     runs = f"scenarios/{scenario['id']}/runs"
     assert client.post(runs, json={"mode": "reroute"}).status_code == 422
     crossed = page["layout"]["suggested"] | {"1-phai-duoi": "3", "2-trai-duoi": "2"}
@@ -168,7 +170,7 @@ def test_library_is_prepared_once(client, product):  # noqa: F811
 
     from db import Headcount, Run, User, session
     from scripts.library import LEVELS, order, situations
-    from services.workflow import Workflow
+    from workflow import Workflow
     with session() as s:
         user = s.scalar(select(User).where(User.email == "engineer@example.org"))
         w = Workflow(s, SimpleNamespace(organization_id="initial", user_id=user.id, role="engineer"), product["stand"]["id"])

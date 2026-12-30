@@ -13,30 +13,21 @@ import sqlite3
 import sys
 from collections.abc import Callable
 from contextlib import closing
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from shapely import Polygon, box
+from shapely import box
 
 from .core import run as run_place
-from .crossing import Blocked, chair_goals, close_doors, for_walkers, on_floor, with_corridor
-from .exposure import Air
-from .fire import SEE
+from .crossing import Blocked, chair_goals, close_doors, for_walkers, on_floor, rows_of, with_corridor
 from .place import Place, from_dict
+from .several import Part, Several
 from .signs import Signs
 
 
-@dataclass(frozen=True)
-class Closure:
+class Closure(Part):
     """Vùng sàn mất đi giữa chừng, tọa độ trên mặt bằng chung."""
-    area: Polygon
-    at: float  # giây sau hiệu lệnh
-    kind: str = "fire"  # fire hoặc fallen
-    led: bool = False  # chỉ với vật rơi
-    see: float = SEE  # mét, chỉ với vùng cháy; vật rơi dùng mức của incident.py
-    air: Air | None = None  # khói và nhiệt, chỉ với vùng cháy
-    facts: dict = field(default_factory=dict)  # mô tả để kèm vào kết quả
 
     def guide(self, place: Place, rng: np.random.Generator):
         on_floor(place, self.area, self.at)
@@ -44,6 +35,15 @@ class Closure:
         if self.kind == "fallen":
             return Signs(for_walkers(place), self.area, self.at, rows, rng, self.led, facts={"at": self.at, "led": self.led, **self.facts}, skip=chair_goals(place))
         return Blocked(place, self.area, self.at, self.see, rows, self.air)
+
+
+@dataclass(frozen=True)
+class Closures:
+    """Nhiều vùng cùng một lượt, có thể ở nhiều khu."""
+    parts: list[Closure]
+
+    def guide(self, place: Place, rng: np.random.Generator):
+        return Several(place, self.parts, place.ve.get("hang") or rows_of(place), rng)
 
 
 def thin(place: Place, share: float, rng: np.random.Generator) -> Place:
@@ -90,7 +90,7 @@ def prepare(place: Place, rng: np.random.Generator, share: float = 1.0, shut: li
     return base, close_doors(base, list(shut), place.ve.get("hang")) if shut else base
 
 
-def run_tier(place: Place, out: Path, seed: int = 1, share: float = 1.0, shut: list[str] = (), closure: Closure | None = None,
+def run_tier(place: Place, out: Path, seed: int = 1, share: float = 1.0, shut: list[str] = (), closure: Closure | Closures | None = None,
              limit: float = 900, on_progress: Callable[[float, int], None] | None = None) -> dict:
     rng = np.random.default_rng(seed)
     base, used = prepare(place, rng, share, shut)

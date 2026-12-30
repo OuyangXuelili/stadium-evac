@@ -292,8 +292,38 @@ export function openStage(box: HTMLElement, lightX: number, onReady: () => void)
     renderer.render(scene, camera)
   }) }
   controls.addEventListener('change', draw)
+  let flight = 0
+  /** dừng máy quay đang bay, khi người xem tự xoay hoặc chọn chỗ khác */
+  const stop = () => cancelAnimationFrame(flight)
+  controls.addEventListener('start', stop)
+  /** Bay từ góc cũ tới góc vừa đặt trong nửa giây, để người xem không mất phương hướng. */
+  const fly = (from: THREE.Vector3, seen: THREE.Vector3) => {
+    const [to, goal] = [camera.position.clone().sub(controls.target), controls.target.clone()]
+    const away = from.clone().sub(seen)
+    const began = performance.now()
+    const tick = (t: number) => {
+      const part = Math.min(1, Math.max(0, (t - began) / 500))
+      const k = part * part * (3 - 2 * part)
+      controls.target.lerpVectors(seen, goal, k)
+      const dir = away.clone().normalize().lerp(to.clone().normalize(), k).normalize()
+      camera.position.copy(dir.multiplyScalar(away.length() + (to.length() - away.length()) * k)).add(controls.target)
+      controls.update()
+      draw()
+      if (part < 1) flight = requestAnimationFrame(tick)
+    }
+    tick(began)
+  }
+  /** Lại gần hoặc lùi xa, k nhỏ hơn 1 là lại gần. */
+  const zoom = (k: number) => {
+    stop()
+    camera.position.sub(controls.target).multiplyScalar(k).add(controls.target)
+    controls.update()
+    draw()
+  }
   /** bỏ phần xoay còn dở, để nút góc nhìn luôn ra đúng góc */
   const aim = (target: THREE.Vector3, dir: [number, number, number], far: number, most = 110) => {
+    stop()
+    const [from, seen] = [camera.position.clone(), controls.target.clone()]
     controls.reset()
     controls.minDistance = 6
     controls.maxDistance = most
@@ -304,6 +334,7 @@ export function openStage(box: HTMLElement, lightX: number, onReady: () => void)
     camera.position.copy(new THREE.Vector3(...dir).normalize().multiplyScalar(far)).add(target)
     controls.update()
     draw()
+    if (!first && !matchMedia('(prefers-reduced-motion: reduce)').matches) fly(from, seen)
   }
   let first = true
   const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => {
@@ -316,8 +347,9 @@ export function openStage(box: HTMLElement, lightX: number, onReady: () => void)
     draw()
   })
   watch.observe(box)
-  return { scene, camera, controls, canvas: renderer.domElement, draw, aim, dispose() {
+  return { scene, camera, controls, canvas: renderer.domElement, draw, aim, zoom, stop, dispose() {
     watch.disconnect()
+    stop()
     cancelAnimationFrame(queued)
     controls.dispose()
     free(scene)
@@ -326,7 +358,7 @@ export function openStage(box: HTMLElement, lightX: number, onReady: () => void)
   } }
 }
 
-/** Lớp camera và điểm chết, tách riêng để bật tắt mà không dựng lại khán đài. angle: góc nhìn của camera, độ. */
+/** Lớp camera và chỗ nghẽn, tách riêng để bật tắt mà không dựng lại khán đài. angle: góc nhìn của camera, độ. */
 export function overlay(layout: Layout, height: Height, cameras: Camera[] = [], angle = 0, spots?: Hotspot[], code = '') {
   const group = new THREE.Group()
   const blue = css('--e1')
@@ -360,7 +392,7 @@ export function overlay(layout: Layout, height: Height, cameras: Camera[] = [], 
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.25, 32), new THREE.MeshBasicMaterial({ color: red, side: THREE.DoubleSide, depthTest: false }))
     ring.rotation.x = -Math.PI / 2
     ring.position.set(x, height(x, y) + 0.15, -y)
-    const text = sign(`Chết ${code}${i + 1}`, `#${red.getHexString()}`)
+    const text = sign(`Nghẽn ${code}${i + 1}`, `#${red.getHexString()}`)
     text.scale.set(3.2, 1.04, 1)
     text.position.set(x, height(x, y) + 3, -y)
     group.add(ring, text)

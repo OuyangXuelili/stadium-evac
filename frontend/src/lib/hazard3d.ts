@@ -1,19 +1,31 @@
 /** Vẽ sự cố trong three.js: vùng cháy, vật rơi, đèn LED. Dùng chung cho bản một khu và cả tầng.
  * Nhận: sự cố của một khu, đang trước, sau lúc bị chặn hay sau khi đèn đổi hướng. Trả: vật thể 3D. */
 import * as THREE from 'three'
-import type { Incident } from './api'
+import type { Incident, Scene } from './api'
 import { isFire } from './api'
+import { namesOf } from './hazards'
 import type { Height } from './scene3d'
 import { css, sign } from './scene3d'
 import { exitColor } from './scale'
 
 export type Phase = 'before' | 'fallen' | 'lit'
-export const phaseOf = (inc: Incident | undefined, now: number): Phase =>
+export const phaseOf = (inc: Scene | undefined, now: number): Phase =>
   !inc || now < inc.at ? 'before' : inc.lit != null && now >= inc.lit ? 'lit' : 'fallen'
 const UP = new THREE.Vector3(0, 1, 0)
 
+/** Tách sự cố thành từng chỗ để vẽ. Nhiều chỗ thì đèn lấy theo chặng đang diễn ra. */
+export function scenesOf(inc: Incident | null | undefined, now: number): Scene[] {
+  if (!inc) return []
+  if (!('stages' in inc)) return [inc]
+  const plain = { led: inc.led, lit: null, leds: [], power: null }
+  const names = namesOf(inc.items)
+  const stage = inc.stages.findLast((s) => s.at <= now) ?? inc.stages[0]
+  return [...inc.items.map((h, i): Scene => ({ ...h, ...plain, name: names[i] })),
+    ...(stage?.leds.length ? [{ aisle: 0, row_from: 0, row_to: 0, ...plain, ...stage, area: [] } as Scene] : [])]
+}
+
 /** Vùng cháy, vật rơi và đèn LED. Mũi tên lấy màu của lối đang chỉ tới; đèn ở phía bị chặn mà chưa đổi hướng thì tắt. */
-export function hazard(inc: Incident, phase: Phase, height: Height, showLeds: boolean) {
+export function hazard(inc: Scene, phase: Phase, height: Height, showLeds: boolean) {
   const group = new THREE.Group()
   const red = css('--bad')
   const has = inc.area.length > 0 // cả tầng: khu này có thể chỉ có đèn, vùng bị chặn nằm ở khu khác
@@ -29,7 +41,7 @@ export function hazard(inc: Incident, phase: Phase, height: Height, showLeds: bo
     const plate = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false }).translate(0, 0, -thick / 2), new THREE.MeshBasicMaterial({ color: css('--heat'), transparent: true, opacity: on ? 0.6 : 0.3, depthWrite: false }))
     plate.position.set((l + r) / 2, (h0 + h1) / 2 + (on ? 0.6 : 0.15), -(b + t) / 2)
     plate.rotation.x = Math.atan2(h1 - h0, t - b) - Math.PI / 2
-    const text = sign(on ? 'Vùng cháy' : 'Sẽ cháy', `#${css('--heat').getHexString()}`, 380)
+    const text = sign(inc.name ?? (on ? 'Vùng cháy' : 'Sẽ cháy'), `#${css('--heat').getHexString()}`, 380)
     text.position.set((l + r) / 2, Math.max(h0, h1) + 2.6, -(b + t) / 2)
     group.add(plate, text)
   } else if (has && phase !== 'before') {
@@ -43,7 +55,7 @@ export function hazard(inc: Incident, phase: Phase, height: Height, showLeds: bo
       mesh.rotation.set(0.2 * ((i % 2) * 2 - 1), 0.55 * (((i * 7) % 5) / 2 - 1), 0.22 * (((i * 3) % 5) / 2 - 1))
       group.add(mesh)
     }
-    const text = sign('Vật rơi', `#${red.getHexString()}`)
+    const text = sign(inc.name ?? 'Vật rơi', `#${red.getHexString()}`)
     text.scale.set(3.6, 1.17, 1)
     text.position.set((l + r) / 2, height((l + r) / 2, (b + t) / 2) + 2.6, -(b + t) / 2)
     group.add(text)

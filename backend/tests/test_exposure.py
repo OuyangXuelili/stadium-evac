@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from evac.exposure import Air, Level, dose_rate, radiation, sight, slowdown
 from evac.fire import Fire
-from services.situation import Fire as FireInput, hazard
+from scenarios.situation import Fire as FireInput, hazard
 
 from .test_fire import beside
 from .test_incident import go, stand  # noqa: F401

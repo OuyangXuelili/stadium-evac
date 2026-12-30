@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from db import Member, migrate, session
-from services.auth import Account, provision
+from accounts.auth import Account, provision
 
 
 def main():

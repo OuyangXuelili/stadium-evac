@@ -6,7 +6,7 @@ import logging
 import sys
 
 from db import migrate
-from services.queue import Runner
+from runs.queue import Runner
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")

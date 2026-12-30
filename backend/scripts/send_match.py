@@ -3,7 +3,7 @@
     uv run python -m scripts.send_match [--may http://127.0.0.1:8001] [--buoc 10] [--cho 0.5]
 
 --buoc: mỗi lần gửi gom bao nhiêu phút của trận. --cho: nghỉ bao nhiêu giây giữa hai lần gửi.
-Dữ liệu là bộ mẫu tự đặt trong services/headcount.py, không phải khán giả thật. Lượt nào cũng gửi lại một phần dữ liệu của
+Dữ liệu là bộ mẫu tự đặt trong audience/headcount.py, không phải khán giả thật. Lượt nào cũng gửi lại một phần dữ liệu của
 lượt trước, như máy quét mất mạng gửi lại. Tài khoản kỹ sư đọc từ biến môi trường EVAC_USER và EVAC_PASSWORD.
 Máy quét và camera thật chỉ cần gửi đúng dạng này, kèm khóa của nguồn ở tiêu đề X-Device-Key.
 """
@@ -16,7 +16,7 @@ import time
 import httpx
 
 KINDS = ("tickets", "gate", "camera", "events")
-NUMBERS = ("khoi", "hang", "ghe", "vao", "ra")
+NUMBERS = ("block", "row", "seat_number", "count_in", "count_out")
 
 
 def minutes(clock: str) -> int:
@@ -38,7 +38,7 @@ def play(c, name: str, step: int = 10, wait: float = 0, say=print) -> tuple[dict
             repeated += r["duplicate"]
 
     send("tickets", data["tickets"])
-    timed = sorted(((minutes(r["gio"]), k, r) for k in KINDS[1:] for r in data[k]), key=lambda x: x[0])
+    timed = sorted(((minutes(r["time"]), k, r) for k in KINDS[1:] for r in data[k]), key=lambda x: x[0])
     before = {}
     for start in range(timed[0][0] // step * step, timed[-1][0] + 1, step):
         for kind in KINDS[1:]:

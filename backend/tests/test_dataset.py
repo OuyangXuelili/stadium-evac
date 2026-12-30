@@ -12,15 +12,15 @@ import db
 from evac.audience import Person
 from evac.drawing import stand_from
 from evac.simulate import run
-from services import dataset, headcount as counting
-from services.engine_input import EngineInput
+from audience import dataset, headcount as counting
+from scenarios.engine_input import EngineInput
 
 from .test_api import client, engineer, login  # noqa: F401
 from .test_product import product, stand, table  # noqa: F401
 from .test_tunnels import tunnel_spec
 
-AREAS = [{"name": "Xe lăn", "class": "xe_lan", "blocks": [1], "rows": [1, 1]}, {"name": "VIP", "class": "vip", "blocks": [1]},
-         {"name": "Thường", "class": "thuong", "blocks": [2, 3]}]
+AREAS = [{"name": "Xe lăn", "class": "wheelchair", "blocks": [1], "rows": [1, 1]}, {"name": "VIP", "class": "vip", "blocks": [1]},
+         {"name": "Thường", "class": "standard", "blocks": [2, 3]}]
 
 
 @pytest.fixture
@@ -57,9 +57,9 @@ def new_headcount(s, version, **more):
 
 def test_every_bad_line_is_reported(stand):  # noqa: F811
     classes = [r[1] for r in dataset.layout_of(db.StandVersion(spec=tunnel_spec()), AREAS)]
-    head = ",".join((*counting.FILES["tickets"][1], "hang_ve"))
-    lines = [head, "A,1,2,1,nguoi_lon,,,vip", "B,1,2,1,nguoi_lon,,,vip", "A,2,1,1,nguoi_lon,,,thuong", "C,2,1,2,nguoi_lon,,,vip",
-             "D,99,1,1,nguoi_lon,,,thuong", "E,2,1,3,nguoi_lon,,Z,thuong"]
+    head = ",".join((*counting.FILES["tickets"][1], "seat_class"))
+    lines = [head, "A,1,2,1,adult,,,vip", "B,1,2,1,adult,,,vip", "A,2,1,1,adult,,,standard", "C,2,1,2,adult,,,vip",
+             "D,99,1,1,adult,,,standard", "E,2,1,3,adult,,Z,standard"]
     with pytest.raises(counting.Rejected) as e:
         counting.count(stand, "\n".join(lines).encode(), table("gate", "A,C1,25:00"), table("camera", "19:30,9,1,0", "19:30,1,-1,0"), classes)
     assert [(i["file"], i["line"]) for i in e.value.issues] == [
@@ -70,7 +70,7 @@ def test_every_bad_line_is_reported(stand):  # noqa: F811
 def test_areas(s):
     version = new_version(s, AREAS)
     found = dataset.seats(s, version.id)
-    assert {r.seat_class for r in found} == {"vip", "thuong", "xe_lan"} and len(found) == 90
+    assert {r.seat_class for r in found} == {"vip", "standard", "wheelchair"} and len(found) == 90
     assert dataset.classes(s, version.id) == [r.seat_class for r in found]
     with pytest.raises(ValueError):
         dataset.seat_rows(version, AREAS[:2])
@@ -99,12 +99,14 @@ def test_old_json_is_carried_over_once(s):
 
 
 def test_contract_rejects_broken_input():
-    p = {"group": "adult", "area": "A", "seat_class": "thuong"}
-    areas = [{"name": "A", "seat_class": "thuong", "doors": [], "step_free": False}]
+    p = {"group": "adult", "area": "A", "seat_class": "standard"}
+    areas = [{"name": "A", "seat_class": "standard", "doors": [], "step_free": False}]
     base = {"spec": tunnel_spec(), "blocked": [], "people": 2, "areas": areas, "audience": [p | {"seat": 0, "mate": 1}, p | {"seat": 1, "mate": 0}]}
     good = EngineInput(**base)
     assert good.fingerprint() == EngineInput(**json.loads(good.model_dump_json())).fingerprint()
     assert good.fingerprint() != EngineInput(**base | {"blocked": ["1"]}).fingerprint()
+    old = [base["audience"][0], base["audience"][1] | {"seat_class": "wheelchair"}]
+    assert EngineInput(**base | {"audience": old}).fingerprint() == "445f3e5e85a2499ec19522056ddab5f2019b9a1b7d1faa0017d90e49300831f6"  # ma bam truoc khi doi ten hang ghe
     for change in ({"people": 3}, {"areas": []}, {"incident": {"aisle": 9, "row_from": 1, "row_to": 1}}, {"blocked": ["9"]}, {"blocked": ["1", "2", "3"]}, {"audience": [p | {"seat": 0}, p | {"seat": 0}]},
                    {"audience": [p | {"seat": 0}, p | {"seat": 900}]}, {"audience": [p | {"seat": 0, "mate": 1}, p | {"seat": 1}]}):
         with pytest.raises(ValidationError):

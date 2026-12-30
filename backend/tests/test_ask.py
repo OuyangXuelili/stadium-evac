@@ -3,13 +3,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from services import ask
+from agent import ask
 
 NEAREST = [100, 110, 120, 105, 115, 108, 112, 118, 104, 109]
 
 
 def option(mode, times, core="a", stuck=0):
-    from services.simulation import stats, verdict
+    from results.summary import stats, verdict
     runs = [{"seed": i + 1, "status": "done", "remaining": 1 if i < stuck else 0, "engine_version": core,
              "summary": {"total_time": t, "remaining": 1 if i < stuck else 0, "groups": {}, "areas": {}, "hotspots": []}}
             for i, t in enumerate(times)]

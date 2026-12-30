@@ -14,7 +14,7 @@ Dữ liệu đi từ file tới engine, chi tiết bước 2 tới bước 6:
 
 ```mermaid
 flowchart LR
-  F["ve.csv, quet-cong.csv, camera.csv"] -->|từng dòng| K["Kiểm lỗi<br/>headcount.py"]
+  F["tickets.csv, gate.csv, camera.csv"] -->|từng dòng| K["Kiểm lỗi<br/>headcount.py"]
   K -->|dòng sai và lý do| N["Người nhập sửa file"]
   K -->|vé đã bỏ mã, số camera| D[("PostgreSQL")]
   D -->|vé, số camera| C["Chốt số người<br/>headcount.py"]
@@ -31,12 +31,12 @@ Mỗi việc nằm ở một file. Đọc theo thứ tự dưới đây là đi 
 | Việc | File | Nhận vào | Trả ra |
 |---|---|---|---|
 | 1. Dựng mặt bằng | [`evac/drawing.py`](../backend/evac/drawing.py), [`evac/stand.py`](../backend/evac/stand.py) | File DXF, đơn vị mét | `Stand`: vùng đi được, ghế, lối bậc, cửa, đường hầm |
-| 2. Chốt khán giả | [`services/headcount.py`](../backend/services/headcount.py), [`evac/audience.py`](../backend/evac/audience.py) | `ve.csv`, `quet-cong.csv`, `camera.csv` | Danh sách `Person`: ghế, nhóm, tốc độ, người đi cùng |
+| 2. Chốt khán giả | [`audience/headcount.py`](../backend/audience/headcount.py), [`evac/audience.py`](../backend/evac/audience.py) | `tickets.csv`, `gate.csv`, `camera.csv` | Danh sách `Person`: ghế, nhóm, tốc độ, người đi cùng |
 | 3. Chia khu, đề xuất phiếu | [`evac/zones.py`](../backend/evac/zones.py) | Mặt bằng, lối bị chặn, ghế có người | `{khu ghế: lối ra}` |
 | 4. Mô phỏng một lượt | [`evac/simulate.py`](../backend/evac/simulate.py) gọi [`evac/core.py`](../backend/evac/core.py) | Ba thứ trên và một seed | File SQLite: vị trí từng người, 0,2 đến 0,4 giây một lần |
 | 5. Phân tích lượt | [`evac/viewer.py`](../backend/evac/viewer.py), [`evac/hotspots.py`](../backend/evac/hotspots.py), [`evac/cameras.py`](../backend/evac/cameras.py) | File SQLite | Thời gian ra hết, từng nhóm, hàng chờ ở từng chỗ, số camera đếm được |
-| 6. Nghiệm thu | [`services/acceptance.py`](../backend/services/acceptance.py) | Kết quả mọi lượt, mốc thời gian | Một kết luận, các tiêu chí, số lượt cần chạy thêm |
-| 7. Hiển thị | [`services/workflow.py`](../backend/services/workflow.py), [`api/main.py`](../backend/api/main.py), [`frontend/src`](../frontend/src) | Kết luận và quỹ đạo | Trang kịch bản, bản 3D, phiếu phân luồng, phiếu hỗ trợ |
+| 6. Nghiệm thu | [`results/acceptance.py`](../backend/results/acceptance.py) | Kết quả mọi lượt, mốc thời gian | Một kết luận, các tiêu chí, số lượt cần chạy thêm |
+| 7. Hiển thị | [`workflow.py`](../backend/workflow.py), [`api/main.py`](../backend/api/main.py), [`frontend/src`](../frontend/src) | Kết luận và quỹ đạo | Trang kịch bản, bản 3D, phiếu phân luồng, phiếu hỗ trợ |
 
 ## Một người đi như thế nào trong một lượt
 
@@ -55,9 +55,9 @@ Hai người đi cùng nhau thì đứng dậy cùng lúc. Người đi trước
 | Dữ liệu | Định dạng | Ràng buộc |
 |---|---|---|
 | Mặt bằng `spec` | JSON: `concourse` (đa giác, mét), `obstacles[]`, `aisles[[x1, x2, dài]]`, `seats[[x, y]]`, `doors[[x1, x2]]` | Bản đã xác nhận không sửa được. Mẫu đang dùng: 1.454 ghế, 3 lối bậc, 3 cửa |
-| `ve.csv` | `ma_ve, khoi, hang, ghe, loai_ve, ho_tro, ma_ve_di_kem`, thêm `hang_ve` nếu có | UTF-8, có tiêu đề, ghế không trùng, hạng vé đúng khu |
-| `quet-cong.csv` | `ma_ve, cong, gio` | Mã vé phải có trong `ve.csv` |
-| `camera.csv` | `gio, loi_ra, vao, ra` | Tổng vào trừ tổng ra là số người trên khán đài |
+| `tickets.csv` | `ticket_id, block, row, seat_number, age_group, support, companion_ticket_id`, thêm `seat_class` nếu có | UTF-8, có tiêu đề, ghế không trùng, hạng vé đúng khu |
+| `gate.csv` | `ticket_id, gate, time` | Mã vé phải có trong `tickets.csv` |
+| `camera.csv` | `time, exit_id, count_in, count_out` | Tổng vào trừ tổng ra là số người trên khán đài |
 | Khán giả `people[]` | `{seat, group, mate}` | `seat` là chỉ số trong `spec.seats` |
 | Phiếu `plan` | `{"3-trai-duoi": "2"}` | Khóa là khối, bên, nửa. Không cho hai dòng người đi ngược chiều cắt nhau |
 | Quỹ đạo | SQLite, bảng `trajectory_data(frame, id, pos_x, pos_y, ori_x, ori_y)` | Đơn vị mét. 5 Hz, trên 600 người thì 2,5 Hz. Xóa sau khi phân tích |
@@ -88,7 +88,7 @@ Gói bị từ chối nếu ghế trùng, ghế không tồn tại, cặp đi c�
 
 Mã băm được lưu cùng phương án. Dữ liệu khác đi thì hệ thống không cho chạy thêm lượt vào phương án cũ. Cùng mã băm, cùng seed, cùng lõi thì chạy lại được đúng kết quả.
 
-**Nối engine khác:** đọc gói này rồi viết một hàm như `for_engine()` trong `backend/services/engine_input.py`. Lõi chỉ cần biết ai bị báo chậm bao nhiêu giây, không cần biết hạng vé.
+**Nối engine khác:** đọc gói này rồi viết một hàm như `for_engine()` trong `backend/scenarios/engine_input.py`. Lõi chỉ cần biết ai bị báo chậm bao nhiêu giây, không cần biết hạng vé.
 
 ## Các bảng trong database
 
@@ -138,11 +138,11 @@ Không lưu tên khách, mã vé và nội dung file.
 ```json
 "areas": [
   {"name": "VIP", "class": "vip", "blocks": [1, 2], "doors": ["1", "2"]},
-  {"name": "Ghế thường A", "class": "thuong", "blocks": [3, 4, 5]}
+  {"name": "Ghế thường A", "class": "standard", "blocks": [3, 4, 5]}
 ]
 ```
 
-`class` là `vip`, `thuong` hoặc `xe_lan`. Thêm `"rows": [1, 2]` nếu khu chỉ gồm vài hàng, `"step_free": true` nếu khu có lối phẳng, `"time_limit": 360` nếu hồ sơ thiết kế cho khu một thời hạn riêng (giây). `doors` là cửa riêng của khu: phiếu đề xuất cho khách đi cửa đó, cửa bị chặn hết thì sang cửa kề bên của khu khác.
+`class` là `vip`, `standard` hoặc `wheelchair`. Thêm `"rows": [1, 2]` nếu khu chỉ gồm vài hàng, `"step_free": true` nếu khu có lối phẳng, `"time_limit": 360` nếu hồ sơ thiết kế cho khu một thời hạn riêng (giây). `doors` là cửa riêng của khu: phiếu đề xuất cho khách đi cửa đó, cửa bị chặn hết thì sang cửa kề bên của khu khác.
 
 ## Vì sao PostgreSQL
 

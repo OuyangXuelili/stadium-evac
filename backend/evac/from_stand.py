@@ -37,14 +37,16 @@ def to_place(stand: Stand, open_exits: list[str], audience: list[Person] | None 
     for i, (x, y) in enumerate(seats):
         person = audience[i] if audience is not None else None
         zone = zone_of(stand, x, y)
-        door = (plan or {}).get(zone) or usual_exit(stand, x, open_exits)
+        mate = index.get(person.mate) if person else None
+        # hai người đi cùng ngồi hai bên ranh giới khu vẫn ra một lối: người xét sau theo lối của người xét trước
+        door = people[mate].dich if mate is not None and mate < i else (plan or {}).get(zone) or usual_exit(stand, x, open_exits)
         if stand.wells:
             into, path = route(stand.wells, stand.walkable, x, y, door)
         else:
             lane = int(door) - 1 if stand.tunnels else aisle_of(stand, x)
             into, path = (stand.lanes[lane], y), [f"loi-bac-{lane + 1}"]
         people.append(Nguoi((x, y), into, zone, path, door,
-                            person and person.group, index.get(person.mate) if person else None,
+                            person and person.group, mate,
                             person.delay if person else 0.0))
     source = raw("khan_dai")
     return Place(

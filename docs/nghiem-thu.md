@@ -1,6 +1,6 @@
 # Nghiệm thu một kịch bản
 
-**Ý chính:** mỗi kịch bản ra đúng một kết luận: đạt, không đạt hoặc chưa kết luận. Kết luận dựa trên nhiều lượt chạy, và trang web tự báo còn thiếu bao nhiêu lượt. Cách tính nằm trong [`acceptance.py`](../backend/services/acceptance.py).
+**Ý chính:** mỗi kịch bản ra đúng một kết luận: đạt, không đạt hoặc chưa kết luận. Kết luận dựa trên nhiều lượt chạy, và trang web tự báo còn thiếu bao nhiêu lượt. Cách tính nằm trong [`acceptance.py`](../backend/results/acceptance.py).
 
 ## 1. Chạy bao nhiêu lượt là đủ
 
@@ -27,16 +27,16 @@ Công thức, vì sao có 2,4 và 65, xác suất kết luận đạt sai: xem [
 | 40 | 157 giây | ±2,6% | 221 giây | Đủ |
 <!--/SOLUOT-->
 
-10 lượt chưa đủ vì sai số còn 6,7%. Khoảng 13 lượt thì đủ. Cách cũ của nhóm, dừng khi trung bình đổi dưới 1%, dừng ngay ở lượt 7 do tình cờ nên đã bỏ.
+10 lượt chưa đủ vì sai số còn 6,7%. Đến lượt 14 mới đủ. Cách cũ của nhóm, dừng khi trung bình đổi dưới 1%, dừng ngay ở lượt 6 do tình cờ, lúc sai số còn 12,5%, nên đã bỏ.
 
-## 2. Điểm chết của mặt bằng
+## 2. Chỗ ùn của mặt bằng
 
-**Điểm chết là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên**, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Đứng chờ nghĩa là đi chậm hơn 0,2 m/s. Hàng chờ tan ra dưới 5 giây rồi tụ lại thì vẫn tính là liên tục. Các ngưỡng này do nhóm đề xuất. Code ở [`hotspots.py`](../backend/evac/hotspots.py).
+**Chỗ ùn là lối bậc có từ 5 người đứng chờ liên tục 60 giây trở lên**, lặp lại ở ít nhất 8 trong 10 lượt, hoặc là chỗ có người kẹt lại. Đứng chờ nghĩa là đi chậm hơn 0,2 m/s. Hàng chờ tan ra dưới 5 giây rồi tụ lại thì vẫn tính là liên tục. Các ngưỡng này do nhóm đề xuất. Code ở [`hotspots.py`](../backend/evac/hotspots.py).
 
 Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả của lối bậc bị nghẽn, không phải nguyên nhân.
 
 <!--DIEMCHET-->
-| Kịch bản | Điểm chết | Hàng chờ liên tục | Đông nhất, người | Cho qua | Lặp lại, lượt |
+| Kịch bản | Chỗ ùn | Hàng chờ liên tục | Đông nhất, người | Cho qua | Lặp lại, lượt |
 |---|---|---|---|---|---|
 | KB-11, mở 3 lối, tự đi | Lối bậc 3 | 523 giây | 570 | 1,3 người/giây | 2 trong 2 |
 | KB-11, mở 3 lối, tự đi | Lối bậc 2 | 433 giây | 464 | 1,3 người/giây | 2 trong 2 |
@@ -84,7 +84,7 @@ Khán đài cần **6 camera**: 3 camera đếm người và 3 camera bao quát.
 | Kết luận | Khi nào | Làm gì tiếp |
 |---|---|---|
 | Đạt | Mọi người ra hết, mọi lượt và thời gian nghiệm thu đều trong mốc, đủ lượt | Gửi duyệt phiếu |
-| Đạt, có việc cần xem lại | Như trên, nhưng còn điểm chết hoặc có cặp đi cùng bị tách quá 5 m | Cử người đứng ở điểm chết |
+| Đạt, có việc cần xem lại | Như trên, nhưng còn chỗ ùn hoặc có cặp đi cùng bị tách quá 5 m | Cử người đứng ở chỗ ùn |
 | Không đạt | Còn người kẹt, hoặc có lượt vượt mốc | Đổi phiếu, hoặc bớt số khán giả |
 | Chưa kết luận | Thiếu lượt, hoặc thời gian nghiệm thu vượt mốc dù chưa lượt nào vượt | Bấm chạy thêm đúng số lượt web báo |
 

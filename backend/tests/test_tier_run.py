@@ -9,8 +9,8 @@ from shapely import Point, Polygon
 from db import Option, Scenario, session
 from evac.tier_view import area_at, to_local
 from scripts import load_stand
-from services.simulation import Drawing
-from services.tier import closure_of, joined
+from stands.spec import Drawing
+from runs.tier import closure_of, joined
 
 from .test_api import client, engineer, wait  # noqa: F401
 from .test_wheelchair import bay_spec
@@ -80,11 +80,11 @@ def test_ticket_pairs_in_another_venue(client, venue, tmp_path, riders_a, walker
     areas = load_tier(tmp_path, {"A": bay_spec(), "B": bay_spec() | {"bays": []}})
     heads = {}
     for code, riders in (("A", riders_a), ("B", 1)):
-        lines = ["ma_ve,khoi,hang,ghe,loai_ve,ho_tro,ma_ve_di_kem"]
+        lines = ["ticket_id,block,row,seat_number,age_group,support,companion_ticket_id"]
         if code == "A" or walkers_b:
-            lines.append("A,1,1,1,nguoi_lon,,")
+            lines.append("A,1,1,1,adult,,")
         for i in range(riders):
-            lines += [f"X{i},1,{i + 2},1,nguoi_lon,xe_lan,K{i}", f"K{i},1,{i + 2},2,nguoi_lon,,"]
+            lines += [f"X{i},1,{i + 2},1,adult,wheelchair,K{i}", f"K{i},1,{i + 2},2,adult,,"]
         head = client.post("headcounts", data={"name": code, "source": "files"},
                            files={"tickets": ("ve.csv", "\n".join(lines), "text/csv")}, **areas[code])
         assert head.status_code == 200, head.text

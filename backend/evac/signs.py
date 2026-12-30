@@ -8,6 +8,7 @@ Không có đèn, hoặc không theo đèn, thì tới gần chỗ rơi, hoặc 
 
 Nhận: Place, vùng bị chặn, lúc bắt đầu. Trả: ai đổi đường, đi lối nào, và từng đèn đang chỉ đi đâu."""
 import math
+from collections.abc import Callable
 from dataclasses import replace
 
 from shapely import Point, Polygon
@@ -31,8 +32,11 @@ class Signs:
     """Lõi hỏi hàm này mỗi 2 giây sau khi vật rơi."""
 
     def __init__(self, place: Place, area: Polygon, at: float, levels: list[float], rng, led: bool = True,
-                 delay: float = DELAY, follow: float = FOLLOW, see: float = SEE, facts: dict | None = None, skip: set[str] = frozenset()):
-        """facts: phần mô tả sự cố để kèm vào report(). skip: các đích không dẫn đi đâu khác, như lối phẳng của xe lăn."""
+                 delay: float = DELAY, follow: float = FOLLOW, see: float = SEE, facts: dict | None = None, skip: set[str] = frozenset(),
+                 knows: Callable[[tuple, float], bool] | None = None):
+        """facts: phần mô tả sự cố để kèm vào report(). skip: các đích không dẫn đi đâu khác, như lối phẳng của xe lăn.
+        knows: đứng ở đây lúc này đã tự biết lối bị chặn chưa; bỏ trống là tới gần see mét, xem several.py."""
+        self.knows = knows or (lambda spot, time: self.area.distance(Point(spot)) <= self.see)
         self.place, self.area, self.at, self.levels = place, area, at, levels
         self.led, self.delay, self.follow, self.see, self.facts, self.skip = led, delay, follow, see, facts or {}, skip
         self.any = Detour(place, area, levels)
@@ -111,7 +115,7 @@ class Signs:
                     self.obey[a] = bool(self.rng.random() < self.follow)
                 if self.obey[a]:
                     way = self.shown(key).find(*spot)
-            if way is None and (self.area.distance(Point(spot)) <= self.see or self.news.told(spot)):
+            if way is None and (self.knows(spot, time) or self.news.told(spot)):
                 way = self.any.find(*spot)
             if way:
                 self.news.turned[a] = spot

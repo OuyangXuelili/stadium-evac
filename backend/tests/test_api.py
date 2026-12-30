@@ -16,10 +16,10 @@ def client():
     main = importlib.import_module("api.main")  # noi luu du lieu tam: xem conftest.py
     with TestClient(main.app, base_url="http://localhost/api/v1/") as c:
         from db import User, session
-        from services.auth import Account, provision
+        from accounts.auth import Account, provision
         with session() as s:
-            if not s.query(User).filter_by(email=credentials("admin")["email"]).count():
-                for role in ("admin", "engineer", "viewer", "reviewer"):
+            for role in ("admin", "engineer", "viewer", "reviewer"):
+                if not s.query(User).filter_by(email=credentials(role)["email"]).count():  # file khac co the da tao truoc
                     provision(s, "initial", Account(**credentials(role), role=role))
         yield c
 
@@ -107,7 +107,7 @@ def test_cancel_keeps_state_and_frees_the_queue(client):
 
 
 def test_stuck_runs_are_not_averaged(client):
-    from api.main import stats
+    from results.summary import stats
     base = {"half_time": 1, "mean_wait": 1, "peak_density": 1}
     runs = [{"status": "done", "summary": base | {"total_time": t, "remaining": left}}
             for t, left in ((100, 0), (900, 3))]
@@ -163,7 +163,7 @@ def test_permissions(client, role):
 
 def test_auth(client):
     from db import LoginSession, User, session
-    from services.auth import digest
+    from accounts.auth import digest
     from sqlalchemy import select
     response = login(client, "admin")
     cookie = response.headers["set-cookie"].lower()
@@ -183,11 +183,11 @@ def test_auth(client):
 
 
 def test_workflow(client, monkeypatch):
-    from services import approvals
+    from results import approvals
     monkeypatch.setattr(approvals, "MIN_RUNS", 3)
     from sqlalchemy import select
     from db import AuditLog, Organization, Run, session
-    from services.auth import Account, provision
+    from accounts.auth import Account, provision
     author = client.get("auth/me").json()["member_id"]
     option = wait(client, start(client, {"mode": "plan", "people": 8}).json()["id"])
     assert option["stats"]["count"] == 3
@@ -254,7 +254,7 @@ def test_upgrade_0001(tmp_path, monkeypatch):
     from alembic.config import Config
     from sqlalchemy import create_engine, text
     import db
-    from services.workflow import Workflow
+    from workflow import Workflow
     engine = create_engine(f"sqlite:///{tmp_path.as_posix()}/old.db")
     monkeypatch.setattr(db, "engine", engine)
     config = Config()
