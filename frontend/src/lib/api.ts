@@ -107,7 +107,7 @@ export type Headcount = {
   stale: boolean
 }
 /** Một trận đang gửi vé, cổng, camera qua API. Giờ tính bằng giây, trống là chưa có. */
-export type Intake = { id: string; ten: string; ngay: string; khu: string[]; mo_luc: number; dong_luc: number | null; nhan_luc: number | null }
+export type Intake = { id: string; name: string; match_date: string; areas: string[]; opened_at: number; closed_at: number | null; last_received_at: number | null }
 type Spread = { mean: number; min: number; max: number }
 export type Run = {
   id: string
@@ -133,14 +133,14 @@ export type Camera = {
   id: string; kind: 'count' | 'view'; door: string | null; at: Point; height: number
   heading: number | null; reach: number; width?: number; seats?: number
 }
-export type SeatClass = 'vip' | 'thuong' | 'xe_lan'
+export type SeatClass = 'vip' | 'standard' | 'wheelchair'
 /** Cửa chỉ mở một phần. side là phía còn mở. */
 export type Narrowed = { door: string; width: number; side: 'trai' | 'phai' }
 export type Tier = 'nguy_hiem' | 'khuyet_tat' | 'vip'
 /** Các đợt ra; ai không thuộc đợt nào thì ra cuối. head_start: mỗi đợt sau được báo chậm hơn chừng này giây. */
 export type Priority = { order: Tier[][]; head_start: number }
 /** Số người theo khu, nhóm và chỗ đang đứng tại một giờ. */
-export type AtRow = { area: string; seat_class: SeatClass; status: 'trong_ghe' | 'roi_ghe' | 'da_vao' | 'chua_vao'; person_group: Group; people: number }
+export type AtRow = { area: string; seat_class: SeatClass; status: 'in_seat' | 'left_seat' | 'entered' | 'not_entered'; person_group: Group; people: number }
 /** Một dòng sai trong file nhập */
 export type Issue = { file: 'tickets' | 'gate' | 'camera' | 'events'; line: number; message: string }
 /** Vật rơi chặn một khoảng lối bậc. Hàng 1 gần lối ra nhất, at là giây sau hiệu lệnh. */
@@ -326,7 +326,7 @@ export const MODES: Record<Mode, { name: string; hint: string }> = {
   plan: { name: 'Theo phiếu', hint: 'Nhân viên hướng dẫn từng nửa khối đi một lối.' },
   led: { name: 'LED đổi hướng', hint: 'Khi vật rơi, đèn LED chạy pin ở lối bậc chỉ sang lối còn thông.' },
 }
-export const CLASSES: Record<SeatClass, string> = { vip: 'Khách VIP', thuong: 'Ghế thường', xe_lan: 'Khu xe lăn' }
+export const CLASSES: Record<SeatClass, string> = { vip: 'Khách VIP', standard: 'Ghế thường', wheelchair: 'Khu xe lăn' }
 const TIERS: Record<Tier, string> = { nguy_hiem: 'người ở khối có cháy', khuyet_tat: 'người khó đi lại', vip: 'khách VIP' }
 /** "Đợt 1: người ở khối có cháy và người khó đi lại. Mỗi đợt sau chậm hơn 30 giây" */
 export const orderText = (p?: Priority | null) => (p

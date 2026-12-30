@@ -37,8 +37,8 @@ Quét mặt ở cổng chỉ để xác nhận đúng người cầm vé. Để 
 
 | Thiết bị | Bản giả lập | Các cột |
 |---|---|---|
-| Hệ thống vé | `ve.csv`, sinh theo mặt bằng | mã vé, khu, hàng, ghế, loại vé, cần hỗ trợ gì, mã vé người đi kèm |
-| Máy quét ở cổng | `quet-cong.csv`, có vé không đến | mã vé, cổng, giờ |
+| Hệ thống vé | `tickets.csv`, sinh theo mặt bằng | mã vé, khu, hàng, ghế, loại vé, cần hỗ trợ gì, mã vé người đi kèm |
+| Máy quét ở cổng | `gate.csv`, có vé không đến | mã vé, cổng, giờ |
 | Camera cửa hầm | Video HERMES | giờ, cửa hầm, số vào, số ra |
 
 Video HERMES chỉ quay cảnh khán giả đi ra ở một cửa hầm, dùng để thử độ chính xác khi đếm. Số người của cả khán đài thì phải giả lập thêm `camera.csv` cùng định dạng.

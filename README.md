@@ -87,7 +87,7 @@ Lối 3 ra chậm còn 60% nên trang sẽ báo lệch. Mỗi lần gửi đư�
 
        uv run python -m scripts.match mo --ten "Trận thử" --ngay 2026-12-25
 
-3. Máy kia thử `http://<địa chỉ>:8001/api/v1/dot-nhan/<mã đợt>/mat-bang` kèm khóa ở tiêu đề `X-API-Key`.
+3. Máy kia thử `http://<địa chỉ>:8001/api/v1/intakes/<mã đợt>/seat-map` kèm khóa ở tiêu đề `X-API-Key`.
 4. Dữ liệu vào rồi thì xem, chốt số người, chạy, xong thì đóng đợt:
 
        uv run python -m scripts.match xem --dot <mã đợt>

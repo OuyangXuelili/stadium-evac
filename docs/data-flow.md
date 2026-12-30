@@ -25,7 +25,7 @@ Trang này dành cho mọi người, không cần biết lập trình. Người 
 
 ### Xe lăn nào đi được
 
-- **Chốt từ vé.** Đếm vé có `ho_tro` là `xe_lan` trong danh sách đã chốt. Có bao nhiêu xe thì xếp bấy nhiêu, tối đa bằng số chỗ. Không có vé xe lăn thì khoang trống.
+- **Chốt từ vé.** Đếm vé có `support` là `wheelchair` trong danh sách đã chốt. Có bao nhiêu xe thì xếp bấy nhiêu, tối đa bằng số chỗ. Không có vé xe lăn thì khoang trống.
 - **Chốt kín ghế.** Mọi khoang đều đầy. Nếu tự đặt số từng nhóm, bỏ trống số xe thì đầy khoang, ghi 0 thì không có xe.
 - **Chờ nhân viên.** Không có khoang hoặc hết chỗ thì người chưa có chỗ và người đi cùng chờ nhân viên. Nếu lối phẳng bị đóng từ đầu, xe đã xếp vào khoang đó cũng phải chờ. Ghi riêng số xe chờ, không tính là đã ra.
 

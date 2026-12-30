@@ -30,7 +30,7 @@ def settle(w, key: str, name: str) -> dict:
         version = w.find(StandVersion, a["version_id"])
         check(w.find(Stand, version.stand_id).current_id == version.id, f"Mặt bằng khu {a['code']} đã đổi, hãy mở đợt nhận mới rồi gửi lại")
     tickets, events, counts = everything(w.s, item)
-    counts = [c for c in counts if c["vao"] or c["ra"]]  # khoảng đã sửa về 0 là đã bỏ, không phải đếm được 0 người
+    counts = [c for c in counts if c["count_in"] or c["count_out"]]  # khoảng đã sửa về 0 là đã bỏ, không phải đếm được 0 người
     if not live(tickets):
         counting.bad("Chưa nhận được vé nào")
     if not events:
@@ -40,26 +40,26 @@ def settle(w, key: str, name: str) -> dict:
         counting.bad("; ".join(wrong[:counting.SHOWN]) + (f"; và {more} lỗi khác" if more > 0 else ""))
 
     def area(t):
-        return plan.seats[t["khoi"], t["hang"], t["so_ghe"]].area
-    seen, strange = timeline(item, events), len({e["ve"] for e in events} - live(tickets).keys())
+        return plan.seats[t["block"], t["row"], t["seat_number"]].area
+    seen, strange = timeline(item, events), len({e["ticket_id"] for e in events} - live(tickets).keys())
     mate, notes = pairs(tickets, area)
     if strange:
         notes.append(f"{strange} mã trong sự kiện không có vé hoặc vé đã hủy, đã bỏ qua")
     done, empty = [], []
     for code, a in plan.areas.items():
-        sold = {k: {"seat": plan.seats[t["khoi"], t["hang"], t["so_ghe"]].idx, "mate": mate.get(k),
-                    "group": counting.NEEDS[t["ho_tro"]] or counting.KINDS[t["loai_ve"]]}
-                for k, t in sorted(live(tickets).items(), key=lambda x: (x[1]["khoi"], x[1]["hang"], x[1]["so_ghe"])) if area(t) == code}
+        sold = {k: {"seat": plan.seats[t["block"], t["row"], t["seat_number"]].idx, "mate": mate.get(k),
+                    "group": t["support"] or t["age_group"]}
+                for k, t in sorted(live(tickets).items(), key=lambda x: (x[1]["block"], x[1]["row"], x[1]["seat_number"])) if area(t) == code}
         table = counting.anonymous(sold, {k: v["gate"] for k, v in seen.items() if v["gate"]}, {k: v["events"] for k, v in seen.items()})
         if not any(t["scanned"] for t in table):
             empty.append(code)
             continue
         into, out = Counter(), Counter()
         for c in counts:
-            if plan.doors[c["loi_ra"]][0] == code:
-                cell = counting.clock(minute(item, c["tu"])), plan.doors[c["loi_ra"]][1]
-                into[cell] += c["vao"]  # bảng lưu tính theo phút, cùng phút thì cộng lại
-                out[cell] += c["ra"]
+            if plan.doors[c["exit_id"]][0] == code:
+                cell = counting.clock(minute(item, c["start_time"])), plan.doors[c["exit_id"]][1]
+                into[cell] += c["count_in"]  # bảng lưu tính theo phút, cùng phút thì cộng lại
+                out[cell] += c["count_out"]
         seats = [{"at": at, "door": d, "count_in": n, "count_out": out[at, d]} for (at, d), n in into.items()]
         version = w.find(StandVersion, a["version_id"])
         built = stand_of(version.spec)
@@ -68,16 +68,16 @@ def settle(w, key: str, name: str) -> dict:
         except HTTPException as e:
             counting.bad(f"Khu {code}: {e.detail}")
         found["files"] = [{"kind": kind, "sha256": counting.fingerprint(rows), "lines": len(rows)} for kind, rows in (
-            ("tickets", table), ("events", [e for e in events if e["ve"] in sold]), ("camera", seats)) if rows]
+            ("tickets", table), ("events", [e for e in events if e["ticket_id"] in sold]), ("camera", seats)) if rows]
         head = Headcount(organization_id=w.org, version_id=version.id, author_id=w.actor.user_id, name=f"{name}, khu {code}"[:120],
                          source="api", created=time(), notes=[], chosen=None, intake_id=item.id)
         w.save_count(head, found, built)
         w.s.flush()
         audit(w.s, w.actor, "headcount", head.id)
-        done.append({"khu": code} | w.headcount(head))
+        done.append({"area": code} | w.headcount(head))
     if not done:
         counting.bad("Không có vé nào khớp với sự kiện đã nhận")
-    return {"da_chot": done, "chua_co_nguoi": empty}
+    return {"headcounts": done, "empty_areas": empty}
 
 
 def heads_of(w, item: Intake) -> list[Headcount]:
@@ -87,7 +87,7 @@ def heads_of(w, item: Intake) -> list[Headcount]:
 def settled(w, key: str) -> list[dict]:
     item = w.find(Intake, key)
     code = {a["version_id"]: a["code"] for a in item.areas}
-    return [{"khu": code[h.version_id]} | w.headcount(h) for h in heads_of(w, item)]
+    return [{"area": code[h.version_id]} | w.headcount(h) for h in heads_of(w, item)]
 
 
 def reader(s, item: Intake) -> Workflow:
@@ -104,18 +104,18 @@ def results(s, item: Intake) -> list[dict]:
     for o in w.describe_many(w.query(Option).where(Option.scenario_id.in_([i.id for i in scenarios])).order_by(Option.created)):
         times = (o["stats"] or {}).get("total_time")
         options[o["scenario_id"]].append({
-            "id": o["id"], "cach_di": o["request"]["mode"], "so_nguoi": o["people"], "ket_luan": o["verdict"]["state"],
-            "loi_cu": o["old_core"], "thoi_gian": times and {"trung_binh": times["mean"], "nhanh_nhat": times["min"], "cham_nhat": times["max"]},
-            "luot": [{"id": r["id"], "seed": r["seed"], "trang_thai": r["status"], "con_lai": r["remaining"],
-                      "thoi_gian": (r["summary"] or {}).get("total_time")} for r in o["runs"]]})
-    return [{"khu": code[h.version_id], "id": h.id, "ten": h.name, "so_nguoi": sum((h.groups or {}).values()) if h.chosen else None,
-             "nhom": h.groups, "ghi_chu": h.notes,
-             "kich_ban": [{"id": i.id, "ten": i.name, "cua_bi_chan": i.blocked, "so_nguoi": i.people, "phuong_an": options[i.id]}
+            "id": o["id"], "mode": o["request"]["mode"], "people": o["people"], "verdict": o["verdict"]["state"],
+            "old_core": o["old_core"], "total_time": times and {k: times[k] for k in ("mean", "min", "max")},
+            "runs": [{"id": r["id"], "seed": r["seed"], "status": r["status"], "remaining": r["remaining"],
+                      "total_time": (r["summary"] or {}).get("total_time")} for r in o["runs"]]})
+    return [{"area": code[h.version_id], "id": h.id, "name": h.name, "people": sum((h.groups or {}).values()) if h.chosen else None,
+             "groups": h.groups, "notes": h.notes,
+             "scenarios": [{"id": i.id, "name": i.name, "blocked": i.blocked, "people": i.people, "options": options[i.id]}
                           for i in scenarios if i.headcount_id == h.id]} for h in heads]
 
 
 def frames(s, item: Intake, run: str) -> bytes:
-    mine = {r["id"] for h in results(s, item) for i in h["kich_ban"] for o in i["phuong_an"] for r in o["luot"]}
+    mine = {r["id"] for h in results(s, item) for i in h["scenarios"] for o in i["options"] for r in o["runs"]}
     if run not in mine:
         raise HTTPException(404, "Đợt nhận này không có lượt chạy đó")
     return reader(s, item).frames(run)

@@ -61,7 +61,7 @@ def sample_files(w, wrong_camera=False):
 @router.get("/headcounts/sample/{kind}.csv")
 def sample_file(w: Service, kind: Literal["tickets", "gate", "camera", "camera-wrong", "events"]):
     data = sample_files(w, kind == "camera-wrong")[kind.split("-")[0]]
-    name = {"tickets": "ve", "gate": "quet-cong", "camera": "camera", "camera-wrong": "camera-lech-10", "events": "su-kien"}[kind]
+    name = "camera-off-10" if kind == "camera-wrong" else kind
     return Response(data, media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{name}.csv"'})
 
 

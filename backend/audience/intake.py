@@ -1,6 +1,6 @@
 """Đợt nhận dữ liệu của một trận: mở đợt, cấp khóa, nhận vé, sự kiện, camera của mọi khu bằng một khóa, xem tình trạng.
 
-Tên cột theo bảng dữ liệu khách (khu, ghe, khach, ve, su_kien). Dòng gửi sau thay dòng gửi trước nên đổi ghế, hủy vé, sửa số
+Tên cột theo bảng dữ liệu khách (areas, seats, customers, tickets, events). Dòng gửi sau thay dòng gửi trước nên đổi ghế, hủy vé, sửa số
 camera chỉ cần gửi lại. Kiểm từng dòng ở intake_rows.py, kiểm giữa các dòng ở intake_checks.py, chốt số người ở intake_results.py.
 
 Nhận: các dòng gửi kèm khóa. Trả: số dòng đã ghi, dòng sai kèm lý do, số người từng khu tới lúc này."""
@@ -28,8 +28,8 @@ BATCH = 10_000  # số dòng tối đa mỗi lượt gửi, đủ cho cả danh 
 # Mở đợt, khóa
 
 def view(item: Intake) -> dict:
-    return {"id": item.id, "ten": item.name, "ngay": item.day, "khu": [a["code"] for a in item.areas], "mo_luc": item.opened,
-            "dong_luc": item.closed, "nhan_luc": item.touched}
+    return {"id": item.id, "name": item.name, "match_date": item.day, "areas": [a["code"] for a in item.areas], "opened_at": item.opened,
+            "closed_at": item.closed, "last_received_at": item.touched}
 
 
 def product_areas(w) -> list[dict]:
@@ -48,9 +48,9 @@ def product_areas(w) -> list[dict]:
 
 def open_intake(w, name: str, day: date) -> dict:
     require(w.actor, "engineer")
-    keys = {"khoa_ghi": secrets.token_urlsafe(32), "khoa_doc": secrets.token_urlsafe(32)}
+    keys = {"write_key": secrets.token_urlsafe(32), "read_key": secrets.token_urlsafe(32)}
     item = Intake(organization_id=w.org, author_id=w.actor.user_id, name=name, day=day.isoformat(), areas=product_areas(w),
-                  opened=time(), salt=secrets.token_hex(32), write_key=digest(keys["khoa_ghi"]), read_key=digest(keys["khoa_doc"]))
+                  opened=time(), salt=secrets.token_hex(32), write_key=digest(keys["write_key"]), read_key=digest(keys["read_key"]))
     w.s.add(item)
     w.s.flush()
     audit(w.s, w.actor, "intake_open", item.id)
@@ -61,9 +61,9 @@ def replace_key(w, key: str, kind: str) -> dict:
     """Cấp khóa mới. Khóa cũ hết dùng được ngay."""
     item, fresh = w.find(Intake, key), secrets.token_urlsafe(32)
     require(w.actor, "engineer")
-    setattr(item, {"ghi": "write_key", "doc": "read_key"}[kind], digest(fresh))
+    setattr(item, f"{kind}_key", digest(fresh))
     audit(w.s, w.actor, "intake_key", item.id)
-    return {f"khoa_{kind}": fresh}
+    return {f"{kind}_key": fresh}
 
 
 def close(w, key: str) -> dict:
@@ -77,6 +77,13 @@ def close(w, key: str) -> dict:
 
 def intakes(w) -> list[dict]:
     return [view(i) for i in w.s.scalars(w.query(Intake).order_by(Intake.opened.desc()))]
+
+
+def arrived(w, key: str) -> dict:
+    """Như status, nhưng xem bằng tài khoản kỹ sư thay cho khóa của đợt."""
+    item = w.find(Intake, key)
+    require(w.actor, "engineer")
+    return status(w.s, item, Plan(w.s, item.areas))
 
 
 def enter(s, key: str, submitted: str, write: bool) -> Intake:
@@ -113,40 +120,40 @@ def receive(s, item: Intake, plan: Plan, kind: str, rows: list[dict], whole_list
         try:
             key, body, at = clean(item, plan, kind, raw)
         except Wrong as e:
-            issues += [{"dong": n, "cot": c, "ly_do": m} for c, m in e.args[0]]
+            issues += [{"line": n, "column": c, "reason": m} for c, m in e.args[0]]
             continue
         if whole_list and key in lines:
-            issues.append({"dong": n, "cot": "ma_ve", "ly_do": f"mã vé đã có ở dòng {lines[key]}"})
+            issues.append({"line": n, "column": "ticket_id", "reason": f"mã vé đã có ở dòng {lines[key]}"})
             continue
         lines[key] = n
         good.append((key, body, at))
     if whole_list:
         # còn dòng sai thì chưa xét người đi kèm, vì vé kia có thể nằm ở chính dòng sai
-        issues += [{"dong": lines[k], "cot": c, "ly_do": m} for k, c, m in trouble({k: b for k, b, _ in good}) if c == "so_ghe" or not issues]
-    done = {"nhan": len(rows), "loi": issues, "cot_bo_qua": sorted({c for r in rows for c in r} - set(COLUMNS[kind])), "da_ghi": False}
+        issues += [{"line": lines[k], "column": c, "reason": m} for k, c, m in trouble({k: b for k, b, _ in good}) if c == "seat_number" or not issues]
+    done = {"received": len(rows), "errors": issues, "ignored_columns": sorted({c for r in rows for c in r} - set(COLUMNS[kind])), "saved": False}
     if whole_list and issues and not trial:
         return done
 
-    now, count, fresh = time(), Counter(moi=0, sua=0, trung=0, cu_hon=0), {}
+    now, count, fresh = time(), Counter(new=0, updated=0, duplicate=0, outdated=0), {}
     before = stored(s, item, kind, None if whole_list else [k for k, _, _ in good])
     for key, body, at in good:
         old, stamp = fresh.get(key) or before.get(key), at or now
         if old and not whole_list and stamp < old[1]:
-            count["cu_hon"] += 1  # bản đang giữ mới hơn
+            count["outdated"] += 1  # bản đang giữ mới hơn
             continue
-        count["moi" if old is None else "trung" if old[0] == body else "sua"] += 1
+        count["new" if old is None else "duplicate" if old[0] == body else "updated"] += 1
         if old is None or old[0] != body or at and at != old[1]:
             fresh[key] = (body, stamp)
     if whole_list:
         # giữ giờ cập nhật cũ, để vé xuất hiện lại trong lần gửi sau vẫn được nhận
-        gone = {k: ({"huy": True}, at) for k, (body, at) in before.items() if k not in lines and not body.get("huy")}
-        fresh, count["huy"] = fresh | gone, len(gone)
+        gone = {k: ({"cancelled": True}, at) for k, (body, at) in before.items() if k not in lines and not body.get("cancelled")}
+        fresh, count["cancelled"] = fresh | gone, len(gone)
     if fresh:
         insert = (sqlite if s.bind.dialect.name == "sqlite" else postgresql).insert(IntakeRow)
         s.execute(insert.on_conflict_do_update(index_elements=["intake_id", "kind", "key"], set_={
             "body": insert.excluded.body, "updated": insert.excluded.updated}),
             [{"intake_id": item.id, "kind": kind, "key": k, "body": b, "updated": at} for k, (b, at) in fresh.items()])
-    return done | count | {"da_ghi": bool(good)}
+    return done | count | {"saved": bool(good)}
 
 
 def everything(s, item: Intake) -> tuple[dict[str, dict], list[dict], list[dict]]:
@@ -155,30 +162,30 @@ def everything(s, item: Intake) -> tuple[dict[str, dict], list[dict], list[dict]
 
 
 def status(s, item: Intake, plan: Plan) -> dict:
-    """Đang có gì, tính tới lúc này. can_sua khác rỗng thì chưa chốt được."""
+    """Đang có gì, tính tới lúc này. must_fix khác rỗng thì chưa chốt được."""
     tickets, events, counts = everything(s, item)
     here, seen = live(tickets), timeline(item, events)
-    areas = {code: {"khu": code, "ve": 0, "da_vao": 0, "o_ghe": 0, "roi_ghe": 0, "camera": None} for code in plan.areas}
+    areas = {code: {"area": code, "tickets": 0, "entered": 0, "in_seat": 0, "left_seat": 0, "camera": None} for code in plan.areas}
     for k, t in here.items():
-        one, been = areas[plan.seats[t["khoi"], t["hang"], t["so_ghe"]].area], seen.get(k)
-        one["ve"] += 1
-        one["da_vao"] += been is not None
-        one["o_ghe"] += been is not None and been["last"] == "vao_ghe"
-        one["roi_ghe"] += been is not None and been["last"] == "roi_ghe"
+        one, been = areas[plan.seats[t["block"], t["row"], t["seat_number"]].area], seen.get(k)
+        one["tickets"] += 1
+        one["entered"] += been is not None
+        one["in_seat"] += been is not None and been["last"] == "seat_enter"
+        one["left_seat"] += been is not None and been["last"] == "seat_leave"
     for c in counts:
-        one = areas[plan.doors[c["loi_ra"]][0]]
-        one["camera"] = (one["camera"] or 0) + c["vao"] - c["ra"]
+        one = areas[plan.doors[c["exit_id"]][0]]
+        one["camera"] = (one["camera"] or 0) + c["count_in"] - c["count_out"]
     return view(item) | {
-        "ve": len(here), "ve_huy": len(tickets) - len(here), "su_kien": len(events), "camera": len(counts),
-        "su_kien_moi_nhat": hour(max(e["thoi_gian"] for e in events)) if events else None,
-        "vao_san_khong_co_ve": len(seen.keys() - here.keys()), "theo_khu": list(areas.values()), "can_sua": problems(tickets, counts)}
+        "tickets": len(here), "cancelled_tickets": len(tickets) - len(here), "events": len(events), "camera": len(counts),
+        "latest_event": hour(max(e["occurred_at"] for e in events)) if events else None,
+        "entered_without_ticket": len(seen.keys() - here.keys()), "by_area": list(areas.values()), "must_fix": problems(tickets, counts)}
 
 
 def trial(s, item: Intake, plan: Plan, parts: dict[str, list[dict] | None]) -> dict:
     """Chạy đúng phần nhận thật rồi bỏ hết, để biết trước dòng nào sai và số người ra bao nhiêu."""
-    got = {kind: receive(s, item, plan, kind, rows, kind == "ve", True) for kind, rows in parts.items() if rows}
+    got = {kind: receive(s, item, plan, kind, rows, kind == "tickets", True) for kind, rows in parts.items() if rows}
     after = status(s, item, plan)
     s.rollback()
     for one in got.values():
-        one["da_ghi"] = False
-    return {"dat": not after["can_sua"] and not any(one["loi"] for one in got.values()), **{k: got.get(k) for k in COLUMNS}, "sau_khi_nhan": after}
+        one["saved"] = False
+    return {"valid": not after["must_fix"] and not any(one["errors"] for one in got.values()), **{k: got.get(k) for k in COLUMNS}, "status_after": after}

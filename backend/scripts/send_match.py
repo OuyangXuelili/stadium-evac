@@ -16,7 +16,7 @@ import time
 import httpx
 
 KINDS = ("tickets", "gate", "camera", "events")
-NUMBERS = ("khoi", "hang", "ghe", "vao", "ra")
+NUMBERS = ("block", "row", "seat_number", "count_in", "count_out")
 
 
 def minutes(clock: str) -> int:
@@ -38,7 +38,7 @@ def play(c, name: str, step: int = 10, wait: float = 0, say=print) -> tuple[dict
             repeated += r["duplicate"]
 
     send("tickets", data["tickets"])
-    timed = sorted(((minutes(r["gio"]), k, r) for k in KINDS[1:] for r in data[k]), key=lambda x: x[0])
+    timed = sorted(((minutes(r["time"]), k, r) for k in KINDS[1:] for r in data[k]), key=lambda x: x[0])
     before = {}
     for start in range(timed[0][0] // step * step, timed[-1][0] + 1, step):
         for kind in KINDS[1:]:

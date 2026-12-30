@@ -17,8 +17,8 @@ from .test_product import product, stand  # noqa: F401
 def sample(client, product):  # noqa: F811
     login(client, "engineer")
     files = {k: client.get(f"headcounts/sample/{k}.csv").content for k in KINDS}
-    whole = {k: counting.rows(k, files[k], ("hang_ve",)) for k in KINDS}
-    return files, {k: [{c: int(v) if c in ("khoi", "hang", "ghe", "vao", "ra") else v for c, v in r.items()} for r in whole[k]] for k in KINDS}
+    whole = {k: counting.rows(k, files[k], ("seat_class",)) for k in KINDS}
+    return files, {k: [{c: int(v) if c in ("block", "row", "seat_number", "count_in", "count_out") else v for c, v in r.items()} for r in whole[k]] for k in KINDS}
 
 
 @pytest.fixture
@@ -79,21 +79,21 @@ def test_only_the_right_key_can_send(client, feed, sample):  # noqa: F811
 
 
 def test_wrong_rows_are_refused(client, feed):  # noqa: F811
-    good = {"ma_ve": "A", "khoi": 1, "hang": 1, "ghe": 1, "loai_ve": "nguoi_lon"}
+    good = {"ticket_id": "A", "block": 1, "row": 1, "seat_number": 1, "age_group": "adult"}
     assert client.post(f"feeds/{feed['id']}/headcounts", json={"name": "Sớm"}).status_code == 422
     assert send(client, feed, "tickets", [good]).json()["new"] == 1
-    taken = send(client, feed, "tickets", [good | {"ma_ve": "B"}])
+    taken = send(client, feed, "tickets", [good | {"ticket_id": "B"}])
     assert taken.status_code == 422 and "Vé thứ 1" in taken.json()["detail"] and "đã có vé" in taken.json()["detail"]
-    assert send(client, feed, "tickets", [good | {"ma_ve": "C", "ghe": 999}]).status_code == 422
-    assert send(client, feed, "tickets", [good | {"ghe": 2}]).json()["conflict"] == [0]
+    assert send(client, feed, "tickets", [good | {"ticket_id": "C", "seat_number": 999}]).status_code == 422
+    assert send(client, feed, "tickets", [good | {"seat_number": 2}]).json()["conflict"] == [0]
     assert client.post(f"feeds/{feed['id']}/headcounts", json={"name": "Chưa ai vào"}).status_code == 422
-    for kind, row in (("gate", {"ma_ve": "A", "gio": "25:00"}), ("gate", {"ma_ve": "", "gio": "18:00"}), ("tickets", good | {"ho_ten": "X"}),
-                      ("camera", {"gio": "18:00", "loi_ra": "99", "vao": 1, "ra": 0}), ("events", {"ma_ve": "A", "su_kien": "ngu", "gio": "18:00"})):
+    for kind, row in (("gate", {"ticket_id": "A", "time": "25:00"}), ("gate", {"ticket_id": "", "time": "18:00"}), ("tickets", good | {"ho_ten": "X"}),
+                      ("camera", {"time": "18:00", "exit_id": "99", "count_in": 1, "count_out": 0}), ("events", {"ticket_id": "A", "event_type": "ngu", "time": "18:00"})):
         assert send(client, feed, kind, [row]).status_code == 422, row
     assert send(client, feed, "gate", []).status_code == 422
     # roi ghe khi chua ngoi: bo dong do, van chot duoc
-    send(client, feed, "gate", [{"ma_ve": "A", "cong": "C1", "gio": "18:00"}, {"ma_ve": "LA", "cong": "C1", "gio": "18:00"}])
-    send(client, feed, "events", [{"ma_ve": "A", "su_kien": "roi_ghe", "gio": "18:05"}, {"ma_ve": "A", "su_kien": "vao_ghe", "gio": "18:09"}])
+    send(client, feed, "gate", [{"ticket_id": "A", "gate": "C1", "time": "18:00"}, {"ticket_id": "LA", "gate": "C1", "time": "18:00"}])
+    send(client, feed, "events", [{"ticket_id": "A", "event_type": "seat_leave", "time": "18:05"}, {"ticket_id": "A", "event_type": "seat_enter", "time": "18:09"}])
     now = client.get(f"feeds/{feed['id']}").json()
     assert (now["sold"], now["inside"], now["unknown"], now["seated"], now["left"], now["camera"]) == (1, 1, 1, 1, 0, None)
     head = client.post(f"feeds/{feed['id']}/headcounts", json={"name": "Một người"}).json()
@@ -101,8 +101,8 @@ def test_wrong_rows_are_refused(client, feed):  # noqa: F811
 
 
 def test_ticket_codes_are_not_stored(client, feed):  # noqa: F811
-    send(client, feed, "tickets", [{"ma_ve": "MA-VE-BI-MAT", "khoi": 1, "hang": 1, "ghe": 1, "loai_ve": "nguoi_lon"}])
-    send(client, feed, "gate", [{"ma_ve": "MA-VE-BI-MAT", "cong": "C1", "gio": "18:00"}])
+    send(client, feed, "tickets", [{"ticket_id": "MA-VE-BI-MAT", "block": 1, "row": 1, "seat_number": 1, "age_group": "adult"}])
+    send(client, feed, "gate", [{"ticket_id": "MA-VE-BI-MAT", "gate": "C1", "time": "18:00"}])
     with db.session() as s:
         kept = s.scalars(select(db.FeedRow).where(db.FeedRow.feed_id == feed["id"])).all()
         assert len(kept) == 2 and not any("BI-MAT" in r.key + str(r.body) for r in kept)

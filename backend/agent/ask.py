@@ -146,10 +146,10 @@ def audience_at(w: Workflow, name: str, at: str) -> dict:
     rows, where, groups = w.count_at(found["id"], when)["rows"], Counter(), Counter()
     for r in rows:
         where[r["status"]] += r["people"]
-        if r["status"] == "trong_ghe":
+        if r["status"] == "in_seat":
             groups[PEOPLE[r["person_group"]]] += r["people"]
-    return {"about": f"{found['name']} lúc {at}", "in_seat": where["trong_ghe"], "left_seat": where["roi_ghe"], "inside_not_seated": where["da_vao"],
-            "not_arrived": where["chua_vao"], "in_seat_groups": dict(groups), "evidence": {"headcount": found["id"]},
+    return {"about": f"{found['name']} lúc {at}", "in_seat": where["in_seat"], "left_seat": where["left_seat"], "inside_not_seated": where["entered"],
+            "not_arrived": where["not_entered"], "in_seat_groups": dict(groups), "evidence": {"headcount": found["id"]},
             "warnings": [] if first <= when <= last else [f"Ngoài khoảng có dữ liệu, từ {counting.clock(first)} đến {counting.clock(last)}"]}
 
 
@@ -159,9 +159,9 @@ def exits(w: Workflow, scenario: str) -> dict:
     if not found:
         return missing(f"Không có kịch bản tên “{scenario}”")
     rows = w.guests(found["id"])
-    return {"about": f"{found['name']}, phiếu đề xuất", "people": sum(not r["nhan_vien_dua"] for r in rows),
-            "by_exit": dict(sorted(Counter(r["loi_de_xuat"] for r in rows if not r["nhan_vien_dua"]).items())),
-            "need_staff": sum(bool(r["nhan_vien_dua"]) for r in rows), "blocked_exits": found["blocked"], "evidence": {"scenario": found["id"]}}
+    return {"about": f"{found['name']}, phiếu đề xuất", "people": sum(not r["staff_escort"] for r in rows),
+            "by_exit": dict(sorted(Counter(r["suggested_exit"] for r in rows if not r["staff_escort"]).items())),
+            "need_staff": sum(bool(r["staff_escort"]) for r in rows), "blocked_exits": found["blocked"], "evidence": {"scenario": found["id"]}}
 
 
 def draft(w: Workflow, name: str, audience: str, blocked: list[str]) -> dict:

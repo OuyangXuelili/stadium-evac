@@ -17,6 +17,7 @@ from stands.spec import stand_of
 from .situation import Hazard, Narrowed, Priority, hazard, narrow, rank
 
 VERSION = 1
+HASHED = {"standard": "thuong", "wheelchair": "xe_lan"}  # chữ dùng khi tính mã băm, xem fingerprint
 
 
 class Member(BaseModel):
@@ -25,14 +26,14 @@ class Member(BaseModel):
     group: Literal["adult", "young", "older", "child", "assisted", "wheelchair"]
     mate: int | None = None  # ghế của người đi cùng
     area: str
-    seat_class: Literal["vip", "thuong", "xe_lan"]
+    seat_class: Literal["vip", "standard", "wheelchair"]
     rank: int = Field(0, ge=0)  # 0 ra trước; không ưu tiên thì ai cũng 0
 
 
 class AreaInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
-    seat_class: Literal["vip", "thuong", "xe_lan"]
+    seat_class: Literal["vip", "standard", "wheelchair"]
     doors: list[str]  # cửa riêng; rỗng = cửa nào cũng được
     step_free: bool
     time_limit: float | None = Field(None, gt=0)  # giây tối đa của khu
@@ -85,8 +86,12 @@ class EngineInput(BaseModel):
         return self
 
     def fingerprint(self) -> str:
-        """Hai gói cùng mã băm thì cùng dữ liệu, nên cùng seed và cùng lõi sẽ ra cùng kết quả."""
-        text = json.dumps(self.model_dump(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        """Hai gói cùng mã băm thì cùng dữ liệu, nên cùng seed và cùng lõi sẽ ra cùng kết quả.
+        Hạng ghế băm bằng chữ của bản đầu, để phương án đã chạy từ trước không bị coi là khác dữ liệu."""
+        data = self.model_dump()
+        for one in (*(data["audience"] or []), *data["waiting"], *data["areas"]):
+            one["seat_class"] = HASHED.get(one["seat_class"], one["seat_class"])
+        text = json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(text.encode()).hexdigest()
 
     def for_engine(self) -> dict:

@@ -35,14 +35,14 @@ class Lists(BaseModel):
 
 
 class Rows(Lists):
-    most = {"dong": intake.BATCH}
-    dong: list[Line]
+    most = {"rows": intake.BATCH}
+    rows: list[Line]
 
 
 class Trial(Lists):
-    most = {"ve": intake.BATCH, "su_kien": 10 * intake.BATCH, "camera": intake.BATCH}
-    ve: list[Line] | None = None
-    su_kien: list[Line] | None = None
+    most = {"tickets": intake.BATCH, "events": 10 * intake.BATCH, "camera": intake.BATCH}
+    tickets: list[Line] | None = None
+    events: list[Line] | None = None
     camera: list[Line] | None = None
 
     @model_validator(mode="before")
@@ -54,11 +54,11 @@ class Trial(Lists):
 
 
 class Named(BaseModel):
-    ten: Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]
+    name: Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]
 
 
 class Match(Named):
-    ngay: date
+    match_date: date
 
 
 def key_of(write: bool):
@@ -72,12 +72,12 @@ def key_of(write: bool):
 
 def answer(found: dict):
     """Gửi cả danh sách mà có dòng sai thì chưa ghi gì, nên trả mã 422 kèm đủ mọi dòng sai."""
-    if found["da_ghi"] or not found["loi"]:
+    if found["saved"] or not found["errors"]:
         return found
-    return JSONResponse({"code": 422, "detail": f"Chưa ghi gì, có {len(found['loi'])} lỗi trong {found['nhan']} dòng", "field": None} | found, 422)
+    return JSONResponse({"code": 422, "detail": f"Chưa ghi gì, có {len(found['errors'])} lỗi trong {found['received']} dòng", "field": None} | found, 422)
 
 
-router = APIRouter(prefix="/dot-nhan", tags=["Đầu vào chuẩn"])
+router = APIRouter(prefix="/intakes", tags=["Đầu vào chuẩn"])
 
 
 @router.get("")
@@ -88,75 +88,81 @@ def every(w: Service):
 @router.post("")
 def open_intake(w: Service, body: Match):
     """Mở một đợt nhận cho cả trận. Trả về khóa ghi và khóa đọc, chỉ hiện lần này."""
-    return intake.open_intake(w, body.ten.strip(), body.ngay)
+    return intake.open_intake(w, body.name.strip(), body.match_date)
 
 
-@router.post("/{key}/khoa/{loai}")
-def replace_key(w: Service, key: str, loai: Literal["ghi", "doc"]):
-    return intake.replace_key(w, key, loai)
+@router.post("/{key}/keys/{kind}")
+def replace_key(w: Service, key: str, kind: Literal["write", "read"]):
+    return intake.replace_key(w, key, kind)
 
 
-@router.post("/{key}/chot")
+@router.post("/{key}/headcounts")
 def settle(w: Service, key: str, body: Named):
     """Chốt số người từng khu từ dữ liệu đã nhận."""
-    return intake_results.settle(w, key, body.ten.strip())
+    return intake_results.settle(w, key, body.name.strip())
 
 
-@router.get("/{key}/chot")
+@router.get("/{key}/headcounts")
 def settled(w: Service, key: str):
     """Các lần chốt của đợt này, cũ trước mới sau, để lập kịch bản."""
     return intake_results.settled(w, key)
 
 
-@router.post("/{key}/dong")
+@router.post("/{key}/close")
 def close(w: Service, key: str):
     return intake.close(w, key)
 
 
-@router.get("/{key}/mat-bang")
+@router.get("/{key}/arrived")
+def arrived(w: Service, key: str):
+    """Dữ liệu đã tới tới lúc này, để kỹ sư xem trước khi chốt mà không cần khóa của đợt."""
+    return intake.arrived(w, key)
+
+
+@router.get("/{key}/seat-map")
 def seats(to=key_of(False)):
-    """Khu, ghế và lối ra chuẩn, để nạp vào bảng khu và ghe."""
+    """Khu, ghế và lối ra chuẩn, để nạp vào bảng areas và seats."""
     return to[2].report()
 
 
-@router.get("/{key}/tinh-trang")
+@router.get("/{key}/status")
 def status(to=key_of(False)):
     return intake.status(*to)
 
 
-@router.get("/{key}/ket-qua")
+@router.get("/{key}/results")
 def results(to=key_of(False)):
     return intake_results.results(*to[:2])
 
 
-@router.get("/{key}/luot/{run}/chuyen-dong")
+@router.get("/{key}/runs/{run}/frames")
 def frames(run: str, to=key_of(False)):
     return Response(intake_results.frames(*to[:2], run), media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
-@router.post("/{key}/kiem-tra")
+@router.post("/{key}/validate")
 def trial(body: Trial, to=key_of(True)):
-    """Gửi thử, không ghi gì. ve phải là cả danh sách vé."""
+    """Gửi thử, không ghi gì. tickets phải là cả danh sách vé."""
     return intake.trial(*to, body.model_dump())
 
 
-@router.put("/{key}/ve")
+@router.put("/{key}/tickets")
 def all_tickets(body: Rows, to=key_of(True)):
     """Cả danh sách vé hiện có. Vé không còn trong danh sách coi như đã hủy."""
-    return answer(intake.receive(*to, "ve", body.dong, whole_list=True))
+    return answer(intake.receive(*to, "tickets", body.rows, whole_list=True))
 
 
-@router.post("/{key}/ve")
+@router.post("/{key}/tickets")
 def some_tickets(body: Rows, to=key_of(True)):
     """Vài vé mới bán, đổi ghế hoặc hủy."""
-    return answer(intake.receive(*to, "ve", body.dong))
+    return answer(intake.receive(*to, "tickets", body.rows))
 
 
-@router.post("/{key}/su-kien")
+@router.post("/{key}/events")
 def events(body: Rows, to=key_of(True)):
-    return answer(intake.receive(*to, "su_kien", body.dong))
+    return answer(intake.receive(*to, "events", body.rows))
 
 
 @router.post("/{key}/camera")
 def camera(body: Rows, to=key_of(True)):
-    return answer(intake.receive(*to, "camera", body.dong))
+    return answer(intake.receive(*to, "camera", body.rows))

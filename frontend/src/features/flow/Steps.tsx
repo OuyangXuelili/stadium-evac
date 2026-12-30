@@ -76,7 +76,7 @@ export function PeopleStep({ product, heads, loading, head, auto, intakes, onBus
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const code = product.facts.place?.code ?? product.stand.name
-  const live = intakes?.find((i) => !i.dong_luc && i.nhan_luc && i.khu.includes(code))
+  const live = intakes?.find((i) => !i.closed_at && i.last_received_at && i.areas.includes(code))
   const mine = heads.filter((h) => !h.stale)
   const got = live && mine.find((h) => h.intake_id === live.id)
   const full = mine.find((h) => h.source === 'full' && isUsable(h))
@@ -95,9 +95,9 @@ export function PeopleStep({ product, heads, loading, head, auto, intakes, onBus
     onBusy(false)
   }
   const fetchMatch = (i: Intake) => work('api', async () => {
-    const { da_chot } = await call<{ da_chot: ({ khu: string } & Headcount)[] }>(`/dot-nhan/${i.id}/chot`, { ten: i.ten.slice(0, 100) })
-    const here = da_chot.find((h) => h.khu === code)
-    if (!here) throw new Error(`Trận ${i.ten} chưa có ai ở khu này`)
+    const { headcounts } = await call<{ headcounts: ({ area: string } & Headcount)[] }>(`/intakes/${i.id}/headcounts`, { name: i.name.slice(0, 100) })
+    const here = headcounts.find((h) => h.area === code)
+    if (!here) throw new Error(`Trận ${i.name} chưa có ai ở khu này`)
     return here
   })
   const fillSeats = () => (full ? onPick(full) : work('full', async () => {
@@ -125,11 +125,11 @@ export function PeopleStep({ product, heads, loading, head, auto, intakes, onBus
     {error && <p className="error" role="alert">{error.replace(/[.]$/, '')}. Tạm chọn nguồn khác bên dưới, hoặc bấm lại vào trận đó.</p>}
     {torn && <Choose item={head} reload={reload} />}
     <div className="choices">
-      {live && <Choice on={!!got && head === got} busy={!!busy || loading} title={live.ten} note={got ? `Số lấy lúc ${hour(got.created)}` : busy === 'api' ? 'Đang lấy số…' : 'Lấy số qua API'} onPick={() => (got ? onPick(got) : fetchMatch(live))} />}
+      {live && <Choice on={!!got && head === got} busy={!!busy || loading} title={live.name} note={got ? `Số lấy lúc ${hour(got.created)}` : busy === 'api' ? 'Đang lấy số…' : 'Lấy số qua API'} onPick={() => (got ? onPick(got) : fetchMatch(live))} />}
       <Choice on={!!full && head === full} busy={!!busy || loading} title="Kín ghế" note={busy === 'full' ? 'Đang chia nhóm khán giả…' : 'Trường hợp đông nhất'} onPick={fillSeats} />
       {others.map((h) => <Choice key={h.id} on={head === h} busy={!!busy || loading} title={h.name} note={`${vi(h.total!)} người`} onPick={() => onPick(h)} />)}
     </div>
-    {live && got && live.nhan_luc! > got.created && <p className="note">Trận này vừa gửi thêm dữ liệu lúc {hour(live.nhan_luc!)}. <button type="button" className="link" disabled={!!busy} onClick={() => fetchMatch(live)}>Lấy số mới nhất</button></p>}
+    {live && got && live.last_received_at! > got.created && <p className="note">Trận này vừa gửi thêm dữ liệu lúc {hour(live.last_received_at!)}. <button type="button" className="link" disabled={!!busy} onClick={() => fetchMatch(live)}>Lấy số mới nhất</button></p>}
     {!live && <p className="note">Chưa có trận nào đang gửi vé, cổng, camera qua API cho khu này.</p>}
     {head?.total != null && <details><summary>Gồm những ai</summary><Groups groups={head.groups} total={head.total} /></details>}
     <p><a href="#/khan-gia">Nhập từ file hoặc đặt số từng nhóm</a></p>

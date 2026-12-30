@@ -11,35 +11,35 @@ from .intake_rows import LOCAL, minute
 
 
 def label(t: dict) -> str:
-    return f"khối {t['khoi']}, hàng {t['hang']}, ghế {t['so_ghe']}"
+    return f"khối {t['block']}, hàng {t['row']}, ghế {t['seat_number']}"
 
 
 def live(tickets: dict[str, dict]) -> dict[str, dict]:
-    return {k: t for k, t in tickets.items() if not t.get("huy")}
+    return {k: t for k, t in tickets.items() if not t.get("cancelled")}
 
 
 def trouble(tickets: dict[str, dict]) -> list[tuple[str, str, str]]:
     """[(khóa của vé, cột, lý do)]: hai vé một ghế, hoặc vé đi kèm không tồn tại."""
     found, taken = [], {}
     for k, t in live(tickets).items():
-        if taken.setdefault((t["khoi"], t["hang"], t["so_ghe"]), k) != k:
-            found.append((k, "so_ghe", f"{label(t)} đang có hai vé"))
-        if t["di_kem"] == k:
-            found.append((k, "ma_ve_di_kem", f"vé ở {label(t)} ghi đi kèm với chính nó"))
-        elif t["di_kem"] and t["di_kem"] not in tickets:
-            found.append((k, "ma_ve_di_kem", f"vé ở {label(t)} ghi đi kèm một vé không có trong danh sách"))
+        if taken.setdefault((t["block"], t["row"], t["seat_number"]), k) != k:
+            found.append((k, "seat_number", f"{label(t)} đang có hai vé"))
+        if t["companion_ticket_id"] == k:
+            found.append((k, "companion_ticket_id", f"vé ở {label(t)} ghi đi kèm với chính nó"))
+        elif t["companion_ticket_id"] and t["companion_ticket_id"] not in tickets:
+            found.append((k, "companion_ticket_id", f"vé ở {label(t)} ghi đi kèm một vé không có trong danh sách"))
     return found
 
 
 def overlaps(counts: list[dict]) -> list[str]:
     """Hai khoảng đếm chồng giờ ở cùng một lối sẽ tính người hai lần. Khoảng đã sửa về 0 thì bỏ qua."""
     found, last = [], {}
-    for c in sorted((c for c in counts if c["vao"] or c["ra"]), key=lambda c: c["tu"]):
-        before = last.get(c["loi_ra"])
-        if before and c["tu"] < before["den"]:
-            found.append(f"Lối {c['loi_ra']}: khoảng bắt đầu {hour(c['tu'])} chồng lên khoảng bắt đầu {hour(before['tu'])}")
-        if not before or c["den"] > before["den"]:
-            last[c["loi_ra"]] = c
+    for c in sorted((c for c in counts if c["count_in"] or c["count_out"]), key=lambda c: c["start_time"]):
+        before = last.get(c["exit_id"])
+        if before and c["start_time"] < before["end_time"]:
+            found.append(f"Lối {c['exit_id']}: khoảng bắt đầu {hour(c['start_time'])} chồng lên khoảng bắt đầu {hour(before['start_time'])}")
+        if not before or c["end_time"] > before["end_time"]:
+            last[c["exit_id"]] = c
     return found
 
 
@@ -51,10 +51,10 @@ def pairs(tickets: dict[str, dict], area) -> tuple[dict[str, str], list[str]]:
     """Mô phỏng chỉ ghép được hai người một cặp, ngồi cùng khu. Ưu tiên người cần hỗ trợ, rồi trẻ em. Phần còn lại ghi thành ghi chú."""
     mate, left = {}, Counter()
     here = live(tickets)
-    order = sorted((k for k, t in here.items() if t["di_kem"]), key=lambda k: (
-        not here[k]["ho_tro"], here[k]["loai_ve"] != "tre_em", here[k]["khoi"], here[k]["hang"], here[k]["so_ghe"]))
+    order = sorted((k for k, t in here.items() if t["companion_ticket_id"]), key=lambda k: (
+        not here[k]["support"], here[k]["age_group"] != "child", here[k]["block"], here[k]["row"], here[k]["seat_number"]))
     for k in order:
-        other = here[k]["di_kem"]
+        other = here[k]["companion_ticket_id"]
         if mate.get(k) == other:
             continue
         if other not in here:
@@ -72,14 +72,14 @@ def timeline(item: Intake, events: list[dict]) -> dict[str, dict]:
     """{vé: {"gate": (cổng, phút) hoặc None, "events": [(phút, loại)], "last": sự kiện ở ghế mới nhất}}.
     Trong cùng một phút chỉ giữ việc cuối cùng ở ghế, vì bảng lưu tính theo phút."""
     found = defaultdict(lambda: {"gate": None, "events": set(), "seat": {}, "last": None})
-    for e in sorted(events, key=lambda e: (e["thoi_gian"], counting.EVENTS.index(e["loai"]))):
-        one, at = found[e["ve"]], minute(item, e["thoi_gian"])
-        if e["loai"] == "quet_ve":
-            one["gate"] = one["gate"] or (e["diem"] or None, at)
-        elif e["loai"] == "quet_mat":
-            one["events"].add((at, "quet_mat"))
+    for e in sorted(events, key=lambda e: (e["occurred_at"], counting.EVENTS.index(e["event_type"]))):
+        one, at = found[e["ticket_id"]], minute(item, e["occurred_at"])
+        if e["event_type"] == "ticket_scan":
+            one["gate"] = one["gate"] or (e["location"] or None, at)
+        elif e["event_type"] == "face_scan":
+            one["events"].add((at, "face_scan"))
         else:
-            one["seat"][at] = one["last"] = e["loai"]
+            one["seat"][at] = one["last"] = e["event_type"]
     return {k: {"gate": v["gate"], "last": v["last"], "events": sorted({*v["events"], *v["seat"].items()})} for k, v in found.items()}
 
 

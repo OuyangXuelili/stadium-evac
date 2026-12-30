@@ -12,7 +12,7 @@ const SOURCES = { full: 'Kín ghế', files: 'Từ vé và camera', mix: 'Đặt
 const ORIGINS: Record<Headcount['source'], string> = { ...SOURCES, events: 'Danh sách theo giờ', api: 'Nhận qua API' }
 const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 const DAY = 24 * 60
-const PLACES = { trong_ghe: 'Ở ghế', roi_ghe: 'Đã rời ghế', da_vao: 'Vào sân, chưa ngồi', chua_vao: 'Chưa vào' }
+const PLACES = { in_seat: 'Ở ghế', left_seat: 'Đã rời ghế', entered: 'Vào sân, chưa ngồi', not_entered: 'Chưa vào' }
 const FILES: [string, string, string, boolean][] = [
   ['tickets', 'File vé', 'Ghế, loại vé, cần hỗ trợ gì', true],
   ['gate', 'File quét cổng', 'Ai đã vào sân', false],
@@ -78,7 +78,7 @@ function AtTime({ item, me, reload }: { item: Headcount; me: Me; reload: () => v
       <div className="scroll" tabIndex={0} role="region" aria-label={`Khán giả lúc ${found.at}`}><table>
         <thead><tr><th>Khu</th>{states.map((s) => <th key={s} className="num">{PLACES[s]}</th>)}</tr></thead>
         <tbody>{[...areas, ...(areas.length > 1 ? [''] : [])].map((a) => <tr key={a}><td>{a === 'chung' ? 'Cả khu' : a || 'Cộng'}</td>{states.map((s) => <td key={s} className="num">{vi(count(a, s))}</td>)}</tr>)}</tbody></table></div>
-      {me.role === 'engineer' && count('', 'trong_ghe') > 0 && <Form button={`Dùng ${vi(count('', 'trong_ghe'))} người ở ghế cho kịch bản`} save={async () => {
+      {me.role === 'engineer' && count('', 'in_seat') > 0 && <Form button={`Dùng ${vi(count('', 'in_seat'))} người ở ghế cho kịch bản`} save={async () => {
         await call(`/headcounts/${item.id}/snapshot`, { at: found.at, name: `${item.name}, lúc ${found.at}`.slice(0, 120) })
         reload()
       }}>{null}</Form>}

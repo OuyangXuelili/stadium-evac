@@ -15,7 +15,7 @@ from evac.audience import seat_labels
 from .headcount import CLASSES
 from stands.spec import stand_of
 
-COMMON = {"name": "chung", "class": "thuong"}  # mặt bằng chưa chia khu
+COMMON = {"name": "chung", "class": "standard"}  # mặt bằng chưa chia khu
 
 
 def area_of(areas: list[dict], block: int, row: int) -> str:
@@ -99,16 +99,16 @@ def tickets(s, headcount_id: str) -> list[dict]:
 
 
 def status(headcount_id: str, at: int):
-    """Câu SQL: mỗi vé đang ở đâu tại phút at. trong_ghe, roi_ghe (đã ngồi rồi đi ra), da_vao (vào sân, chưa ngồi), chua_vao."""
+    """Câu SQL: mỗi vé đang ở đâu tại phút at. in_seat, left_seat (đã ngồi rồi đi ra), entered (vào sân, chưa ngồi), not_entered."""
     before = (TicketEvent.headcount_id == headcount_id, TicketEvent.at <= at)
     last = select(TicketEvent.number, func.max(TicketEvent.at).label("at")).where(
-        *before, TicketEvent.kind.in_(("vao_ghe", "roi_ghe"))).group_by(TicketEvent.number).subquery()
+        *before, TicketEvent.kind.in_(("seat_enter", "seat_leave"))).group_by(TicketEvent.number).subquery()
     seat = select(TicketEvent.number, TicketEvent.kind).join(last, and_(
         last.c.number == TicketEvent.number, last.c.at == TicketEvent.at)).where(
-        *before, TicketEvent.kind.in_(("vao_ghe", "roi_ghe"))).subquery()
+        *before, TicketEvent.kind.in_(("seat_enter", "seat_leave"))).subquery()
     inside = select(TicketEvent.number).where(*before).distinct().subquery()
-    where = case((seat.c.kind == "vao_ghe", "trong_ghe"), (seat.c.kind == "roi_ghe", "roi_ghe"),
-                 (inside.c.number.is_not(None), "da_vao"), else_="chua_vao").label("status")
+    where = case((seat.c.kind == "seat_enter", "in_seat"), (seat.c.kind == "seat_leave", "left_seat"),
+                 (inside.c.number.is_not(None), "entered"), else_="not_entered").label("status")
     return (select(Ticket.number, Ticket.seat, Ticket.person_group, Ticket.mate, Seat.area, Area.seat_class, where)
             .join(Seat, and_(Seat.version_id == Ticket.version_id, Seat.idx == Ticket.seat))
             .join(Area, and_(Area.version_id == Seat.version_id, Area.name == Seat.area))
@@ -126,14 +126,14 @@ def count_at(s, headcount_id: str, at: int) -> list[dict]:
 def seated(s, headcount_id: str, at: int) -> list[dict]:
     """Khán giả đang ngồi ở ghế tại phút at, cùng dạng với people()."""
     t = status(headcount_id, at).subquery()
-    here = {r.number: r for r in s.execute(select(t).where(t.c.status == "trong_ghe").order_by(t.c.seat))}
+    here = {r.number: r for r in s.execute(select(t).where(t.c.status == "in_seat").order_by(t.c.seat))}
     return [{"seat": r.seat, "group": r.person_group, "mate": here[r.mate].seat if r.mate in here else None} for r in here.values()]
 
 
 def event_span(s, headcount_id: str) -> tuple[int, int] | None:
     """Phút đầu và phút cuối có sự kiện vào, rời ghế."""
     low, high = s.execute(select(func.min(TicketEvent.at), func.max(TicketEvent.at)).where(
-        TicketEvent.headcount_id == headcount_id, TicketEvent.kind.in_(("vao_ghe", "roi_ghe")))).one()
+        TicketEvent.headcount_id == headcount_id, TicketEvent.kind.in_(("seat_enter", "seat_leave")))).one()
     return None if low is None else (low, high)
 
 
