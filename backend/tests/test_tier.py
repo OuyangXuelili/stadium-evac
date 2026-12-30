@@ -61,7 +61,7 @@ def test_replay_is_a_full_house_on_the_current_core(client, areas):  # noqa: F81
     b = areas["b"]
     add_run(b, blocked=["1"], seeds=range(1, 9))
     add_run(b, mode="plan", seeds=range(1, 9))
-    add_run(b, status="queued", seeds=range(1, 9))
+    add_run(b, status="canceled", seeds=range(1, 9))  # chưa có kết quả; để "queued" thì hàng đợi chạy thật, bài sau phải chờ
     add_run(b, short=4, seeds=range(1, 9))
     assert tier(client, b)[b]["replay"] is None
     old = add_run(b, core="cũ", seeds=range(1, 6))

@@ -4,7 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from shapely import box, union_all
 
-from evac.engine import Crowd
+from evac.movement.engine import Crowd
 
 WIDTH = 1.2
 PEOPLE = 130

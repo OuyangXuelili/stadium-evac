@@ -45,13 +45,19 @@ Ngày 24/12 nhóm đổi mặt bằng và tốc độ rồi chạy lại cả b�
 - KB-02 và KB-03 ra nhanh hơn thực tế. Vậy khi khán đài vắng, mô hình có thể cho thời gian ngắn hơn thực tế.
 - Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Nhập đúng tốc độ đó thì KB-02, 03, 04 nhanh hơn thực tế 13,9 đến 17,3%, không đạt. Vậy tổng thời gian khớp được một phần là do các sai lệch bù cho nhau.
 
-Các số trên chạy bằng lõi mô phỏng phiên bản `e7485201e00f`. Mã này là 12 ký tự đầu của mã SHA-256, tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 26/12:
+![Mô phỏng so với thực tế, KB-01 đến KB-04](hinh/so-voi-thuc-te.png)
 
-- Nhóm thêm phần nhiều chỗ cháy, vật rơi, sửa lỗi người đi cùng bị tách nhau, rồi chạy lại cả 40 lượt trong bảng. Trung bình, nhanh nhất và chậm nhất giống 40 lượt ngày 24/12 trên lõi `e8ad712dc46f`. Bốn ca này không có người đi cùng và không có sự cố, nên kết quả không đổi là bình thường, không phải bằng chứng mới.
+Phiên bản lõi mô phỏng: `21f017193be7`, 12 ký tự đầu của mã SHA-256 tính từ toàn bộ mã nguồn và thông số trong `backend/evac`. Kiểm ngày 29/12:
+
+- **Lõi này sửa hai lỗi.** Vài người chèn nhau ở miệng hàng ghế đứng yên mãi thì nay nhường từng người một. Người bị ép qua mép tường thì được giữ lại sát tường, trước đây JuPedSim dừng cả lượt. Ngoài ra, người ở khối ghế không nối sang khối bên thì xuống hầm của mình rồi đi hành lang.
+- 40 lượt trong bảng trên chạy lại từ đầu bằng lõi này: 40 trên 40 lượt ra đúng thời gian của lõi trước, `e7485201e00f`. Bốn ca này không gặp hai lỗi vừa sửa, nên đây chỉ cho thấy bản sửa không làm hỏng chỗ khác, không phải bằng chứng mới.
 - Không lượt nào còn người kẹt.
-- Phần mềm đạt 293 bài thử, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
+- Lượt từng còn 18 người kẹt (KB-12, chặn lối 3, tự đi, seed 7): đặt lại 18 người đúng thế đứng ở giây 990 rồi chạy tiếp, lõi `e7485201e00f` vẫn kẹt cả 18, lõi này ra hết. Chạy đủ 1.454 người bằng lõi này cũng không còn ai kẹt, ra hết ở giây 989,5. Mới thử trên một lượt này.
+- Ca 300 người trên mặt bằng cũ (`scripts.validate`), 3 lượt: lệch từ nhanh hơn 1,5% đến chậm hơn 1,8% so với mốc 185 giây.
+- 299 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
+- **Số của KB-05 đến KB-12 bên dưới và ở mục 8 vẫn là của lõi `e7485201e00f`**, chưa chạy lại.
 
-**KB-05 và KB-06, chạy ngày 27/12 trên cùng lõi `e7485201e00f`, mỗi ca 10 lượt, không ai kẹt:**
+**KB-05 và KB-06, chạy ngày 27/12 trên lõi `e7485201e00f`, mỗi ca 10 lượt, không ai kẹt:**
 
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Mô hình so với thực tế | Trong 10% |
 |---|---|---|---|---|---|---|
@@ -84,7 +90,25 @@ Từ 24/12, mỗi nhóm khán giả có tốc độ lên bậc và xuống bậc
 
 Số của TU14 chỉ lấy từ 6 người, nên chỉ để tham khảo. Muốn đo lại thì tải gói đường đi dạng txt từ trang Jülich rồi chạy trong thư mục `backend`:
 
-    uv run python -m scripts.measure_stairs <đường dẫn file zip>
+    uv run python -m scripts.measure_stairs <đường dẫn file zip> <file csv ghi ra>
+
+### Tốc độ theo mật độ
+
+Đo ngày 29/12 bằng [PedPy](https://pedpy.readthedocs.io) từ cùng bốn lượt trên: mỗi giây lấy mật độ và tốc độ trung bình trong ô rộng 1,2 m, dài 3 m ở giữa cầu thang. Chỉ tính từ lúc những người đứng sẵn trên bậc chờ hiệu lệnh đã ra khỏi ô. Còn 56 giây đo, số từng giây ở [toc-do-bac.csv](so-lieu/toc-do-bac.csv).
+
+![Tốc độ xuống bậc theo mật độ](hinh/toc-do-bac.png)
+
+| Mật độ (người/m²) | Số giây đo | Tốc độ trung bình theo phương ngang (m/s) | Độ lệch chuẩn | Lượt |
+|---|---|---|---|---|
+| dưới 0,5 | 6 | 0,80 | 0,24 | cả bốn |
+| 0,5 đến 1,0 | 12 | 0,88 | 0,18 | cả bốn |
+| 1,0 đến 1,5 | 12 | 0,74 | 0,13 | TU11, TU12, TU13 |
+| 1,5 đến 2,0 | 18 | 0,61 | 0,09 | TU11, TU12, TU13 |
+| 2,0 đến 2,5 | 8 | 0,54 | 0,07 | TU11, TU12 |
+
+- Từ khoảng 0,6 người/m² trở lên, càng đông thì đi càng chậm: từ 0,88 còn 0,54 m/s.
+- Dưới 0,5 người/m² chỉ có 6 giây đo, phần lớn là những người cuối của mỗi lượt, nên chưa kết luận được. Các giây liền nhau trong một lượt không độc lập với nhau.
+- Mô hình không dùng trực tiếp bảng này. Mô hình đặt tốc độ tự do trên bậc là 0,71 m/s cho người lớn, còn khi đông thì người ta chậm lại do giữ khoảng cách với người phía trước. Chưa so đường mật độ và tốc độ của mô hình với bảng này.
 
 ## 3. Chặn một cửa
 

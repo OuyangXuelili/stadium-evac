@@ -6,9 +6,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_serializer, model_validator
 from shapely import unary_union
 
-from evac import exposure, fire, incident as fallen
-from evac.stand import Stand
-from evac.zones import crossing, exit_choices, suggest_plan, zone_of
+from evac.incidents import exposure, fire, incident as fallen
+from evac.layout.stand import Stand
+from evac.layout.zones import crossing, exit_choices, suggest_plan, zone_of
 
 NEEDY = ("assisted", "wheelchair")
 MIN_DOOR = 0.8  # mét, cùng mức với evac/drawing.py

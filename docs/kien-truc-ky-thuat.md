@@ -95,7 +95,7 @@ Tách khu chỉ rút từ 37 xuống 24 phút mà phải chạy thêm hai khu c�
 
 ## Lõi mô phỏng
 
-Lõi nằm ở `backend/evac`. `from_stand.py` đổi khán đài sang định dạng chung, `core.py` chạy vòng lặp, `engine.py` là chỗ duy nhất gọi JuPedSim. Đổi thư viện mô phỏng thì chỉ viết lại `engine.py`. Thông số người đi bộ và nguồn nằm ở `thong_so/khan_dai.json`.
+Lõi nằm ở `backend/evac`, chia bốn nhóm: `layout` (mặt bằng), `movement` (đi đứng), `incidents` (sự cố), `analysis` (đọc kết quả). `from_stand.py` đổi khán đài sang định dạng chung, `core.py` chạy vòng lặp, `engine.py` là chỗ duy nhất gọi JuPedSim. Đổi thư viện mô phỏng thì chỉ viết lại `engine.py`. Thông số người đi bộ và nguồn nằm ở `thong_so/khan_dai.json`.
 
 | Thông số | Giá trị | Nguồn |
 |---|---|---|
@@ -105,6 +105,8 @@ Lõi nằm ở `backend/evac`. `from_stand.py` đổi khán đài sang định d
 | Lúc đứng dậy | lognormal, trung vị 26 giây, σ = 0,61, cắt ở 5 và 70 | Aucoin, 2018 |
 | Tốc độ | chuẩn theo nhóm, cắt ở 0,5 và 2,0 m/s. Trên bậc: lên 0,77 m/s, xuống 0,71 m/s, người già 0,55 và 0,50 m/s | Chin và cộng sự; tốc độ trên bậc theo SFPE Europe số 19, bảng 2. Người trẻ, trẻ em, người cần đi kèm lấy bằng người lớn, là giả định |
 | Xử lý hai người chặn nhau | ai đứng yên quá 10 giây (đi chưa tới 0,1 m) mà trong 1 m phía trước không còn ai, thì bán kính 0,15 còn 0,12 m và lực bị người khác đẩy 8 còn 2, tới khi đi được 0,4 m | Giả định. Không có quy tắc này thì hai người ở hai bên miệng hàng ghế nhường nhau mãi |
+| Xử lý vài người chèn nhau | cả đám đứng yên hẳn (dưới 1 cm) thêm 60 giây thì mỗi lần một người được đi trước, bán kính 0,05 m, tới khi ra khỏi chỗ kẹt | Giả định. Trước ngày 29/12 một lượt KB-12 còn 18 người kẹt vì thiếu quy tắc này |
+| Bị ép qua mép tường | lệch dưới 0,1 m thì giữ lại sát tường và đếm vào kết quả, xa hơn thì báo lỗi | Giả định, để JuPedSim không dừng giữa chừng |
 | Đi theo cặp | cách nhau quá 2 m thì người trước còn 30% tốc độ | Giả định |
 | Phóng to hình học | 1,5 lần | Tầm dò của JuPedSim ghi cứng 3 m và 4 m. Phóng to để tầm dò thực tế còn 2 m, nhanh hơn 2,5 đến 3,5 lần |
 

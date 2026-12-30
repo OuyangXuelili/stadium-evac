@@ -4,7 +4,7 @@ python -m evac.tier <mặt bằng đã ghép .json> <file ra .sqlite> [--seed 1]
                     [--fire trái dưới phải trên] [--fallen trái dưới phải trên [--led]] [--at 30]
 
 --share: lấy ngẫu nhiên chừng này phần khán giả, cặp đi cùng được giữ nguyên. Vùng cháy và chỗ vật rơi tính bằng mét trên mặt bằng chung.
---led: đèn LED đổi hướng sau khi vật rơi, xem signs.py. Trên web thì chạy qua services/tier.py.
+--led: đèn LED đổi hướng sau khi vật rơi, xem signs.py. Trên web thì chạy qua runs/tier.py.
 
 Nhận: Place đã ghép, lối bị đóng, vùng cháy hoặc vật rơi, seed. Trả: file quỹ đạo và kết quả từng khu."""
 import argparse
@@ -17,13 +17,13 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from shapely import box
+from shapely import Polygon, box
 
-from .core import run as run_place
-from .crossing import Blocked, chair_goals, close_doors, for_walkers, on_floor, rows_of, with_corridor
-from .place import Place, from_dict
-from .several import Part, Several
-from .signs import Signs
+from .movement.core import run as run_place
+from .incidents.crossing import Blocked, chair_goals, close_doors, for_walkers, on_floor, open_spares, rows_of, with_corridor
+from .layout.place import Place, from_dict
+from .incidents.several import Part, Several
+from .incidents.signs import Signs
 
 
 class Closure(Part):
@@ -56,8 +56,16 @@ def thin(place: Place, share: float, rng: np.random.Generator) -> Place:
     return replace(place, nguoi=[replace(p, di_cung=order.get(p.di_cung)) for p in (place.nguoi[i] for i in order)])
 
 
-def summary(place: Place, before: Place, db: Path) -> dict:
-    """Kết quả từng khu, tính theo khu người đó ngồi. before: cùng danh sách người, trước khi có ai đổi lối."""
+def lost_stairs(place: Place, closure: "Closure | Closures") -> set[str]:
+    """Mã các khu có cầu thang nằm trong vùng cháy hoặc vật rơi."""
+    areas = [c.area for c in getattr(closure, "parts", [closure])]
+    return {n.split("-")[0] for n, s in place.doan.items() if "-thang-" in n and any(Polygon(s.vung).intersects(a) for a in areas)}
+
+
+def summary(place: Place, before: Place, db: Path, beyond: dict[str, float] | None = None) -> dict:
+    """Kết quả từng khu, tính theo khu người đó ngồi. before: cùng danh sách người, trước khi có ai đổi lối.
+    beyond: {lối: số mét từ vạch tính giờ tới chỗ mà mốc thời gian của khu áp dụng}. Có thì thêm at_limit, là giờ ước tính
+    người cuối tới chỗ đó: đi tiếp bằng tốc độ riêng của từng người, chưa tính chỗ đông."""
     notes = json.loads(db.with_suffix(".json").read_text())
     with closing(sqlite3.connect(db)) as s:
         fps = float(s.execute("SELECT value FROM metadata WHERE key = 'fps'").fetchone()[0])
@@ -80,8 +88,11 @@ def summary(place: Place, before: Place, db: Path) -> dict:
         else:
             area["last_out"] = max(area["last_out"], round(last[int(a)], 1))
             area["to_other"] += code(goals[a]) != code(p.dich)
+            if beyond and any(code(d) == name for d in beyond):
+                area["at_limit"] = max(area.get("at_limit", 0.0), round(last[int(a)] + beyond.get(goals[a], 0.0) / notes["speed"][a], 1))
+    hidden = set(place.ve.get("du_phong", [])) & set(place.chan)
     return {"areas": areas, "chairs_waiting": place.ve.get("xe_lan_cho", 0),
-            "exits": {d: sum(g == d and int(a) not in inside for a, g in goals.items()) for d in place.dich}}
+            "exits": {d: sum(g == d and int(a) not in inside for a, g in goals.items()) for d in place.dich if d not in hidden}}
 
 
 def prepare(place: Place, rng: np.random.Generator, share: float = 1.0, shut: list[str] = ()) -> tuple[Place, Place]:
@@ -91,16 +102,20 @@ def prepare(place: Place, rng: np.random.Generator, share: float = 1.0, shut: li
 
 
 def run_tier(place: Place, out: Path, seed: int = 1, share: float = 1.0, shut: list[str] = (), closure: Closure | Closures | None = None,
-             limit: float = 900, on_progress: Callable[[float, int], None] | None = None) -> dict:
+             limit: float = 900, on_progress: Callable[[float, int], None] | None = None, beyond: dict[str, float] | None = None,
+             choose: bool = False) -> dict:
+    """choose: mỗi người tự chọn lối theo chỗ đông, xem movement/choosing.py. Không thì đi lối gần nhất hoặc theo phiếu tới cùng."""
     rng = np.random.default_rng(seed)
     base, used = prepare(place, rng, share, shut)
+    if closure:
+        used = open_spares(used, lost_stairs(used, closure))
     guide = closure and closure.guide(used, np.random.default_rng(seed + 10_000))
-    result = run_place(used, out, rng, limit=limit, incident=guide, on_progress=on_progress)
+    result = run_place(used, out, rng, limit=limit, incident=guide, on_progress=on_progress, choose=choose)
     notes = json.loads(out.with_suffix(".json").read_text())
     if len(used.nguoi) < len(base.nguoi):  # xe lăn chờ tại khoang không có trong lượt chạy
         base = replace(base, nguoi=[p for p in base.nguoi if p.dich not in used.chan or not p.than])
     return {"seed": seed, "people": len(used.nguoi), "remaining": result.remaining, "total_time": round(result.total_time, 1), "switched": result.switched,
-            **summary(used, base, out), "incident": notes.get("incident")}
+            **summary(used, base, out, beyond), "incident": notes.get("incident")}
 
 
 if __name__ == "__main__":

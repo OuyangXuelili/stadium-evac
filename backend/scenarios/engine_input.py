@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from evac.wheelchair import places
+from evac.layout.wheelchair import places
 
 from audience.headcount import left_waiting
 from stands.spec import stand_of

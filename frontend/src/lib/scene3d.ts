@@ -1,21 +1,28 @@
-/** Dựng khán đài và người trong three.js, dùng chung cho bản một khu và cả tầng.
- * Nhận: mặt bằng và vị trí tính bằng mét. Trả: vật thể 3D. */
+/** Khung vẽ three.js dùng chung cho bản một khu và cả tầng: máy quay, ánh sáng, mặt sàn, mặt cỏ, vòng chỗ nghẽn.
+ * Nhận: mặt bằng tính bằng mét. Trả: khung vẽ và vật thể 3D. */
 import * as THREE from 'three'
+import { dropFrame, nextFrame } from './beat'
+import { PAINTED } from './film'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Camera, Frames, Group, Hotspot, Layout, Point } from './api'
-import { GROUPS, vi } from './api'
-import { exitColor, zoneAt } from './scale'
+import type { Hotspot, Layout } from './api'
+import { Label, layLabels } from './labels3d'
+import type { Placed } from './labels3d'
+import { Crowd } from './people3d'
+import { roamer } from './roam3d'
+import type { Roam, Room } from './roam3d'
+import { still, tween } from './tween'
 
 /** Độ cao mặt sàn tại một điểm của mặt bằng, mét. */
 export type Height = (x: number, y: number) => number
 /** Độ dốc cầu thang đi xuống giữa hàng ghế. Bản vẽ mặt bằng không ghi, đặt 30 độ chỉ để hiển thị. */
 const STAIR_SLOPE = Math.tan(Math.PI / 6)
-const steep = (slope: number) => Math.tan((slope * Math.PI) / 180)
+export const steep = (slope: number) => Math.tan((slope * Math.PI) / 180)
 
 /** Mặt sàn: hành lang ở 0, bậc khán đài theo độ dốc, lòng cầu thang giữa hàng ghế thì đi xuống. */
 export function terrain(layout: Layout, slope: number): Height {
-  const row = (y: number) => Math.max(0, y) * steep(slope)
+  // khu có cầu thang giữa hàng ghế: qua hết lối bậc là đường hầm và hành lang phía sau, sàn phẳng ngang bậc trên cùng
+  const top = layout.wells.length ? Math.max(...layout.aisles.flat().map((p) => p[1])) : Infinity
+  const row = (y: number) => Math.min(top, Math.max(0, y)) * steep(slope)
   return (x, y) => {
     const w = layout.wells.find((s) => Math.abs(x - s.x) <= s.width / 2 + 0.05 && y > s.mouth && y <= s.back + 0.1)
     return w ? row(w.mouth) - (y - w.mouth) * STAIR_SLOPE : row(y)
@@ -24,239 +31,37 @@ export function terrain(layout: Layout, slope: number): Height {
 
 export const css = (name: string) => new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue(name).trim())
 
-/** Cắt đa giác, giữ phần y <= 0: hành lang và các đường hầm. */
-function below(ring: Point[]) {
-  const kept: Point[] = []
-  ring.forEach((p, i) => {
-    const q = ring[(i + 1) % ring.length]
-    if (p[1] <= 0) kept.push(p)
-    if (p[1] <= 0 !== q[1] <= 0) kept.push([p[0] + ((0 - p[1]) / (q[1] - p[1])) * (q[0] - p[0]), 0])
-  })
-  return kept
-}
-
-/** wide: bề ngang nhãn, để tên dài không bị cắt */
-export function sign(text: string, color: string, wide = 320) {
+/** Mặt cỏ cắt sọc và vạch biên trước khán đài, mờ dần ra xa. far: mép khán đài phía sân. */
+export function pitchSide(x0: number, x1: number, far: number, ground: number) {
+  const [wide, deep, near] = [x1 - x0 + 26, 24, far + 2]
   const canvas = document.createElement('canvas')
-  canvas.width = wide
-  canvas.height = 104
-  paint(canvas, text, color)
+  canvas.width = 1024
+  canvas.height = 512
+  const g = canvas.getContext('2d')!
+  const stripes = Math.max(6, Math.round(wide / 5))
+  for (let i = 0; i < stripes; i++) {
+    g.fillStyle = i % 2 ? '#4f9c50' : '#62b05c'
+    g.fillRect((i * 1024) / stripes, 0, 1024 / stripes + 1, 512)
+  }
+  g.fillStyle = '#fff'
+  g.fillRect(0, 512 - (2.4 / deep) * 512, 1024, 4)
+  g.globalCompositeOperation = 'destination-in'
+  const fade = (x: number, y: number, stops: [number, number][]) => {
+    const paint = g.createLinearGradient(0, 0, x, y)
+    for (const [at, alpha] of stops) paint.addColorStop(at, `rgb(0 0 0 / ${alpha})`)
+    g.fillStyle = paint
+    g.fillRect(0, 0, 1024, 512)
+  }
+  fade(0, 512, [[0, 0], [0.75, 1], [1, 1]])
+  fade(1024, 0, [[0, 0], [0.22, 1], [0.78, 1], [1, 0]])
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }))
-  sprite.scale.set((4.6 * wide) / 320, 1.5, 1)
-  return sprite
-}
-
-export function paint(canvas: HTMLCanvasElement, text: string, color: string) {
-  const g = canvas.getContext('2d')!
-  g.clearRect(0, 0, canvas.width, canvas.height)
-  g.font = "700 50px 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif"
-  // nền ôm theo chữ, không rộng hơn khung
-  const w = Math.min(canvas.width - 8, Math.max(312, g.measureText(text).width + 70))
-  g.fillStyle = color
-  g.beginPath()
-  g.roundRect((canvas.width - w) / 2, 4, w, 96, 48)
-  g.fill()
-  g.fillStyle = '#fff'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(text, canvas.width / 2, 54)
-}
-
-export const blockOf = (zone: string) => zone.split('-')[0]
-
-/** Nhãn tên khối ở giữa khối ghế; lúc phát lại thì ghi thêm số người còn trong khối. */
-export function blockSigns(layout: Layout, height: Height) {
-  const color = getComputedStyle(document.documentElement).getPropertyValue('--ink2').trim()
-  const seats: Record<string, Point[]> = {}
-  for (const p of layout.seats) (seats[blockOf(zoneAt(layout, p[0], p[1]))] ??= []).push(p)
-  const group = new THREE.Group()
-  const labels = Object.entries(seats).map(([name, list]) => {
-    const [xs, ys] = [list.map((p) => p[0]), list.map((p) => p[1])]
-    const [x, y] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
-    const canvas = document.createElement('canvas')
-    canvas.width = 560
-    canvas.height = 104
-    const map = new THREE.CanvasTexture(canvas)
-    map.colorSpace = THREE.SRGBColorSpace
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }))
-    sprite.scale.set(7.54, 1.4, 1)
-    sprite.position.set(x, height(x, y) + 1.8, -y)
-    group.add(sprite)
-    return { name, canvas, map, text: '' }
-  })
-  /** left: số người còn trong từng khối, bỏ trống khi không phát */
-  const write = (left?: Record<string, number>) => {
-    for (const l of labels) {
-      const text = left ? `Khối ${l.name}: ${vi(left[l.name] ?? 0)} người` : `Khối ${l.name}`
-      if (text === l.text) continue
-      l.text = text
-      paint(l.canvas, text, color)
-      l.map.needsUpdate = true
-    }
-  }
-  write()
-  return { group, write }
-}
-
-/** Khung khán đài: bậc, lối bậc, cầu thang, hành lang, lối ra, ghế. code: tên khu ghi trước số lối. ground: cao độ đáy khối. */
-/** Mỗi chỗ là một xe lăn và người đi cùng, trong mô phỏng tính là một khối. */
-export const chairPlaces = (layout: Layout) => layout.bays.reduce((n, b) => n + b.places, 0)
-const CHAIR = (Object.keys(GROUPS) as Group[]).indexOf('wheelchair')
-
-/** Tấm đánh dấu một khoang xe lăn, nằm theo độ dốc. */
-export function bayPlate(b: { left: number; right: number; near: number; far: number; places: number }, height: Height, note: string, lift = 0.1) {
-  const group = new THREE.Group()
-  const mid = (b.near + b.far) / 2
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(b.right - b.left, 0.1, b.far - b.near),
-    new THREE.MeshBasicMaterial({ color: css('--focus'), transparent: true, opacity: 0.45, depthWrite: false }))
-  plate.position.set((b.left + b.right) / 2, height(0, mid) + lift, -mid)
-  plate.rotation.x = -Math.atan(height(0, 1))
-  const text = sign(`Xe lăn ${b.places} chỗ${note}`, getComputedStyle(document.documentElement).getPropertyValue('--focus').trim(), 760)
-  text.position.copy(plate.position).add(new THREE.Vector3(0, 2.6, 0))
-  group.add(plate, text)
-  return group
-}
-
-export function standBody(layout: Layout, blocked: string[], slope: number, ground: number, code = '') {
-  const group = new THREE.Group()
-  const height = terrain(layout, slope)
-  const rowTop = (y: number) => Math.max(0, y) * steep(slope)
-  const towardExit = slope < 0 // ghế quay lưng về lối ra
-  const solid = (color: THREE.ColorRepresentation) => new THREE.MeshStandardMaterial({ color, roughness: 0.9 })
-  const concrete = solid('#dde1dd')
-  const stair = solid('#b3bbb5')
-  const block = (left: number, right: number, y: number, deep: number, top: number, m: THREE.Material) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(right - left, top - ground, deep), m)
-    mesh.position.set((left + right) / 2, (top + ground) / 2, -y)
-    group.add(mesh)
-  }
-
-  // Bậc khán đài: mỗi hàng ghế một bậc, dài theo mặt bằng vì ghế trống không có trong danh sách
-  const used = [...new Set(layout.seats.map((p) => p[1]))].sort((a, b) => a - b)
-  const pitch = Math.min(1.2, ...used.slice(1).map((y, i) => y - used[i]).filter((d) => d > 0.3))
-  const count = Math.round((used[used.length - 1] - used[0]) / pitch) + 1
-  const ys = Array.from({ length: count }, (_, i) => used[0] + i * pitch)
-  const extent = (y: number) => layout.outline.flatMap((p, i) => {
-    const q = layout.outline[(i + 1) % layout.outline.length]
-    return p[1] <= y !== q[1] <= y ? [p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0])] : []
-  })
-  const aisles = layout.aisles.map((a) => {
-    const [xs, ay] = [a.map((p) => p[0]), a.map((p) => p[1])]
-    return [Math.min(...xs), Math.max(...xs), Math.max(...ay)]
-  })
-  for (const y of ys) {
-    const xs = extent(y)
-    if (!xs.length) continue
-    // chừa lòng cầu thang đi xuống, để thấy người ở trong
-    const open = layout.wells.filter((w) => y > w.mouth && y < w.back).sort((a, b) => a.x - b.x)
-    const cuts = [Math.min(...xs), ...open.flatMap((w) => [w.x - w.width / 2, w.x + w.width / 2]), Math.max(...xs)]
-    for (let i = 0; i < cuts.length; i += 2) block(cuts[i], cuts[i + 1], y, pitch, rowTop(y), concrete)
-    for (const [l, r, end] of aisles) {
-      const w = layout.wells.find((well) => well.x > l && well.x < r && y > well.mouth && y < well.landing)
-      if (y > end) continue
-      if (!w) block(l, r, y, pitch * 0.98, rowTop(y) + 0.03, stair)
-      // ngang cầu thang thì đi bằng hai lối phụ hai bên
-      else for (const side of [-1, 1]) {
-        const [a, b] = [w.x + side * (w.width / 2 + 0.165), w.x + side * (w.width / 2 + 0.165 + w.side)]
-        block(Math.min(a, b), Math.max(a, b), y, pitch * 0.98, rowTop(y) + 0.03, stair)
-      }
-    }
-  }
-
-  // Hành lang và đường hầm, có viền để thấy đường đi
-  const floor = below(layout.outline)
-  if (floor.length > 2 && !layout.wells.length) {
-    const shape = new THREE.Shape(floor.map(([x, y]) => new THREE.Vector2(x, y)))
-    for (const hole of layout.holes.map(below)) if (hole.length > 2) shape.holes.push(new THREE.Path(hole.map(([x, y]) => new THREE.Vector2(x, y))))
-    const flat = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -0.2, 0)
-    group.add(new THREE.Mesh(flat, solid('#e4e7e3')))
-    group.add(new THREE.LineSegments(new THREE.EdgesGeometry(flat), new THREE.LineBasicMaterial({ color: '#98a29c' })))
-  }
-
-  const style = getComputedStyle(document.documentElement)
-  const doors: Record<string, THREE.Mesh> = {}
-  for (const [door, ring] of Object.entries(layout.exits)) {
-    const shut = blocked.includes(door)
-    const color = style.getPropertyValue(shut ? '--bad' : exitColor(door)).trim()
-    const xs = ring.map((p) => p[0])
-    const [l, r, y] = [Math.min(...xs), Math.max(...xs), Math.min(...ring.map((p) => p[1]))]
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(r - l, shut ? 1.8 : 0.12, 0.2), new THREE.MeshBasicMaterial({ color }))
-    const base = height((l + r) / 2, y)
-    bar.position.set((l + r) / 2, base + (shut ? 0.9 : 0.06), -y)
-    const name = `${layout.wells.length ? 'Thang' : 'Lối'} ${code}${door}`
-    const text = sign(shut ? `${name} chặn` : name, color, code || layout.wells.length ? 400 : 320)
-    text.position.set((l + r) / 2, layout.wells.length ? rowTop(y) + 4.5 : 3.2, layout.wells.length ? -y - 3 : -y)
-    doors[door] = bar
-    group.add(bar, text)
-  }
-
-  const part = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)
-  const chair = mergeGeometries([part(0.4, 0.07, 0.36, 0, 0.4, 0), part(0.4, 0.42, 0.06, 0, 0.62, towardExit ? 0.18 : -0.18), part(0.08, 0.38, 0.2, 0, 0.19, 0)])
-  const seats = new THREE.InstancedMesh(chair, solid('#ffffff'), layout.seats.length)
-  const at = new THREE.Object3D()
-  layout.seats.forEach(([x, y], i) => {
-    at.position.set(x, height(x, y), -y)
-    at.updateMatrix()
-    seats.setMatrixAt(i, at.matrix)
-  })
-  const body = mergeGeometries([new THREE.CapsuleGeometry(0.17, 0.75, 3, 8).translate(0, 0.72, 0), new THREE.SphereGeometry(0.13, 8, 6).translate(0, 1.5, 0)])
-  const crowd = new THREE.InstancedMesh(body, new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0 }), layout.seats.length + chairPlaces(layout))
-  crowd.frustumCulled = false
-  crowd.count = 0
-  group.add(seats, crowd)
-  // bậc của cầu thang đi xuống
-  const dark = solid('#8d9791')
-  for (const w of layout.wells) {
-    const n = Math.round((w.back - w.mouth) / 0.3)
-    for (let i = 0; i < n; i++) {
-      const y = w.mouth + ((i + 0.5) * (w.back - w.mouth)) / n
-      const step = new THREE.Mesh(new THREE.BoxGeometry(w.width, 0.17, (w.back - w.mouth) / n), i % 2 ? dark : stair)
-      step.position.set(w.x, height(w.x, y) - 0.085, -y)
-      group.add(step)
-    }
-  }
-  return { group, height, seats, crowd, doors }
-}
-
-/** Đặt một khu vào mặt bằng chung: gốc của khu ở (x, y), quay 0 hoặc 180 độ. Phải khớp evac/join.py. base: cao độ gốc của khu. */
-export function putArea(group: THREE.Object3D, place: { x: number; y: number; turn: number }, base: number) {
-  group.position.set(place.x, base, -place.y)
-  if (place.turn) group.rotation.y = Math.PI
-}
-
-const at = new THREE.Object3D()
-/** Đặt từng người của một khung hình lên mặt sàn, màu theo trạng thái ngồi, đi, đứng chờ. group: chỉ tô nhóm này, người khác màu nhạt. */
-export function placePeople(crowd: THREE.InstancedMesh, people: Frames['frames'][number], height: Height, most: number, group?: number) {
-  const tones = ['--move', '--wait', '--sit'].map(css)
-  const faint = css('--seat')
-  crowd.count = Math.min(people.length, most)
-  for (let i = 0; i < crowd.count; i++) {
-    const [x, y, state, kind] = people[i]
-    at.position.set(x, height(x, y) + (state === 2 ? 0.05 : 0), -y)
-    const wide = kind === CHAIR ? 2.4 : 1 // một khối gồm xe lăn và người đi cùng
-    at.scale.set(wide, state === 2 ? 0.72 : 1, wide)
-    at.updateMatrix()
-    crowd.setMatrixAt(i, at.matrix)
-    crowd.setColorAt(i, group == null || kind === group ? tones[state] : faint)
-  }
-  at.scale.set(1, 1, 1)
-  crowd.instanceMatrix.needsUpdate = true
-  if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true
-}
-
-/** Mặt cỏ và vạch biên trước khán đài. far: mép khán đài phía sân. */
-export function pitchSide(x0: number, x1: number, far: number, ground: number) {
-  const group = new THREE.Group()
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 8, 11), new THREE.MeshStandardMaterial({ color: '#b4cbb2', roughness: 0.9 }))
+  map.anisotropy = 4
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(wide, deep), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false }))
+  grass.name = 'co'
   grass.rotation.x = -Math.PI / 2
-  grass.position.set((x0 + x1) / 2, ground, -(far + 7.5))
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 8, 0.15), new THREE.MeshBasicMaterial({ color: '#ffffff' }))
-  line.rotation.x = -Math.PI / 2
-  line.position.set((x0 + x1) / 2, ground + 0.02, -(far + 4.5))
-  group.add(grass, line)
-  return group
+  grass.position.set((x0 + x1) / 2, ground + 0.02, -(near + deep / 2))
+  return new THREE.Group().add(grass)
 }
 
 export function free(root: THREE.Object3D) {
@@ -271,47 +76,172 @@ export function free(root: THREE.Object3D) {
 }
 
 /** Khung vẽ, máy quay và nút xoay. Chỉ vẽ khi có gì đổi, máy yếu vẫn mát. */
-export function openStage(box: HTMLElement, lightX: number, onReady: () => void) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true })
+/** onRoam: báo khi vào, thoát, đổi tốc độ bay tự do. onPreset: bấm phím số lúc đang bay. */
+export function openStage(box: HTMLElement, lightX: number, onReady: () => void, onRoam: (now: Roam) => void = () => {}, onPreset: (n: number) => void = () => {}) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
   box.append(renderer.domElement)
+  // giữ đúng màu trạng thái và màu lối, chỉ nén chỗ quá sáng
+  renderer.toneMapping = THREE.NeutralToneMapping
   const scene = new THREE.Scene()
-  scene.background = css('--card')
-  scene.add(new THREE.HemisphereLight('#ffffff', '#c4cac5', 2.3))
-  const sun = new THREE.DirectionalLight('#ffffff', 1.3)
-  sun.position.set(lightX, 40, 10)
-  scene.add(sun)
+  // nền trong suốt, màu nền do CSS của khung lo
+  const sky = new THREE.HemisphereLight('#dfeaf8', '#a9ab9c', 1.7)
+  const sun = new THREE.DirectionalLight('#ffe9c9', 2.9)
+  scene.add(sky, sun, sun.target)
+  /** Trời đang tối bao nhiêu: 0 là ban ngày, 1 là lúc mất điện buổi tối */
+  let gloom = 0
+  const lights = [[sky.color, '#dfeaf8', '#aebfd6'], [sky.groundColor, '#a9ab9c', '#56616b'], [sun.color, '#ffe9c9', '#b3c4e2']].map(([own, day, night]) => ({ own: own as THREE.Color, day: new THREE.Color(day as string), night: new THREE.Color(night as string) }))
+  const grey = new THREE.Color('#5a6a80')
+  const mood = (k: number) => {
+    gloom = k
+    for (const l of lights) l.own.lerpColors(l.day, l.night, k)
+    sky.intensity = 1.7 - 0.7 * k
+    sun.intensity = 2.9 - 2.2 * k
+    scene.traverse((o) => {
+      if (o instanceof Crowd) o.dusk(k)
+      else if (o.name === 'co') ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set('#fff').lerp(grey, k)
+    })
+    draw()
+  }
+  let dimming = () => {}
+  /** Tối đi khi mất điện, sáng lại khi kéo về trước đó. */
+  const dusk = (on: boolean, jump = false) => {
+    dimming()
+    const from = gloom
+    if (jump || still()) return mood(+on)
+    if (from !== +on) dimming = tween(900, (part) => mood(from + (+on - from) * part))
+  }
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.shadowMap.autoUpdate = false // khán đài đứng yên, bóng chỉ tính lại khi dựng xong
   const camera = new THREE.PerspectiveCamera(38, 1, 0.2, 400)
   // Lăn chuột là cuộn trang; giữ Ctrl mới phóng to
   renderer.domElement.addEventListener('wheel', (e) => { if (!e.ctrlKey) e.stopImmediatePropagation() })
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.zoomSpeed = 0.7
   let queued = 0
-  const draw = () => { queued ||= requestAnimationFrame(() => {
-    queued = 0
+  let placed: Placed = []
+  const paint = () => {
+    placed = layLabels(scene, camera, renderer.domElement.clientHeight || 1)
     renderer.render(scene, camera)
+    renderer.domElement.dispatchEvent(new Event(PAINTED)) // lib/film.ts chép hình ở đây
+  }
+  const draw = () => { queued ||= nextFrame(() => {
+    queued = 0
+    paint()
   }) }
+  // Lửa và khói phải vẽ liên tục: chừng 30 hình mỗi giây, dừng khi khung đã cuộn khỏi màn hình
+  const moving = new Set<(time: number) => void>()
+  let [beating, last, slow] = [0, 0, 0]
+  const beat = (t: number) => {
+    beating = nextFrame(beat)
+    if (t - last < (roam.on ? 12 : 30)) return // đang tự bay thì cần mượt hơn
+    const took = t - last
+    last = t
+    const seen = box.getBoundingClientRect()
+    if (seen.bottom < 0 || seen.top > innerHeight) return
+    // máy vẽ không kịp thì bớt độ nét chứ không để giật
+    slow = took > 55 && took < 1000 ? slow + 1 : Math.max(0, slow - 1)
+    if (slow > 12 && renderer.getPixelRatio() > 0.8) {
+      renderer.setPixelRatio(renderer.getPixelRatio() > 1 ? 1 : 0.75)
+      slow = 0
+    }
+    for (const step of moving) step(t / 1000)
+    dropFrame(queued)
+    queued = 0
+    paint()
+  }
+  /** Vẽ liên tục cho tới khi gọi hàm trả về. step nhận đồng hồ chung, giây. */
+  const animate = (step: (time: number) => void) => {
+    moving.add(step)
+    beating ||= nextFrame(beat)
+    return () => {
+      moving.delete(step)
+      if (moving.size) return
+      dropFrame(beating)
+      beating = 0
+    }
+  }
+  /** Tính lại bóng đổ ở lần vẽ tới, khi có vật mới rơi xuống. */
+  const cast = () => { renderer.shadowMap.needsUpdate = true }
   controls.addEventListener('change', draw)
-  let flight = 0
+  // rê chuột vào nhãn thu gọn thì nhãn mở ra đủ chữ
+  let hot: Label | undefined
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (e.buttons) return
+    const box = renderer.domElement.getBoundingClientRect()
+    const [x, y] = [e.clientX - box.left, e.clientY - box.top]
+    const next = placed.find(({ label, at }) => label.more && Math.abs(at[0] - x) <= at[2] + 4 && Math.abs(at[1] - y) <= at[3] + 4)?.label
+    if (next === hot) return
+    hot?.point(false)
+    next?.point(true)
+    hot = next
+    draw()
+  })
+  let flight = () => {}
+  /** Chỗ máy quay đang bay tới, trống là đang đứng yên */
+  let goal: { from: THREE.Vector3; to: THREE.Vector3 } | null = null
   /** dừng máy quay đang bay, khi người xem tự xoay hoặc chọn chỗ khác */
-  const stop = () => cancelAnimationFrame(flight)
+  const stop = () => {
+    roam.leave()
+    flight()
+    goal = null
+  }
+  let room: Room | undefined
+  const roam = roamer({ camera, canvas: renderer.domElement, target: controls.target, animate, room: () => room, tell: onRoam, preset: onPreset, left() {
+    // xoay tiếp quanh chỗ đang nhìn: điểm mặt sàn gần nhất trên đường nhìn
+    const way = controls.target.clone().sub(camera.position).normalize()
+    way.setY(Math.min(way.y, -0.06)).normalize()
+    let far = 6.1
+    while (room && far < 45 && camera.position.y + way.y * far > room.floor(camera.position.x + way.x * far, camera.position.z + way.z * far)) far += 0.5
+    controls.target.copy(camera.position).addScaledVector(way, far)
+    controls.enabled = true
+    controls.update()
+    draw()
+  } })
+  /** Bay tự do bằng phím và chuột, bấm lần nữa hoặc Esc thì thôi. */
+  const roamAround = () => {
+    if (roam.on) return roam.leave()
+    stop()
+    controls.enabled = false
+    controls.minDistance = 6
+    controls.maxPolarAngle = Math.PI * 0.49
+    const [from, to] = [camera.fov, 55]
+    if (from !== to) flight = tween(still() ? 1 : 320, (part) => {
+      camera.fov = from + (to - from) * part
+      camera.updateProjectionMatrix()
+    })
+    roam.enter()
+  }
+  /** Bay lại gần một điểm, giữ nguyên hướng đang nhìn. */
+  const visit = (spot: THREE.Vector3) => {
+    stop()
+    const [from, before] = [camera.position.clone(), controls.target.clone()]
+    const back = from.clone().sub(before).normalize()
+    controls.target.copy(spot)
+    camera.position.copy(back).multiplyScalar(11).add(spot)
+    controls.update()
+    draw()
+    if (!still()) fly(from, before, 750)
+  }
   controls.addEventListener('start', stop)
-  /** Bay từ góc cũ tới góc vừa đặt trong nửa giây, để người xem không mất phương hướng. */
-  const fly = (from: THREE.Vector3, seen: THREE.Vector3) => {
-    const [to, goal] = [camera.position.clone().sub(controls.target), controls.target.clone()]
-    const away = from.clone().sub(seen)
-    const began = performance.now()
-    const tick = (t: number) => {
-      const part = Math.min(1, Math.max(0, (t - began) / 500))
-      const k = part * part * (3 - 2 * part)
-      controls.target.lerpVectors(seen, goal, k)
-      const dir = away.clone().normalize().lerp(to.clone().normalize(), k).normalize()
-      camera.position.copy(dir.multiplyScalar(away.length() + (to.length() - away.length()) * k)).add(controls.target)
+  /** Bay từ góc cũ tới góc vừa đặt, đi chậm hai đầu nhanh ở giữa, để người xem không mất phương hướng. */
+  const fly = (from: THREE.Vector3, seen: THREE.Vector3, takes: number) => {
+    const [to, end] = [camera.position.clone().sub(controls.target), controls.target.clone()]
+    goal = { from: camera.position.clone(), to: end }
+    const [a, b] = [from.clone().sub(seen), to].map((v) => new THREE.Spherical().setFromVector3(v))
+    const move = (part: number) => {
+      const k = part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2
+      controls.target.lerpVectors(seen, end, k)
+      // quay quanh trục đứng theo đường ngắn, không lao xuyên qua khán đài
+      const turn = ((b.theta - a.theta + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+      camera.position.setFromSphericalCoords(a.radius + (b.radius - a.radius) * k, a.phi + (b.phi - a.phi) * k, a.theta + turn * k).add(controls.target)
       controls.update()
       draw()
-      if (part < 1) flight = requestAnimationFrame(tick)
+      if (part === 1) goal = null
     }
-    tick(began)
+    move(0)
+    flight = tween(takes, move)
   }
   /** Lại gần hoặc lùi xa, k nhỏ hơn 1 là lại gần. */
   const zoom = (k: number) => {
@@ -321,36 +251,104 @@ export function openStage(box: HTMLElement, lightX: number, onReady: () => void)
     draw()
   }
   /** bỏ phần xoay còn dở, để nút góc nhìn luôn ra đúng góc */
-  const aim = (target: THREE.Vector3, dir: [number, number, number], far: number, most = 110) => {
+  /** Bay tới chỗ nhìn thấy trọn khối hộp, hoặc trọn các điểm, từ hướng dir. most: lùi xa nhất được bao nhiêu mét. */
+  const aim = (seen: THREE.Box3 | THREE.Vector3[], dir: [number, number, number], most = 110, enter = false, takes = 850) => {
+    const corners = Array.isArray(seen) ? seen : Array.from({ length: 8 }, (_, i) => new THREE.Vector3(i & 1 ? seen.max.x : seen.min.x, i & 2 ? seen.max.y : seen.min.y, i & 4 ? seen.max.z : seen.min.z))
+    const target = new THREE.Box3().setFromPoints(corners).getCenter(new THREE.Vector3())
+    const back = new THREE.Vector3(...dir).normalize()
+    const right = new THREE.Vector3(0, 1, 0).cross(back).normalize()
+    const up = back.clone().cross(right)
+    // phần khung trống sau khi trừ hàng nút ở trên, thanh phát lại ở dưới, thẻ bên trái
+    const own = getComputedStyle(box)
+    const [tall, dock, side] = [box.clientHeight || 1, parseFloat(own.getPropertyValue('--dock')) || 0, parseFloat(own.getPropertyValue('--aside')) || 0]
+    fit(box.clientWidth, box.clientHeight) // khung có thể vừa đổi cỡ mà chưa kịp báo
+    const head = parseFloat(own.getPropertyValue('--head')) || 64
+    const free = Math.max(0.3, 1 - (head + dock) / tall)
+    // khít khung: thu dần khoảng cách tới khi các góc vừa chạm mép phần khung trống, mỗi lần lại dời tâm về giữa hình
+    const [wideTan, tallTan] = [Math.tan((38 * Math.PI) / 360) * camera.aspect * 0.94 * Math.max(0.4, 1 - side / (tall * camera.aspect)), Math.tan((38 * Math.PI) / 360) * free * 0.96]
+    let far = 6
+    for (let turn = 0; turn < 6; turn++) {
+      far = Math.max(6, ...corners.map((c) => {
+        const p = c.clone().sub(target)
+        return p.dot(back) + Math.max(Math.abs(p.dot(right)) / wideTan, Math.abs(p.dot(up)) / tallTan)
+      }))
+      const [xs, ys] = [right, up].map((axis) => corners.map((c) => { const p = c.clone().sub(target); return p.dot(axis) / (far - p.dot(back)) }))
+      target.addScaledVector(right, ((Math.min(...xs) + Math.max(...xs)) / 2) * far * 0.8).addScaledVector(up, ((Math.min(...ys) + Math.max(...ys)) / 2) * far * 0.8)
+    }
+    shift = [-side / 2, (dock - head) / 2]
+    camera.setViewOffset(tall * camera.aspect, tall, ...shift, tall * camera.aspect, tall)
     stop()
-    const [from, seen] = [camera.position.clone(), controls.target.clone()]
+    const [from, before] = [camera.position.clone(), controls.target.clone()]
     controls.reset()
     controls.minDistance = 6
-    controls.maxDistance = most
+    controls.maxDistance = Math.max(most, far * 1.6)
     controls.maxPolarAngle = Math.PI * 0.49
     camera.fov = 38
     camera.updateProjectionMatrix()
     controls.target.copy(target)
-    camera.position.copy(new THREE.Vector3(...dir).normalize().multiplyScalar(far)).add(target)
+    camera.position.copy(back).multiplyScalar(far).add(target)
     controls.update()
     draw()
-    if (!first && !matchMedia('(prefers-reduced-motion: reduce)').matches) fly(from, seen)
+    if (still()) return
+    if (!first) fly(from, before, takes)
+    // lần đầu mở: hạ từ xa và cao xuống đúng chỗ
+    else if (enter) fly(new THREE.Vector3(dir[0] - 0.5, dir[1] + 0.7, dir[2]).normalize().multiplyScalar(far * 1.45).add(target), target, 1300)
   }
   let first = true
-  const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+  /** Dời hình ngang, dọc bao nhiêu điểm ảnh để tránh các hàng nút và thẻ bên trái */
+  let shift: [number, number] = [0, 0]
+  const fit = (width: number, height: number) => {
     if (!width || !height) return
     renderer.setSize(width, height)
     camera.aspect = width / height
+    if (camera.view?.enabled) camera.setViewOffset(width, height, ...shift, width, height)
     camera.updateProjectionMatrix()
+  }
+  const watch = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+    if (!width || !height) return
+    fit(width, height)
     if (first) onReady()
     first = false
     draw()
   })
   watch.observe(box)
-  return { scene, camera, controls, canvas: renderer.domElement, draw, aim, zoom, stop, dispose() {
+  /** Đặt đèn vừa khít khối vừa dựng và đổ bóng lên mặt đất. */
+  const shade = (ground: number) => {
+    const bound = new THREE.Box3()
+    scene.traverse((o) => { if (o instanceof THREE.Mesh && o.castShadow && !(o instanceof THREE.InstancedMesh)) bound.expandByObject(o) })
+    const [mid, size] = [bound.getCenter(new THREE.Vector3()), bound.getSize(new THREE.Vector3()).length() / 2 + 3]
+    sun.target.position.copy(mid)
+    sun.position.set(mid.x + (lightX < 0 ? -0.55 : 0.55) * size, mid.y + 1.5 * size, mid.z + 0.5 * size)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(2048, 2048)
+    sun.shadow.radius = 5
+    sun.shadow.normalBias = 0.05
+    sun.shadow.bias = -0.0012
+    Object.assign(sun.shadow.camera, { left: -size, right: size, top: size, bottom: -size, near: 0.1, far: size * 4 })
+    sun.shadow.camera.updateProjectionMatrix()
+    const land = new THREE.Mesh(new THREE.PlaneGeometry(size * 6, size * 6), new THREE.ShadowMaterial({ color: '#23413a', opacity: 0.16 }))
+    land.rotation.x = -Math.PI / 2
+    land.position.set(mid.x, ground - 0.02, mid.z)
+    land.receiveShadow = true
+    scene.add(land)
+    renderer.shadowMap.needsUpdate = true
+    draw()
+  }
+  const eye = () => goal ?? { from: camera.position.clone(), to: controls.target.clone() }
+  return { scene, shade, dusk, eye, visit, roam: roamAround, room(floor: Room['floor'], ground: number) {
+    // được bay ra ngoài khán đài một đoạn, đủ để nhìn toàn cảnh
+    const bound = new THREE.Box3()
+    scene.traverse((o) => { if (o instanceof THREE.Mesh && o.castShadow && !(o instanceof THREE.InstancedMesh)) bound.expandByObject(o) })
+    bound.expandByVector(new THREE.Vector3(45, 0, 45))
+    bound.min.y = ground
+    bound.max.y += 45
+    room = { floor, box: bound }
+  }, camera, controls, canvas: renderer.domElement, draw, animate, cast, aim, zoom, stop, dispose() {
     watch.disconnect()
+    dimming()
     stop()
-    cancelAnimationFrame(queued)
+    dropFrame(beating)
+    dropFrame(queued)
     controls.dispose()
     free(scene)
     renderer.dispose()
@@ -358,43 +356,18 @@ export function openStage(box: HTMLElement, lightX: number, onReady: () => void)
   } }
 }
 
-/** Lớp camera và chỗ nghẽn, tách riêng để bật tắt mà không dựng lại khán đài. angle: góc nhìn của camera, độ. */
-export function overlay(layout: Layout, height: Height, cameras: Camera[] = [], angle = 0, spots?: Hotspot[], code = '') {
+/** Chỗ nghẽn: vòng mảnh trên sàn và số trong vòng tròn. Rê chuột vào số thì hiện tên, bảng Chỗ nghẽn và số liệu dùng cùng số. */
+export function overlay(height: Height, spots?: Hotspot[], code = '') {
   const group = new THREE.Group()
-  const blue = css('--e1')
-  const [left, , right, top] = layout.bounds
-  for (const c of cameras) {
-    const [x, y] = c.at
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.5), new THREE.MeshBasicMaterial({ color: blue }))
-    box.position.set(x, c.height, -y)
-    const pole = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, -y), new THREE.Vector3(x, c.height, -y)]), new THREE.LineBasicMaterial({ color: blue }))
-    const text = sign(c.id, `#${blue.getHexString()}`)
-    text.scale.set(3.4, 1.1, 1)
-    text.position.set(x, c.height + 0.9, -y)
-    // vùng nhìn thấy, trải trên mặt sàn hoặc mặt bậc
-    const [from, turn] = c.heading == null ? [0, 360] : [c.heading - angle / 2, angle]
-    const points = [new THREE.Vector3(x, height(x, y) + 0.12, -y)]
-    const n = 24
-    for (let i = 0; i <= n; i++) {
-      const a = ((from + (turn * i) / n) * Math.PI) / 180
-      const px = Math.min(right, Math.max(left, x + Math.cos(a) * c.reach))
-      const py = Math.min(top, y + Math.sin(a) * c.reach)
-      points.push(new THREE.Vector3(px, height(px, py) + 0.12, -py))
-    }
-    const fan = new THREE.BufferGeometry().setFromPoints(points)
-    fan.setIndex(Array.from({ length: n }, (_, i) => [0, i + 1, i + 2]).flat())
-    group.add(box, pole, text, new THREE.Mesh(fan, new THREE.MeshBasicMaterial({
-      color: blue, transparent: true, opacity: c.kind === 'count' ? 0.3 : 0.1, side: THREE.DoubleSide, depthWrite: false })))
-  }
   const red = css('--bad')
   spots?.forEach((h, i) => {
     const [x, y] = h.at
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.25, 32), new THREE.MeshBasicMaterial({ color: red, side: THREE.DoubleSide, depthTest: false }))
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.85, 56), new THREE.MeshBasicMaterial({ color: red, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.6, toneMapped: false }))
     ring.rotation.x = -Math.PI / 2
     ring.position.set(x, height(x, y) + 0.15, -y)
-    const text = sign(`Nghẽn ${code}${i + 1}`, `#${red.getHexString()}`)
-    text.scale.set(3.2, 1.04, 1)
-    text.position.set(x, height(x, y) + 3, -y)
+    const text = new Label(`#${red.getHexString()}`, 'pin', 4).write(`${i + 1}`)
+    text.more = `Chỗ nghẽn ${code}${i + 1}`
+    text.position.set(x, height(x, y) + 2.3, -y)
     group.add(ring, text)
   })
   return group

@@ -1,18 +1,22 @@
 :root {
   color-scheme: light;
-  /* Theo style shadcn/ui trên styles.refero.design: giấy trắng, xám dịu, nút màu mực.
-     Màu chỉ dành cho dữ liệu: e1-e4 là lối ra, good/bad là kết quả, heat là chỗ ùn. */
-  --bg: #f4f5f3; --card: #fff; --edge: #e9ebe8; --line: #d9dcd8; --rim: #868e88;
-  --ink: #1d2320; --ink2: #57605a; --body: #333b36;
-  --act: #26302b; --focus: #35709c;
-  --good: #2c7552; --bad: #b0433a; --heat: #cf6a2c;
-  --e1: #35709c; --e2: #94651c; --e3: #7b5290; --e4: #2b7768;
-  --move: #26302b; --wait: #cc4b3f; --sit: #6f8fae; --seat: #cfd5d0; --chair: #b3bcb5; --seat-vip: #dcc68e; --link: #a9c6dc;
-  --s0: #7a847d; --s1: #26302b;
-  --floor: #e4e7e3; --stair: #c3c9c4; --grid: #e0e3df;
-  font: 16px/1.55 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
+  /* Nền giấy sáng, chữ mực đậm, một màu nhấn là xanh của biển báo lối thoát (ISO 7010).
+     Màu khác chỉ dành cho dữ liệu: e1-e4 là lối ra, good/bad là kết quả, move/wait/sit là người. */
+  --bg: #f5f7f6; --card: #fff; --edge: #edf1ef; --line: #e1e7e4; --rim: #87938d; --grid: #e6ebe8;
+  --ink: #10201a; --ink2: #55645d; --body: #2b3933;
+  --act: #00754c; --act2: #005f3d; --tint: #e5f4ed; --focus: #1b66d1;
+  --good: #00754c; --bad: #c3352b; --badtint: #fdeeec; --heat: #c24c10;
+  --e1: #3f6da8; --e2: #8a6630; --e3: #7360a3; --e4: #9c4f76;
+  --move: #1f8a69; --wait: #d98a2b; --sit: #6489b5; --seat: #c6d2d8; --chair: #bcc7c2; --seat3d: #c9d3d8; --move3d: #2fae86; --wait3d: #f0a445; --sit3d: #6f97c6; --link: #bcd3e6;
+  --s0: #8a9791; --s1: #00754c;
+  --floor: #e9eeec; --stair: #c9d2ce;
+  /* Nhịp chuyển động: vào ra dùng out, di chuyển trên màn dùng inout */
+  --out: cubic-bezier(.23, 1, .32, 1); --inout: cubic-bezier(.77, 0, .175, 1);
+  --lift: 0 0 0 1px rgb(16 32 26 / .05), 0 1px 2px rgb(16 32 26 / .06), 0 8px 24px -6px rgb(16 32 26 / .14);
+  font: 15px/1.55 'Plus Jakarta Sans Variable', 'Segoe UI', system-ui, sans-serif;
   color: var(--body);
   background: var(--bg);
+  accent-color: var(--act);
 }
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; -webkit-font-smoothing: antialiased; }

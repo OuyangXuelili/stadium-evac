@@ -3,8 +3,8 @@ import shutil
 
 import pytest
 
-from evac.drawing import stand_from
-from evac.stand import StandSpec, build_stand
+from evac.layout.drawing import stand_from
+from evac.layout.stand import StandSpec, build_stand
 from scripts import measure_offset
 from scripts.measure_offset import DRAW, measure
 

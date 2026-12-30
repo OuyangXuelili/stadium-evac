@@ -3,10 +3,11 @@
 Nhận: thông tin người dùng đặt. Trả: kịch bản, danh sách khách kèm lối đề xuất, và gói dữ liệu đưa cho engine (engine_input.py)."""
 from fastapi import HTTPException
 from pydantic import Field
+from sqlalchemy import select
 
 from db import Headcount, Option, Scenario, Stand, StandVersion
 from evac.audience import seat_labels
-from evac.zones import zone_of
+from evac.layout.zones import zone_of
 
 from audience import dataset, headcount as counting
 from . import engine_input
@@ -39,8 +40,9 @@ class Scenarios(Crowds):
             if option["request"].get("priority"):  # xem ở trang so sánh, không lẫn với cách đi thường
                 continue
             latest.setdefault(option["scenario_id"], {})[option["request"]["mode"]] = {
-                k: option[k] for k in ("id", "stats", "verdict", "approval")}
-        return [{"id": i.id, "name": i.name, "people": i.people, "blocked": i.blocked, "incident": i.incident,
+                k: option[k] for k in ("id", "stats", "verdict", "approval", "old_core")}
+        groups = dict(self.s.execute(select(Headcount.id, Headcount.groups).where(Headcount.id.in_([i.headcount_id for i in items]))).all())
+        return [{"id": i.id, "name": i.name, "people": i.people, "groups": groups.get(i.headcount_id), "blocked": i.blocked, "incident": i.incident,
                  "narrowed": i.narrowed or [],
                  "stale": i.version_id != stand.current_id, "results": latest.get(i.id, {})} for i in items]
 

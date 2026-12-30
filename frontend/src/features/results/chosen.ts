@@ -16,7 +16,7 @@ export function chosen(options: Option[]) {
   if (failed(self)) return { option: self, why: `${by === 'LED' ? 'Có LED' : 'Đi theo phiếu'} cũng không đạt.` }
   if (pairs.length < plan.verdict.needed) return { option: self, why: `Chưa đủ cặp lượt để nói ${by === 'LED' ? by : 'phiếu'} nhanh hơn.` }
   if (passed(plan.verdict) && pairs.every((g) => g > 0)) return { option: plan, why: `${by} nhanh hơn ở mọi cặp lượt.` }
-  return { option: self, why: `${by} không nhanh hơn ở mọi cặp lượt.` }
+  return { option: self, why: pairs.some((g) => g > 0) ? `${by} chưa chắc nhanh hơn: có lượt nhanh, có lượt chậm.` : `${by} không nhanh hơn.` }
 }
 
 export const wordOf = (v: Verdict) => (passed(v) ? 'Đạt' : v.state === 'over' || v.state === 'stuck' ? 'Không đạt' : v.state === 'running' ? 'Đang chạy' : 'Chưa kết luận')

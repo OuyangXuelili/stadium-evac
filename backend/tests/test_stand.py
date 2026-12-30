@@ -7,7 +7,7 @@ import shapely
 from shapely import Point
 
 from evac.simulate import run
-from evac.stand import StandSpec, build_stand
+from evac.layout.stand import StandSpec, build_stand
 
 
 def test_seats_are_inside_and_counted():

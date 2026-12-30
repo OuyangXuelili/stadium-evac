@@ -4,17 +4,17 @@ import json
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from evac import cameras
+from evac.analysis import cameras
 from evac.audience import by_share
-from evac.core import DT, RADIUS, TIME_GAP, WALL_PUSH, Floor
-from evac.drawing import DrawingError, stand_from
-from evac.engine import Crowd
-from evac.from_stand import to_place
-from evac.place import Nguoi, check
+from evac.movement.core import DT, RADIUS, TIME_GAP, WALL_PUSH, Floor
+from evac.layout.drawing import DrawingError, stand_from
+from evac.movement.engine import Crowd
+from evac.layout.from_stand import to_place
+from evac.layout.place import Nguoi, check
 from evac.simulate import run
-from evac.stairwell import spans, wells_from
-from evac.viewer import analyse
-from evac.walkers import Walkers
+from evac.layout.stairwell import spans, wells_from
+from evac.analysis.viewer import analyse
+from evac.movement.walkers import Walkers
 from db import migrate
 from scripts.load_stand import load
 from stands.spec import AnySpec

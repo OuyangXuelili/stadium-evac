@@ -10,9 +10,9 @@ from fastapi import HTTPException
 from pydantic import Field
 
 from db import Option, Run
-from evac.engine import VERSION
-from evac.stand import Stand
-from evac.zones import crossing, exit_choices, suggest_plan, zone_sizes
+from evac.movement.engine import VERSION
+from evac.layout.stand import Stand
+from evac.layout.zones import crossing, exit_choices, suggest_plan, zone_sizes
 from results.acceptance import MAX_RUNS
 from scenarios.situation import Hazard, Priority, has_fallen
 from stands.spec import Situation

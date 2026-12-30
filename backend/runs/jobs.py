@@ -19,9 +19,9 @@ from sqlalchemy import select, update
 
 from evac.audience import Person
 from evac.simulate import run as simulate
-from evac.drawing import stand_from
-from evac.viewer import analyse
-from evac.wheelchair import places, waiting
+from evac.layout.drawing import stand_from
+from evac.analysis.viewer import analyse
+from evac.layout.wheelchair import places, waiting
 
 from db import DATA, Option, Run, engine, session
 

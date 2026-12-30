@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from evac.drawing import build_drawing
+from evac.layout.drawing import build_drawing
 from audience import headcount as counting
 from results.summary import verdict
 

@@ -99,7 +99,7 @@ Lượt làm sập tiến trình tới lần thứ 3 thì thành `failed`, khôn
 
 | Class | Ngoài đời là gì | File |
 |---|---|---|
-| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây dùng `Stand` để kiểm cửa, chỗ cháy và phiếu đi có hợp lệ không | `evac/stand.py` |
+| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Ở đây dùng `Stand` để kiểm cửa, chỗ cháy và phiếu đi có hợp lệ không | `evac/layout/stand.py` |
 | `Scenario` | Một tình huống: mặt bằng nào, bao nhiêu người, lối nào chặn, cháy ở đâu | `db/tables/scenarios.py` |
 | `Option` | Một cách đi trong tình huống đó: tự đi, theo phiếu, đổi cửa hoặc theo đèn | `db/tables/runs.py` |
 | `Run` | Một lần diễn thử với một seed. Cùng phương án, mỗi lượt khác nhau ở tốc độ và lúc đứng dậy của từng người | `db/tables/runs.py` |

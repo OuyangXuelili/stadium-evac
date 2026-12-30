@@ -49,6 +49,12 @@ def run_tier(w: Service, body: TierInput):
     return w.run_tier(body)
 
 
+@router.get("/product/tier/options/{key}/sheet")
+def tier_sheet(w: Service, key: str):
+    """Phiếu phân luồng và phiếu hỗ trợ của cả khán đài."""
+    return w.tier_sheet(key)
+
+
 @router.post("/product/tier/options/{key}/cancel")
 def cancel_tier(w: Service, key: str):
     return w.cancel_tier(key)

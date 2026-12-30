@@ -2,30 +2,39 @@
  * Nhận: mặt bằng, các chỗ đã đặt, điểm bấm. Trả: các chỗ sau khi bấm, cỡ có sẵn, tên từng chỗ. */
 import { isFire } from './api'
 import type { Fallen, FireArea, Layout, Place, Point, Scene } from './api'
-import { fallenArea, fallenAround, fireAround } from './scale'
+import { fallenArea, fallenAround, fireAround, laneOf } from './scale'
 
 export type Tool = 'fire' | 'fallen'
 /** Cùng mức với máy chủ, xem MAX_HAZARDS ở scenarios/situation.py */
 export const MOST = 12
 
 export const levelsOf = (layout: Layout) => [...new Set(layout.seats.map((p) => p[1]))].sort((a, b) => a - b).filter((y, i, all) => !i || y - all[i - 1] > 0.2)
+/** Chỗ này còn nằm trên mặt bằng không: dùng khi lấy lại kịch bản lập trên bản vẽ cũ. Máy chủ vẫn kiểm lại lúc lưu. */
+export function fitting(layout: Layout, h: Place) {
+  const [low, high] = sidesOf(layout)
+  return h.row_to <= levelsOf(layout).length && (isFire(h) ? h.left < high && h.right > low : h.aisle <= layout.aisles.length)
+}
 /** Mép trái, mép phải của khán đài, làm tròn vào trong để ô số không bị coi là sai. */
 export const sidesOf = ({ bounds }: Layout) => [Math.ceil(bounds[0] * 10) / 10, Math.floor(bounds[2] * 10) / 10] as [number, number]
 const rowAt = (levels: number[], y: number) => levels.reduce((best, v, i) => (Math.abs(v - y) < Math.abs(levels[best] - y) ? i : best), 0) + 1
 
 /** Cỡ chọn nhanh: bề ngang (mét) và số hàng của vùng cháy, số hàng của vật rơi. */
-export const FIRE_SIZES = [[2, 2], [4, 4], [8, 6]] as const
+export const FIRE_SIZES = [[2, 3], [4, 4], [8, 6]] as const
 export const FALLEN_SIZES = [1, 3, 6] as const
+
+/** Chỗ đặt sẵn trùng với bộ năm kịch bản ở scripts/five.py: giây 60, ba hàng quanh giữa lối bậc giữa khu. Đổi bên đó thì đổi theo. */
+const AT = 60
+const START = 0.4
 
 /** Chỗ mới lấy cỡ và giờ của chỗ cùng loại đặt gần nhất, để đặt liền nhiều chỗ không phải nhập lại. Khói và nhiệt thì không chép. */
 function fresh(items: Place[], tool: Tool, rows: number): Place {
   const last = items.findLast((h) => isFire(h) === (tool === 'fire'))
   if (tool === 'fire') {
     const f = last as FireArea | undefined
-    return f ? { ...f, air: null } : { kind: 'fire', left: 0, right: 4, row_from: 1, row_to: Math.min(4, rows), at: 60, see: 10 }
+    return f ? { ...f, air: null } : { kind: 'fire', left: 0, right: 2, row_from: 1, row_to: Math.min(3, rows), at: AT, see: 10 }
   }
   const f = last as Fallen | undefined
-  return f ? { ...f, side: '' } : { aisle: 1, row_from: 1, row_to: Math.min(3, rows), at: 120 }
+  return f ? { ...f, side: '' } : { aisle: 1, row_from: 1, row_to: Math.min(3, rows), at: AT }
 }
 const moved = (layout: Layout, h: Place, x: number, row: number, rows: number): Place =>
   (isFire(h) ? fireAround(x, row, h, sidesOf(layout), rows) : fallenAround(layout, x, row, h, rows))
@@ -66,12 +75,13 @@ export function draw(layout: Layout, items: Place[], tool: Tool, [xa, ya]: Point
   return items.some((h) => sameSpot(h, next)) ? items : [...items, next]
 }
 
-/** Thêm bằng nút, cho người dùng bàn phím: lần lượt thử từng lối bậc rồi từng hàng, lấy chỗ trống đầu tiên. */
+/** Thêm bằng nút: lối bậc giữa khu trước, rồi lần lượt các lối và hàng khác, lấy chỗ trống đầu tiên. */
 export function add(layout: Layout, items: Place[], tool: Tool): Place[] {
   const levels = levelsOf(layout)
-  const mids = layout.aisles.map((a) => a.reduce((n, p) => n + p[0], 0) / a.length)
-  const middle = Math.ceil(levels.length / 2)
-  for (const row of [middle, 1, levels.length]) for (const x of mids) {
+  const mids = layout.aisles.map(laneOf)
+  const [center] = mids.splice(Math.ceil(mids.length / 2) - 1, 1)
+  const start = Math.max(1, Math.round(levels.length * START)) + 1
+  for (const row of [start, 1, levels.length]) for (const x of [center, ...mids]) {
     const next = press(layout, items, tool, x, levels[row - 1])
     if (next.gone == null) return next.items
   }
@@ -83,7 +93,7 @@ export function resize(layout: Layout, h: Place, size: number): Place {
   const rows = levelsOf(layout).length
   const [deep, row] = [isFire(h) ? FIRE_SIZES[size][1] : FALLEN_SIZES[size], Math.floor((h.row_from + h.row_to) / 2)]
   const tall = { ...h, row_from: 1, row_to: Math.min(rows, deep) }
-  if (!isFire(tall)) return fallenAround(layout, layout.aisles[tall.aisle - 1].reduce((n, p) => n + p[0], 0) / layout.aisles[tall.aisle - 1].length, row, tall, rows)
+  if (!isFire(tall)) return fallenAround(layout, laneOf(layout.aisles[tall.aisle - 1]), row, tall, rows)
   const [low, high] = sidesOf(layout)
   return fireAround((tall.left + tall.right) / 2, row, { ...tall, left: 0, right: Math.min(FIRE_SIZES[size][0], high - low) }, [low, high], rows)
 }

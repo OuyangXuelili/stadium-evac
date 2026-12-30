@@ -6,8 +6,8 @@ from sqlalchemy import select
 
 from db import Approval, DATA, Headcount, Option, Run, Scenario, Stand, StandVersion, Venue
 from evac.audience import seat_labels
-from evac.wheelchair import filled
-from evac.zones import usual_exit, zone_of
+from evac.layout.wheelchair import filled
+from evac.layout.zones import usual_exit, zone_of
 
 from audience import dataset
 from accounts.access import check
@@ -18,9 +18,18 @@ from stands.spec import stand_of
 from .summary import view
 
 
+def guessed(head: Headcount) -> bool:
+    """Chỗ ngồi và nhóm khán giả là giả định, không phải của người thật: kín ghế, dữ liệu mẫu, đặt tay, hoặc chỉ có camera đếm."""
+    return head.source in ("full", "sample", "mix") or head.sold is None
+
+
 class Results(Scenarios):
     def approval(self, option):
         return self.s.scalar(self.query(Approval).where(Approval.option_id == option.id))
+
+    def stale(self, option):
+        """Mặt bằng đã đổi từ lúc tạo phương án."""
+        return self.scenario(option.scenario_id)["stale"]
 
     def describe(self, option):
         return self.describe_many(self.query(Option).where(Option.id == option.id))[0]
@@ -56,6 +65,11 @@ class Results(Scenarios):
         ids = [o.id for o in same if not o.incident and o.people == s.people and sorted(o.blocked) == sorted(s.blocked) and (o.narrowed or []) == (s.narrowed or [])]
         found = self.describe_many(self.query(Option).where(Option.scenario_id.in_(ids)).order_by(Option.created.desc()))
         return next((o for o in found if o["request"]["mode"] == "nearest" and not o["request"].get("priority") and o["stats"]), None)
+
+    @staticmethod
+    def can_sheet(option):
+        """Có soạn phiếu cho nhân viên được không. Kịch bản một khu thì phiếu tạo cùng lúc với lượt chạy theo phiếu."""
+        return False
 
     @staticmethod
     def old_core(option):
@@ -117,7 +131,7 @@ class Results(Scenarios):
                          "mate": labels[p["mate"]] if p["mate"] is not None else None,
                          "exit": door, "staff": door is None or p["mate"] is None})
         rows.sort(key=lambda r: (r["need"] != "wheelchair", not r["staff"], r["seat"]))
-        return {"rows": rows, "staff": sum(r["staff"] for r in rows), "outside": outside}
+        return {"rows": rows, "staff": sum(r["staff"] for r in rows), "outside": outside, "assumed": guessed(head)}
 
     def get_run(self, key):
         run = self.s.scalar(select(Run).join(Option).where(

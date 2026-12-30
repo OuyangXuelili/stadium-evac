@@ -8,10 +8,10 @@ import pytest
 from shapely import Point, box, unary_union
 
 from evac.audience import by_share
-from evac.hotspots import row_levels
-from evac.incident import Guide, Incident, fallen_area, leds, power
+from evac.analysis.hotspots import row_levels
+from evac.incidents.incident import Guide, Incident, fallen_area, leds, power
 from evac.simulate import run
-from evac.stand import Stand, StandSpec, build_stand
+from evac.layout.stand import Stand, StandSpec, build_stand
 
 
 @pytest.fixture(scope="module")
@@ -78,9 +78,26 @@ def test_battery_adds_up(stand):
 
 
 def test_debris_is_not_reported_as_a_queue(stand, tmp_path):
-    """Người ở đúng chỗ vật rơi đếm ở mục vật rơi, không biến chỗ đó thành điểm chết do ùn."""
-    from evac.viewer import analyse
+    """Người ở đúng chỗ vật rơi đếm ở mục vật rơi, không biến chỗ đó thành chỗ ùn."""
+    from evac.analysis.viewer import analyse
     r, notes, _, _ = go(stand, tmp_path, Incident(2, 1, 6, at=30))
     assert notes["incident"]["hit"] > 0
     found = analyse(stand, tmp_path / "k.sqlite", list(stand.exits))
     assert sum(h["stuck"] for h in found["hotspots"]) == r.remaining - notes["incident"]["hit"]
+
+
+def test_row_shut_at_its_end_is_left_from_the_other_end():
+    """Hang ghe bi chan ngay dau hang thi chi ra duoc phia ben nay, du loi ben kia gan hon theo duong thang.
+    Truoc 29/12 nguoi o day bi chi sang loi ben kia, phai vong len hang tren va di nguoc ca dong nguoi."""
+    from evac.layout.drawing import stand_from
+    from .test_tunnels import tunnel_spec
+    stand = stand_from(tunnel_spec())
+    levels, lanes = row_levels(stand), stand.lanes
+    guide = Guide(stand, Incident(2, 1, 2, at=0, led=False), np.random.default_rng(1))
+    for row in levels[:2]:
+        for side, to in ((-1, 1), (1, 3)):
+            x = lanes[1] + side * 1.2
+            assert guide.beside(x, row) == [to]
+            assert guide({7: ((x, row), "2")}, 1.0)[7] == ((lanes[to - 1], row), (f"loi-bac-{to}",), str(to))
+            guide.moved.clear()
+    assert guide.beside(lanes[1] + 1.2, levels[2]) == [1, 3]  # hang phia tren cho roi thi di ngang duoc ca hai phia

@@ -47,13 +47,13 @@ def situations(w: Workflow):
             yield level, shut, w.s.scalar(find)
 
 
-def order(w: Workflow, scenario: Scenario, mode: str, repeats: int) -> int:
+def order(w: Workflow, scenario: Scenario, mode: str, repeats: int, priority: dict | None = None) -> int:
     """Xếp hàng các lượt cho một tình huống. Đã có lượt bằng lõi hiện tại thì thôi, trả về 0."""
     done = w.s.scalars(select(Option).where(Option.scenario_id == scenario.id))
-    if any(o.request["mode"] == mode and not o.request.get("priority") and o.runs
+    if any(o.request["mode"] == mode and o.request.get("priority") == priority and o.runs
            and all(r.engine_version == CORE and r.status != "canceled" for r in o.runs) for o in done):
         return 0
-    made = w.run(scenario.id, RunInput(mode=mode, repeats=repeats))
+    made = w.run(scenario.id, RunInput(mode=mode, repeats=repeats, priority=priority))
     w.s.execute(update(Run).where(Run.option_id == made["id"]).values(later=True))
     return repeats
 

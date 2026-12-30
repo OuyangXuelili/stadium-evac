@@ -16,5 +16,7 @@ start "Mo phong - dong cua so nay de dung" cmd /k "uv run --no-sync %ENVFILE% py
 start "API - dong cua so nay de tat" cmd /k "set "EVAC_WORKERS=0" && .venv\Scripts\python.exe -m uvicorn api.main:app --host %HOST% --port 8001 %ENVFILE%"
 cd /d "%~dp0frontend"
 call npm install --silent
-start "Web - dong cua so nay de tat" cmd /k "set "EVAC_API=http://127.0.0.1:8001" && npm run dev -- --port 5174"
+rem Chieu ban da dong goi: hinh 3D muot hon han che do lap trinh.
+call npm run build || (echo Chua dong goi duoc web. & pause & exit /b 1)
+start "Web - dong cua so nay de tat" cmd /k "set "EVAC_API=http://127.0.0.1:8001" && npm run preview -- --port 5174 --strictPort"
 start http://localhost:5174

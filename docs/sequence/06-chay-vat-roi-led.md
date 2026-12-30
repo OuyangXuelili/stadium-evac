@@ -11,9 +11,9 @@ sequenceDiagram
   participant H as scenarios/situation.py
   participant M as evac/simulate.py
   participant G as Escape, Guide,<br/>Signs hoặc Several
-  participant K as Blocking<br/>evac/blocking.py
-  participant X as Exposure<br/>evac/exposure.py
-  participant E as Crowd<br/>evac/engine.py
+  participant K as Blocking<br/>evac/movement/blocking.py
+  participant X as Exposure<br/>evac/incidents/exposure.py
+  participant E as Crowd<br/>evac/movement/engine.py
 
   J->>H: hazard(request["incident"])
   H-->>J: Fire hoặc Incident của scenarios
@@ -98,21 +98,21 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 
 | Class | Ngoài đời là gì | File |
 |---|---|---|
-| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Vùng cháy và chỗ rơi được cắt từ mặt sàn của `Stand` | `evac/stand.py` |
+| `Stand`, `StandSpec` | Mặt sàn khán đài và phiếu ghi kích thước của nó, xem [luồng 1](01-mat-bang.md). Vùng cháy và chỗ rơi được cắt từ mặt sàn của `Stand` | `evac/layout/stand.py` |
 | `Fire` (scenarios) | Tờ khai vùng cháy từ web, có giới hạn từng ô | `scenarios/situation.py` |
-| `Fire` (evac) | Vùng cháy đưa vào mô phỏng: từ đâu tới đâu, từ giây nào | `evac/fire.py` |
-| `Incident` (scenarios và evac) | Vật rơi chặn mấy hàng của một lối bậc | `scenarios/situation.py`, `evac/incident.py` |
-| `Escape` | Phản xạ của khán giả khi thấy cháy: quay sang lối khác | `evac/fire.py` |
-| `Guide` | Hệ thống đèn ở khu có hầm riêng từng lối bậc | `evac/incident.py` |
-| `Signs` | Hệ thống đèn ở khu có cầu thang giữa hàng ghế và ở cả tầng | `evac/signs.py` |
+| `Fire` (evac) | Vùng cháy đưa vào mô phỏng: từ đâu tới đâu, từ giây nào | `evac/incidents/fire.py` |
+| `Incident` (scenarios và evac) | Vật rơi chặn mấy hàng của một lối bậc | `scenarios/situation.py`, `evac/incidents/incident.py` |
+| `Escape` | Phản xạ của khán giả khi thấy cháy: quay sang lối khác | `evac/incidents/fire.py` |
+| `Guide` | Hệ thống đèn ở khu có hầm riêng từng lối bậc | `evac/incidents/incident.py` |
+| `Signs` | Hệ thống đèn ở khu có cầu thang giữa hàng ghế và ở cả tầng | `evac/incidents/signs.py` |
 | `Several` (scenarios) | Tờ khai 2 đến 12 chỗ cháy và vật rơi trong một kịch bản | `scenarios/situation.py` |
-| `Several` (evac) | Diễn biến nhiều chỗ bị chặn theo giờ | `evac/several.py` |
-| `Part` | Một chỗ trong số đó: vùng nào, từ giây nào, cháy hay vật rơi | `evac/several.py` |
-| `Detour` | Người biết đường: tìm đường vòng trên các đoạn còn thông | `evac/detour.py` |
-| `News` | Tin truyền miệng: người quay lại báo cho người đang đi tới | `evac/detour.py` |
-| `Blocking` | Vùng sàn mất đi, ai ở đúng chỗ, ai bị cô lập | `evac/blocking.py` |
-| `Air`, `Level` | Tình trạng đám cháy theo từng mốc thời gian: công suất, khói, CO, CO₂, O₂ | `evac/exposure.py` |
-| `Exposure` | Khói và khí tác động lên từng người | `evac/exposure.py` |
+| `Several` (evac) | Diễn biến nhiều chỗ bị chặn theo giờ | `evac/incidents/several.py` |
+| `Part` | Một chỗ trong số đó: vùng nào, từ giây nào, cháy hay vật rơi | `evac/incidents/several.py` |
+| `Detour` | Người biết đường: tìm đường vòng trên các đoạn còn thông | `evac/incidents/detour.py` |
+| `News` | Tin truyền miệng: người quay lại báo cho người đang đi tới | `evac/incidents/detour.py` |
+| `Blocking` | Vùng sàn mất đi, ai ở đúng chỗ, ai bị cô lập | `evac/movement/blocking.py` |
+| `Air`, `Level` | Tình trạng đám cháy theo từng mốc thời gian: công suất, khói, CO, CO₂, O₂ | `evac/incidents/exposure.py` |
+| `Exposure` | Khói và khí tác động lên từng người | `evac/incidents/exposure.py` |
 | `Live`, `Report`, `Reading` | Bàn trực: báo chỗ rơi, số camera trực tiếp | `scenarios/live.py` |
 
 ## Vì sao file nằm ở đó
@@ -120,10 +120,10 @@ Hướng đèn do phép tính hàng chờ chọn, không phải AI tự nghĩ ra
 | File | Thư mục | Vì sao tách |
 |---|---|---|
 | `situation.py` | `scenarios` | Kiểm số người dùng nhập và đổi sang kiểu của `evac`. Có hai lớp `Fire` vì một bên lo dữ liệu nhập, một bên lo hình học |
-| `fire.py`, `incident.py`, `signs.py` | `evac` | Mỗi loại sự cố một cách phản ứng. Thêm loại mới thì viết thêm một file, lõi không đổi |
-| `several.py` | `evac` | Ghép nhiều chỗ thành từng chặng. Chỉ có một chỗ thì không dùng tới, nên cách chạy cũ giữ nguyên |
-| `detour.py` | `evac` | Tìm đường vòng dùng chung cho cháy, LED và cả tầng |
-| `blocking.py`, `exposure.py` | `evac` | Mất lối đi và khói khí là hai việc khác nhau: có cháy mà chưa có số liệu khói vẫn chạy được |
+| `fire.py`, `incident.py`, `signs.py` | `evac/incidents` | Mỗi loại sự cố một cách phản ứng. Thêm loại mới thì viết thêm một file, lõi không đổi |
+| `several.py` | `evac/incidents` | Ghép nhiều chỗ thành từng chặng. Chỉ có một chỗ thì không dùng tới, nên cách chạy cũ giữ nguyên |
+| `detour.py` | `evac/incidents` | Tìm đường vòng dùng chung cho cháy, LED và cả tầng |
+| `blocking.py`, `exposure.py` | `evac/incidents`, `evac/movement` | Mất lối đi và khói khí là hai việc khác nhau: có cháy mà chưa có số liệu khói vẫn chạy được |
 | `live.py` | `scenarios` | Lệnh đèn cần người xác nhận, cần nhật ký, nên là nghiệp vụ |
 
 ## Hạn chế ở bước này

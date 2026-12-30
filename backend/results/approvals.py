@@ -19,8 +19,10 @@ class Approvals(Results):
         option = self.find(Option, key)
         require(self.actor, "engineer" if action == "submit" else "reviewer")
         sheet = self.approval(option)
+        if not sheet and action == "submit" and self.can_sheet(option):  # lượt chạy chung tạo trước khi có phiếu cho cả khán đài
+            sheet = self.add(Approval, option_id=option.id, author_id=self.actor.user_id, status="draft", changed=time())
         check(sheet and sheet.status != "approved", "Phiếu không tồn tại hoặc đã khóa")
-        check(not self.scenario(option.scenario_id)["stale"], "Phiếu đã lỗi thời")
+        check(not self.stale(option), "Phiếu đã lỗi thời")
         if action == "submit":
             check(sheet.status in ("draft", "returned"), "Phiếu đã gửi duyệt")
             check(not self.old_core(option), "Lõi mô phỏng đã đổi, hãy chạy lại kịch bản")

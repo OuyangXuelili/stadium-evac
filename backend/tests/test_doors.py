@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from evac.place import check
+from evac.layout.place import check
 from scripts.validate_doors import AGES, DOORS, ages, place_of
 
 

@@ -71,7 +71,7 @@ Trước khi dùng cho cả khán đài, mô hình phải tái hiện được m
 ![Kiểm chứng mô hình](hinh/kiem-chung-mo-hinh.png)
 
 - **188 và 179 giây** là hai lượt thực nghiệm với 300 người ([HERMES, trang 12](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=15)). Nhóm còn phải đếm từ video để có số người ra theo từng giây.
-- **196,6 giây** là trung bình 10 lượt mô phỏng trước khi đổi lõi, chậm hơn 4,6% và 9,8%. Mô hình được hiệu chỉnh theo chính thực nghiệm này nên chưa đủ để kết luận mô hình đúng. Ba ca 150, 100 và 75 người lệch 1,4% đến 5,3%, nhưng nhóm đã xem chúng trước khi chọn tốc độ, xem [kiểm chứng](kiem-chung.md#kiểm-chứng-độc-lập).
+- **196,6 giây** là trung bình 10 lượt mô phỏng, chậm hơn 4,6% và 9,8%. Mô hình được hiệu chỉnh theo chính thực nghiệm này nên chưa đủ để kết luận mô hình đúng. Ba ca 150, 100 và 75 người lệch 1,4% đến 5,3%, nhưng nhóm đã xem chúng trước khi chọn tốc độ, xem [kiểm chứng](kiem-chung.md#kiểm-chứng-độc-lập).
 - Khán đài Đông không có số đo thực tế để so, nên so với mốc 8 phút trong thiết kế.
 
 ## Dữ liệu lấy từ đâu

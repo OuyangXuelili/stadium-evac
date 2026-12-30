@@ -41,13 +41,13 @@ Ai không đăng ký hỗ trợ thì xếp nhóm theo loại vé. Nếu camera �
 | Khuyết tật trí tuệ | Nhận báo động chậm thêm 5,6 đến 10,2 giây. Khi có người đi cùng, cả hai chờ người sẵn sàng sau | Có, lúc đông vẫn có thể bị tách |
 | Xe lăn và người đi kèm | Từ khu xe lăn ra lối không bậc. Lối đó bị chặn thì chờ nhân viên tại khoang, lấy khoang làm **điểm chờ** là giả định | Có, với khoang đặt ở vị trí đề xuất |
 
-[`walkers.py`](../backend/evac/walkers.py) theo dõi tốc độ và đường đi của từng người. Khi có [số liệu cháy](vung-chay.md), khói có thể làm họ đi chậm, khí độc có thể làm họ không tự đi được nữa. Nhiệt bức xạ có thể khiến họ quay lại sớm hơn.
+[`walkers.py`](../backend/evac/movement/walkers.py) theo dõi tốc độ và đường đi của từng người. Khi có [số liệu cháy](vung-chay.md), khói có thể làm họ đi chậm, khí độc có thể làm họ không tự đi được nữa. Nhiệt bức xạ có thể khiến họ quay lại sớm hơn.
 
 **Khi vướng nhau** có ba cách xử lý. Các ngưỡng dưới đây là giả định cho mô phỏng.
 
-- **Đi cặp.** Người đi trước chậm lại khi cách bạn quá 2 m. Ở miệng hàng ghế, nếu một người còn trong hàng thì ngưỡng là 1,2 m. Người trước có thể đứng đợi nếu không chắn lối; đã ra lối bậc mà bạn còn trong hàng ghế thì vẫn đợi, nhiều nhất 30 giây. Người sau nép mình lách theo. Xem [`companions.py`](../backend/evac/companions.py).
-- **Kẹt ở đầu hàng.** Đứng yên 10 giây mà phía trước trống thì xoay vai lách qua. Xem [`squeezing.py`](../backend/evac/squeezing.py).
-- **Gặp người ngược chiều trong hàng ghế.** Nếu cả hai cần đi qua nhau mà vướng liên tục 10 giây, bên nào ít người đi cùng chiều hơn thì nhường. Một người nép vào ghế, người kia xoay vai đi qua. Hai người cùng đi tới một lối bậc nằm giữa họ thì không tính. Xem [`passing.py`](../backend/evac/passing.py).
+- **Đi cặp.** Người đi trước chậm lại khi cách bạn quá 2 m. Ở miệng hàng ghế, nếu một người còn trong hàng thì ngưỡng là 1,2 m. Người trước có thể đứng đợi nếu không chắn lối; đã ra lối bậc mà bạn còn trong hàng ghế thì vẫn đợi, nhiều nhất 30 giây. Người sau nép mình lách theo. Xem [`companions.py`](../backend/evac/movement/companions.py).
+- **Kẹt ở đầu hàng.** Đứng yên 10 giây mà phía trước trống thì xoay vai lách qua. Xem [`squeezing.py`](../backend/evac/movement/squeezing.py).
+- **Gặp người ngược chiều trong hàng ghế.** Nếu cả hai cần đi qua nhau mà vướng liên tục 10 giây, bên nào ít người đi cùng chiều hơn thì nhường. Một người nép vào ghế, người kia xoay vai đi qua. Hai người cùng đi tới một lối bậc nằm giữa họ thì không tính. Xem [`passing.py`](../backend/evac/movement/passing.py).
 
 Trên trang kịch bản, chọn một nhóm để xem tốc độ trên đường phẳng, lúc đứng dậy, số người đổi lối và số người có lúc cách người đi cùng quá 5 m.
 
@@ -59,7 +59,7 @@ Khoang xe lăn thay một phần ghế gần lối ra. Hiện chỉ đặt đư�
 - **Chốt kín ghế.** Xếp đầy các khoang. Khi tự đặt số từng nhóm, bỏ trống số xe cũng có nghĩa là đầy khoang.
 - **Có nhiều khoang.** Vé không ghi rõ từng xe ở khoang nào. Mô hình giả định xếp đầy khoang trước rồi mới sang khoang sau. Nếu lối phẳng của khoang đóng từ đầu, xe ở đó chờ nhân viên, không đi xuống bậc.
 
-[`wheelchair.py`](../backend/evac/wheelchair.py) tính xe và người đi cùng thành một khối, đi theo tốc độ của người chậm hơn. Hai người chỉ có một quỹ đạo nên không dùng số này để đo xem họ có bị tách nhau không.
+[`wheelchair.py`](../backend/evac/layout/wheelchair.py) tính xe và người đi cùng thành một khối, đi theo tốc độ của người chậm hơn. Hai người chỉ có một quỹ đạo nên không dùng số này để đo xem họ có bị tách nhau không.
 
 ## 4. Bao nhiêu người
 

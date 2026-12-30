@@ -3,8 +3,8 @@ from collections import Counter
 import pytest
 
 from evac.simulate import run
-from evac.stand import StandSpec, build_stand
-from evac.zones import nearest_plan, suggest_plan, zone_of, zone_sizes
+from evac.layout.stand import StandSpec, build_stand
+from evac.layout.zones import nearest_plan, suggest_plan, zone_of, zone_sizes
 
 
 def load(plan, sizes):

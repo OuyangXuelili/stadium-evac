@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 
 from db import Option, Organization, Scenario, Stand, StandVersion, Venue
 from evac.audience import seat_labels
-from evac.hotspots import combine
+from evac.analysis.hotspots import combine
 
 from audience import dataset
 from accounts.access import Access, check

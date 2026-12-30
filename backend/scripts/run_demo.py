@@ -7,7 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from evac.simulate import run
-from evac.stand import StandSpec, build_stand
+from evac.layout.stand import StandSpec, build_stand
 
 OUT = Path(__file__).parents[1] / "output"
 SPEC = StandSpec()
@@ -35,6 +35,6 @@ if __name__ == "__main__":
                 results[key][seed] = result
                 print(key, seed, result, flush=True)
         (OUT / "results.json").write_text(json.dumps(results))
-    from evac.viewer import write_page
+    from evac.analysis.viewer import write_page
 
     print(write_page(build_stand(SPEC), SCENARIOS, SEEDS, OUT))

@@ -1,15 +1,16 @@
 /** Trang danh sách kịch bản và ô tạo kịch bản mới.
  * Nhận: các kịch bản, các lần chốt số người. Trả: kịch bản mới, bảng so với mốc. */
 import { useState } from 'react'
-import { blockedText, call, clock, fallenText, hazardOf, isFire, MODES, modesOf, narrowText, tone, verdictText, vi } from '../../lib/api'
-import type { Headcount, Me, Narrowed, Place, Product, ScenarioRow } from '../../lib/api'
+import { blockedText, call, clock, fallenText, hazardOf, isFire, MODES, modesOf, narrowText, placesOf, tone, verdictText, vi } from '../../lib/api'
+import type { Headcount, Me, Narrowed, Place, Product, ScenarioPage, ScenarioRow } from '../../lib/api'
+import { Icon } from '../../components/Icon'
 import { Next, RoleNote, StandPicker } from '../../components/Guide'
 import { HazardList, ToolPicker } from '../incidents/Hazards'
 import { usePlacing } from '../../lib/placing'
 import { StandMap } from '../../components/StandMap'
 import { TimeBar } from '../../components/TimeBar'
 import { placesText } from '../flow/draft'
-import { labelsOf, previewOf } from '../../lib/hazards'
+import { fitting, labelsOf, previewOf } from '../../lib/hazards'
 import type { Tool } from '../../lib/hazards'
 import { barEnd, fallenArea } from '../../lib/scale'
 import { Form } from '../../lib/Load'
@@ -40,10 +41,10 @@ export function Board({ items, limit }: { items: ScenarioRow[]; limit?: number }
 }
 
 /** Danh sách kịch bản, cái đã có kết quả đứng trước. */
-export function Scenarios({ items, heads, product, me, making }: { items: ScenarioRow[]; heads: Headcount[]; product: Product; me: Me; making: boolean }) {
+export function Scenarios({ items, heads, product, me, making, from }: { items: ScenarioRow[]; heads: Headcount[]; product: Product; me: Me; making: boolean; from?: ScenarioPage }) {
   const engineer = me.role === 'engineer'
   const usable = heads.filter(isUsable)
-  if (making && engineer && usable.length) return <Create heads={usable} product={product} />
+  if (making && engineer && usable.length) return <Create heads={usable} product={product} from={from} />
   const done = items.filter(hasResult)
   const rest = items.filter((s) => !hasResult(s))
   return <>
@@ -59,19 +60,35 @@ export function Scenarios({ items, heads, product, me, making }: { items: Scenar
     {rest.length > 0 && <><h2>Chưa có kết quả</h2><ul className="waiting">{rest.map((s) => <li key={s.id}>
       <a href={`#/kich-ban/${s.id}`}><strong>{s.name}</strong><small>{vi(s.people)} người. {describe(s)}</small></a>
       <span className="note">{waiting(s)}</span></li>)}</ul></>}
-    {!items.length && <p className="note">Khu này chưa có kịch bản nào.</p>}
+    {!items.length && !from && <p className="note">Khu này chưa có kịch bản nào.</p>}
   </>
 }
 
-/** Màn tạo kịch bản. heads: các lần chốt còn dùng được, mới nhất trước. */
-function Create({ heads: usable, product }: { heads: Headcount[]; product: Product }) {
-  const [head, setHead] = useState(usable[0]?.id ?? '')
-  const [blocked, setBlocked] = useState<string[]>([])
+/** Phần của kịch bản cũ còn dùng được trên mặt bằng đang có, và những thứ phải bỏ vì mặt bằng hoặc số khán giả đã đổi. */
+function carried(from: ScenarioPage | undefined, heads: Headcount[], { layout }: Product) {
+  if (!from) return { head: heads[0]?.id ?? '', blocked: [], items: [], narrowed: null, lost: [] }
+  const { scenario, headcount } = from
+  const known = (door: string) => door in layout.exits
+  const [doors, partly] = [scenario.blocked.filter(known), (scenario.narrowed ?? []).filter((n) => known(n.door))]
+  const blocked = doors.length < Object.keys(layout.exits).length ? doors : []
+  const places = placesOf(scenario.incident)
+  const items = layout.tunnels ? places.filter((h) => fitting(layout, h)) : []
+  const same = heads.some((h) => h.id === headcount?.id)
+  const lost = [!same && 'số khán giả', blocked.length < scenario.blocked.length && 'lối bị chặn', items.length < places.length && 'chỗ cháy hoặc vật rơi',
+    partly.length < (scenario.narrowed ?? []).length && 'cửa mở một phần'].filter((t) => typeof t === 'string')
+  return { head: same ? headcount!.id : heads[0]?.id ?? '', blocked, items, narrowed: partly[0] ?? null, lost }
+}
+
+/** Màn tạo kịch bản. heads: các lần chốt còn dùng được, mới nhất trước. from: kịch bản lấy làm gốc để sửa. */
+function Create({ heads: usable, product, from }: { heads: Headcount[]; product: Product; from?: ScenarioPage }) {
+  const [start] = useState(() => carried(from, usable, product))
+  const [head, setHead] = useState(start.head)
+  const [blocked, setBlocked] = useState<string[]>(start.blocked)
   const [name, setName] = useState<string | null>(null)
-  const [items, setItems] = useState<Place[]>([])
+  const [items, setItems] = useState<Place[]>(start.items)
   const [tool, setTool] = useState<Tool | null>(null)
   const placing = usePlacing(product.layout, items, tool, setItems)
-  const [narrowed, setNarrowed] = useState<Narrowed | null>(null)
+  const [narrowed, setNarrowed] = useState<Narrowed | null>(start.narrowed)
   const exits = Object.keys(product.layout.exits)
   const wide = (door: string) => {
     const xs = product.layout.exits[door].map((p) => p[0])
@@ -84,8 +101,9 @@ function Create({ heads: usable, product }: { heads: Headcount[]; product: Produ
     if (next.length < exits.length) setBlocked(next)
   }
   return <>
-    <a href="#/kich-ban">Mọi kịch bản</a>
-    <h1>Tạo kịch bản<small>{product.stand.name}. Chọn tình huống muốn thử, màn sau sẽ chạy mô phỏng.</small></h1>
+    <a className="up" href="#/kich-ban"><Icon name="back" />Mọi kịch bản</a>
+    <h1>{from ? 'Sửa thành kịch bản mới' : 'Tạo kịch bản'}<small>{product.stand.name}. {from ? `Lấy từ "${from.scenario.name}". Kịch bản cũ và kết quả của nó giữ nguyên.` : 'Chọn tình huống muốn thử, màn sau sẽ chạy mô phỏng.'}</small></h1>
+    {start.lost.length > 0 && <p className="bad" role="status">Không còn khớp với mặt bằng hoặc danh sách khán giả hiện tại nên phải chọn lại: {start.lost.join(', ')}.</p>}
     <section className="panel">
       <div className="split">
         <div>

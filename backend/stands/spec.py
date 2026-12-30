@@ -8,8 +8,8 @@ from typing import Annotated
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, ValidationError, model_validator
 
-from evac.drawing import ROLES, UNITS, DrawingError, convert, guess, read, stand_from
-from evac.stand import Stand
+from evac.layout.drawing import ROLES, UNITS, DrawingError, convert, guess, read, stand_from
+from evac.layout.stand import Stand
 
 MAX_PEOPLE = 5000
 
@@ -108,6 +108,14 @@ class Stairs(BaseModel):
     landing: float
 
 
+class Rear(BaseModel):
+    """Đường hầm dự phòng ở đầu trên mỗi lối bậc, ra hành lang phía sau."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    width: float = Field(ge=0.8, le=5)
+    length: float = Field(gt=0, le=50)
+    hall: float = Field(gt=0, le=20)
+
+
 class Wells(BaseModel):
     """Khán đài có cầu thang đi xuống nằm giữa các hàng ghế, đơn vị mét."""
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -116,6 +124,7 @@ class Wells(BaseModel):
     top: float = Field(gt=2, le=100)
     row_clear: float = Field(0.55, ge=0.4, le=1.5)
     stairs: list[Stairs] = Field(min_length=1, max_length=2)
+    rear: Rear | None = Field(None, exclude_if=lambda v: v is None)
     seats: list[Point] = Field(min_length=1, max_length=MAX_PEOPLE)
 
     @model_validator(mode="after")

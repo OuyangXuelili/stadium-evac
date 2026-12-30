@@ -1,7 +1,7 @@
 /** Khói, khí độc và nhiệt của đám cháy: ô nhập số theo mốc thời gian, và số người bị ảnh hưởng.
  * Không điền sẵn số nào: người dùng phải lấy từ phần mềm cháy hoặc kỹ sư phòng cháy và ghi rõ nguồn.
  * Nhận: số đã nhập, kết quả các lượt. Trả: số mới, các dòng kết quả. */
-import { vi } from '../../lib/api'
+import { many, vi } from '../../lib/api'
 import type { Air, AirLevel, Exposure } from '../../lib/api'
 
 const FIELDS: { key: Exclude<keyof AirLevel, 'at'>; name: string; unit: string; max: number }[] = [
@@ -43,7 +43,7 @@ const ROWS: [keyof Exposure, string][] = [
 
 /** Các dòng trong bảng trước và sau khi cháy. */
 export function ExposureRows({ seen }: { seen: Exposure }) {
-  return <>{ROWS.map(([key, name]) => <tr key={key}><th scope="row">{name}</th><td>–</td><td className={key === 'down' && seen.down ? 'bad' : ''}>{vi(seen[key], 1)} người</td></tr>)}</>
+  return <>{ROWS.map(([key, name]) => <tr key={key}><th scope="row">{name}</th><td>–</td><td className={key === 'down' && seen.down ? 'bad' : ''}>{many(seen[key])} người</td></tr>)}</>
 }
 
 /** Cùng số đó, viết thành câu cho trang cả tầng. */

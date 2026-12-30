@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import update
 
 from db import Approval, Option, Run
-from evac.wheelchair import waiting
+from evac.layout.wheelchair import waiting
 
 from results.acceptance import MAX_RUNS
 from accounts.access import check
@@ -70,7 +70,7 @@ class Runs(Results):
         """Đưa các lượt lỗi vào hàng đợi lại, giữ nguyên seed."""
         option = self.find(Option, key)
         require(self.actor, "engineer")
-        check(option.scenario_id and not self.scenario(option.scenario_id)["stale"], "Kịch bản đã lỗi thời")
+        check(not self.stale(option), "Kịch bản đã lỗi thời")
         check(not self.old_core(option), "Lõi mô phỏng đã đổi, hãy chạy lại kịch bản")
         again = [r for r in option.runs if r.status == "failed"]
         check(again, "Không có lượt lỗi nào")
@@ -84,8 +84,7 @@ class Runs(Results):
         """Chạy thêm đúng số lượt còn thiếu để kết luận, dùng seed kế tiếp."""
         option = self.find(Option, key)
         require(self.actor, "engineer")
-        data = self.scenario(option.scenario_id) if option.scenario_id else None
-        check(data and not data["stale"], "Kịch bản đã lỗi thời")
+        check(not self.stale(option), "Kịch bản đã lỗi thời")
         check(not self.old_core(option), "Lõi mô phỏng đã đổi, hãy chạy lại kịch bản")
         sheet = self.approval(option)
         check(not sheet or sheet.status in ("draft", "returned"), "Phiếu đã gửi duyệt nên không đổi kết quả được nữa")

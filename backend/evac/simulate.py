@@ -7,19 +7,19 @@ from pathlib import Path
 import numpy as np
 
 from .audience import PARAMS, Person, by_share
-from .core import DT, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
-from .core import run as run_place
-from .from_stand import to_place
-from .hotspots import row_levels
-from .fire import Escape, Fire
-from .incident import Guide, Incident
-from .rerouting import choose_doors
-from .several import Several, part_of
-from .signs import guide_wells
-from .squeezing import JAM_TIME
-from .stand import Stand
-from .wheelchair import add_chairs
-from .zones import door_widths
+from .movement.core import DT, RADIUS, SCALE, TIME_GAP, WALL_PUSH, Result
+from .movement.core import run as run_place
+from .layout.from_stand import to_place
+from .analysis.hotspots import row_levels
+from .incidents.fire import Escape, Fire
+from .incidents.incident import Guide, Incident
+from .incidents.rerouting import choose_doors
+from .incidents.several import Several, part_of
+from .incidents.signs import guide_wells
+from .movement.squeezing import JAM_TIME
+from .layout.stand import Stand
+from .layout.wheelchair import add_chairs
+from .layout.zones import door_widths
 
 WALK_SPEED = PARAMS["toc_do_chung"][0]
 

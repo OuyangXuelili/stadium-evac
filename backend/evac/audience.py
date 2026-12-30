@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .params import load
-from .stand import Stand
+from .layout.stand import Stand
 
 PARAMS = load("khan_dai")
 SPEEDS = {g: tuple(v["toc_do"]) for g, v in PARAMS["nhom"].items()}

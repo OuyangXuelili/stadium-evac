@@ -5,10 +5,10 @@ import json
 from dataclasses import asdict
 from functools import lru_cache
 
-from evac import cameras
-from evac.stand import Stand
-from evac.viewer import ring
-from evac.zones import exit_choices, nearest_plan, suggest_plan, zone_sizes
+from evac.analysis import cameras
+from evac.layout.stand import Stand
+from evac.analysis.viewer import ring
+from evac.layout.zones import exit_choices, nearest_plan, suggest_plan, zone_sizes
 
 from .spec import Situation, stand_of
 

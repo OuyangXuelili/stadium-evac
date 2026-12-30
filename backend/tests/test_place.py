@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from evac.audience import by_share
-from evac.core import run
-from evac.from_stand import to_place
-from evac.place import Dich, Diem, Doan, Nguoi, Place, PlaceError, check, from_dict
-from evac.stand import StandSpec, build_stand
+from evac.movement.core import run
+from evac.layout.from_stand import to_place
+from evac.layout.place import Dich, Diem, Doan, Nguoi, Place, PlaceError, check, from_dict
+from evac.layout.stand import StandSpec, build_stand
 
 
 @pytest.fixture(scope="module")

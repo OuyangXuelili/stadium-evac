@@ -80,7 +80,7 @@ def conclude(times: list[float], total: int, stuck: int, limit: float | None, ac
     if dead:
         notes.append(f"Có {len(dead)} chỗ nghẽn lâu: {', '.join(h['label'].lower() for h in dead[:3])}{' và chỗ khác' if len(dead) > 3 else ''}")
     if pairs and pairs["apart"]:
-        notes.append(f"Có lượt {pairs['apart']} trong {pairs['count']} cặp đi cùng nhau cách nhau quá 5 m")
+        notes.append(f"Có lượt {pairs['apart']} trong {pairs['count']} cặp người thân bị tách xa quá 5 m")
     if chairs and chairs["waiting"]:
         notes.append(f"{chairs['waiting']} trong {chairs['places']} xe lăn phải chờ nhân viên tại khoang vì lối không bậc bị đóng, chưa tính là đã ra")
     if active:

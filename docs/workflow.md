@@ -38,7 +38,7 @@ Các phần trong [kiến trúc](kien-truc.md) trên nhánh `khan-dai-san-pham`.
 | 2a | Mô phỏng | Đi theo cặp, lách chỗ kẹt, nép vào ghế nhường người ngược chiều. Xe lăn đi lối phẳng. Thử cửa mở một phần, thứ tự ra, vật rơi và đèn LED | Ảnh hưởng của độ dốc thực tế lên tốc độ |
 | 2b | [Vùng cháy](vung-chay.md) | Chặn lối và tìm đường vòng. Chỉ tính khói, khí độc và nhiệt bức xạ khi người dùng nhập số liệu có nguồn | Số liệu cháy của sân, ảnh hưởng của gió và mái |
 | 3 | Đánh giá | Một kết luận cho mỗi kịch bản, tự tính số lượt cần chạy, kết quả từng nhóm, hai phiếu, duyệt phiếu | Người có thẩm quyền ký biên bản |
-| 4 | Chạy đủ 10 lượt trên khán đài Đông | KB-05 đến KB-08, KB-10 đến KB-12, cùng lõi `e7485201e00f`: [mục 1 và mục 8](kiem-chung.md) | KB-13, KB-14. Sửa lỗi kẹt ở miệng hàng ghế rồi chạy lại |
+| 4 | Chạy đủ 10 lượt trên khán đài Đông | KB-05 đến KB-08, KB-10 đến KB-12, cùng lõi `e7485201e00f`: [mục 1 và mục 8](kiem-chung.md) | KB-13, KB-14. Lỗi kẹt ở miệng hàng ghế đã sửa ngày 29/12, chạy lại KB-05 đến KB-12 bằng lõi mới |
 | 5 | Bản sao số | 3D chiếu lại từng người, camera, chỗ ùn, nhận số camera giả lập trực tiếp | Camera thực tế, tự cập nhật kịch bản |
 | 6 | Chạy nhiều máy | Dữ liệu và hàng đợi đã ở PostgreSQL | Kho file dùng chung |
 | 7 | Khán đài Đông | Đọc được bản vẽ, đặt được khoang xe lăn giả định | Chờ phép dùng bản vẽ, xác nhận vị trí khoang và lối phẳng, so với mốc 8 phút |

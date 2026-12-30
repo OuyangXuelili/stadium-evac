@@ -3,15 +3,15 @@ from dataclasses import replace
 
 import pytest
 
-from evac import cameras
+from evac.analysis import cameras
 from evac.audience import by_share
-from evac.drawing import DrawingError, stand_from
-from evac.fire import Fire
-from evac.incident import Incident
+from evac.layout.drawing import DrawingError, stand_from
+from evac.incidents.fire import Fire
+from evac.incidents.incident import Incident
 from evac.simulate import run
-from evac.viewer import analyse
-from evac.place import PlaceError
-from evac.wheelchair import filled, waiting
+from evac.analysis.viewer import analyse
+from evac.layout.place import PlaceError
+from evac.layout.wheelchair import filled, waiting
 from stands.spec import Drawing
 
 FEET = (3, 15)
