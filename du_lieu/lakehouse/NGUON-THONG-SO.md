@@ -1,6 +1,6 @@
 # Nguồn thông số của dữ liệu khách
 
-Cập nhật 30/12/2026, theo mặt bằng 3.717 ghế. Ghi rõ mỗi con số trong `ghe.py`, `ve.py`, `su_kien.py` lấy từ đâu. Khách, vé và sự kiện đều là **giả lập**, không phải người thật.
+Cập nhật 30/12/2026, theo mặt bằng 3.717 ghế. Ghi rõ mỗi con số trong `ghe.py`, `ve.py`, `su_kien.py`, `camera.py` lấy từ đâu. Khách, vé, sự kiện và số đếm camera đều là **giả lập**, không phải người thật.
 
 ## 1. Số có nguồn
 
@@ -11,6 +11,8 @@ Cập nhật 30/12/2026, theo mặt bằng 3.717 ghế. Ghi rõ mỗi con số t
 | Người cần người đi kèm | 1% số ghế, ra 37 người | Maulik và cộng sự 2011 [3]: tỉ lệ khuyết tật trí tuệ là 10,37 trên 1.000 người, gộp 52 nghiên cứu | Là tỉ lệ trong **dân số**, không phải khán giả. Không phải ai trong số này cũng cần người đi kèm |
 | Số ghế | A 1.560, VIP 951, B 1.206, tổng 3.717 | Mặt bằng Quang dựng từ bản vẽ xin phép xây dựng năm 2015 [4]. `doi_chieu.py` so từng ghế, khớp hết | Bản vẽ không vẽ từng ghế, xem mục 2 |
 | Thứ tự sự kiện, khoảng ngày nhận | Quét vé, vào ghế, rời ghế, vào lại. Từ 0 giờ ngày diễn ra trận tới hết ngày hôm sau | File "Dữ liệu đầu vào của engine mô phỏng" của Quang, bản tiếng Anh 29/12/2026, mục 2 và 5 | |
+| Lối ra của từng khối ghế | Khối thứ nhất của khu đi lối thứ nhất, khối thứ hai đi lối thứ hai... | Engine chia khối theo lối bậc gần nhất (`seat_labels` trong `backend/evac/audience.py`). Đã đối chiếu cả 3.717 ghế ngày 30/12 | Người thật có thể đi lối khác |
+| Camera lệch tối đa so với số người đã vào | 5% | `TOLERANCE` trong `backend/audience/headcount.py` của engine | Là ngưỡng do nhóm đặt |
 
 Trừ 37 người cần đi kèm ra trước, 3.680 người còn lại chia theo tỉ lệ nhóm tuổi: 221 trẻ em, 1.067 người trẻ, 442 người già, 1.950 người lớn. 37 người cần đi kèm được ghi là người lớn, nên bảng vé có 1.987 người lớn.
 
@@ -42,6 +44,10 @@ Các số này do nhóm tự đặt để có dữ liệu chạy thử. **Không
 | Tỉ lệ rời ghế trong trận | 8%, lúc trận đã đá 25 đến 40 phút | `LEAVE_SEAT`, `leave` |
 | Trong số đó đã quay lại | 70%, sau 3 đến 10 phút | `COME_BACK` |
 | Hai người đi cùng | Tới cùng lúc, cùng cổng, rời ghế cùng lúc | `groups` |
+| Từ camera ở lối ra tới ghế | 0,5 đến 1,4 phút, đi vào và đi ra như nhau | `camera.py`, `WALK` |
+| Camera đếm sót | 1% số lượt đi qua | `camera.py`, `MISSED` |
+
+Số camera không đặt riêng mà cộng từ các sự kiện vào ghế, rời ghế, rồi bỏ đi 1% đếm sót. Vì vậy nó luôn gần với số vé đã quét, và **không chứng minh được** camera ngoài thực tế đếm đúng tới đâu. Phần lệch còn lại là người đang rời ghế chưa quay lại.
 
 `random.seed(2026)` không phải thông số của sân. Nó giữ cho mỗi lần chạy lại ra đúng bộ dữ liệu cũ.
 

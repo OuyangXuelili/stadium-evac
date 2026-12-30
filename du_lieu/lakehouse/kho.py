@@ -24,8 +24,9 @@ TABLES = {
     "tickets": {"match_id": TEXT, "ticket_id": TEXT, "seat_id": INT, "customer_id": INT, "age_group": TEXT, "seat_class": TEXT,
                 "companion_ticket_id": TEXT, "status": TEXT, "updated_at": TIME},
     "events": {"match_id": TEXT, "event_id": LONG, "ticket_id": TEXT, "event_type": TEXT, "occurred_at": TIME, "location": TEXT},
+    "camera": {"match_id": TEXT, "exit_id": TEXT, "start_time": TIME, "end_time": TIME, "count_in": INT, "count_out": INT, "updated_at": TIME},
 }
-SPLIT_BY_MATCH = ("tickets", "events")  # chia file theo match_id
+SPLIT_BY_MATCH = ("tickets", "events", "camera")  # chia file theo match_id
 
 
 def open_store():

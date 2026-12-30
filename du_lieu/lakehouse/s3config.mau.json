@@ -1,0 +1,11 @@
+{
+  "identities": [
+    {
+      "name": "evac",
+      "credentials": [
+        { "accessKey": "DOI_THANH_KHOA_RIENG", "secretKey": "DOI_THANH_MAT_KHAU_RIENG" }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

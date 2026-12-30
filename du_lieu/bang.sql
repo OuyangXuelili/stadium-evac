@@ -1,5 +1,5 @@
 -- Các bảng trong lakehouse, viết bằng SQL để dễ đọc. Theo mục 7 tài liệu đầu vào của engine, bản 29/12/2026.
--- Iceberg không tự chặn khóa trùng, nên các luật dưới đây được kiểm bằng kiem_tra.py và kiem_su_kien.py trước khi ghi.
+-- Iceberg không tự chặn khóa trùng, nên các luật dưới đây được kiểm bằng kiem_tra.py, kiem_su_kien.py và kiem_camera.py trước khi ghi.
 CREATE TABLE matches (
   match_id TEXT PRIMARY KEY,
   match_date DATE NOT NULL);
@@ -49,7 +49,7 @@ CREATE TABLE events (
   PRIMARY KEY (match_id, event_id),
   FOREIGN KEY (match_id, ticket_id) REFERENCES tickets(match_id, ticket_id));
 
--- Không bắt buộc, chưa có dữ liệu
+-- Số đếm ở từng lối ra, mỗi dòng một khoảng 15 phút. Các khoảng của cùng một lối không được chồng giờ
 CREATE TABLE camera (
   match_id TEXT NOT NULL REFERENCES matches(match_id),
   exit_id TEXT NOT NULL,
