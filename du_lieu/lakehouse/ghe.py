@@ -1,34 +1,27 @@
-"""Tạo bảng areas (khu) và seats (ghế)."""
+"""Tạo bảng areas (khu) và seats (ghế) từ mat_bang/mat-bang.json, mặt bằng 3.717 ghế Quang khóa ngày 30/12/2026.
+
+Đọc từ file chứ không chép số ghế vào code: mặt bằng có bản quyền, không đưa lên Git."""
+import json
+from pathlib import Path
+
 from kho import open_store, write
 
 AREAS = [(1, "A", "standard"), (2, "VIP", "vip"), (3, "B", "standard")]
-# khối: (area_id, [(từ hàng, đến hàng, số ghế mỗi hàng), ...])
-BLOCKS = {
-    1: (1, [(1, 8, 13), (9, 22, 10)]),
-    2: (1, [(1, 22, 25)]),
-    3: (1, [(1, 22, 30)]),
-    4: (2, [(1, 6, 23), (7, 13, 20), (14, 22, 23)]),
-    5: (2, [(1, 6, 22), (7, 10, 19), (11, 13, 20), (14, 22, 22)]),
-    6: (3, [(1, 2, 26), (3, 22, 30)]),
-    7: (3, [(1, 2, 22), (3, 22, 26)]),
-}
-EXPECTED = {"A": 1454, "VIP": 951, "B": 1216}  # tổng Quang ghi trong file
+EXPECTED = {"A": 1560, "VIP": 951, "B": 1206}  # tổng Quang ghi trong tài liệu
+file = Path(__file__).parents[2] / "mat_bang" / "mat-bang.json"
 
-seat_class = {area_id: cls for area_id, _, cls in AREAS}
-seats = []
-for block, (area_id, parts) in BLOCKS.items():
-    for first, last, count in parts:
-        for row in range(first, last + 1):
-            for number in range(1, count + 1):
-                seats.append({"seat_id": len(seats) + 1, "area_id": area_id, "seat_class": seat_class[area_id],
-                              "block": block, "row": row, "seat_number": number})
+area_id = {name: i for i, name, _ in AREAS}
+found = sorted(json.loads(file.read_text(encoding="utf-8"))["seats"], key=lambda s: (s["block"], s["row"], s["seat_number"]))
+seats = [{"seat_id": n, "area_id": area_id[s["area"]], "seat_class": s["seat_class"], "block": s["block"], "row": s["row"],
+          "seat_number": s["seat_number"]} for n, s in enumerate(found, 1)]
 
 # Kiểm tra trước khi ghi, vì Iceberg không tự chặn
 places = {(s["block"], s["row"], s["seat_number"]) for s in seats}
 assert len(places) == len(seats), "Có ghế bị trùng"
-for area_id, name, _ in AREAS:
-    found = sum(s["area_id"] == area_id for s in seats)
-    assert found == EXPECTED[name], f"Khu {name}: có {found} ghế, cần {EXPECTED[name]}"
+for i, name, seat_class in AREAS:
+    mine = [s for s in seats if s["area_id"] == i]
+    assert len(mine) == EXPECTED[name], f"Khu {name}: có {len(mine)} ghế, cần {EXPECTED[name]}"
+    assert {s["seat_class"] for s in mine} == {seat_class}, f"Khu {name}: có ghế sai hạng"
 
 store = open_store()
 areas = [{"area_id": i, "name": n, "seat_class": c} for i, n, c in AREAS]

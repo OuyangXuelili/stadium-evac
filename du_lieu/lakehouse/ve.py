@@ -1,4 +1,4 @@
-"""Tạo khách và vé giả lập cho 3.621 ghế, kiểm tra rồi ghi vào lakehouse."""
+"""Tạo khách và vé giả lập cho từng ghế, kiểm tra rồi ghi vào lakehouse."""
 import random
 from collections import Counter
 from datetime import date
