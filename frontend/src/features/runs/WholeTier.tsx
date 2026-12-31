@@ -10,6 +10,7 @@ import { TierResult } from './TierRuns'
 import { RunTag } from '../../components/RunTag'
 import { TimeBar } from '../../components/TimeBar'
 import { DeadSpots } from '../results/Twin'
+import { couplesAt, useCouples } from '../../lib/couples'
 import { peopleAt } from '../../lib/motion'
 import { usePlayer } from '../../lib/player'
 import { Stop } from '../../components/Stop'
@@ -68,6 +69,7 @@ export function WholeTier({ data, me, open = '' }: { data: Data; me: Me; open?: 
   const [bays, setBays] = useState(false)
   const [spots, setSpots] = useState(true)
   const [cameras, setCameras] = useState(true)
+  const [paired, setPaired] = useState(true)
   const end = Math.max(1, ...(joint ? [film?.total_time ?? 0] : runs.map((r) => r?.total_time ?? 0)))
   const player = usePlayer(end)
   const now = Math.min(player.now, end)
@@ -110,7 +112,11 @@ export function WholeTier({ data, me, open = '' }: { data: Data; me: Me; open?: 
   // người bị chặn tại chỗ không còn trong khung hình, phải đếm riêng, không thì trông như họ đã thoát
   const held = film?.incident && now >= (placesOf(joint?.incident)[0]?.at ?? 0) ? film.incident.hit : 0
   const limits = areas.flatMap((a) => a.facts.limit ?? [])
-  const { tour, film: filming } = useTierFilm({ player, end, option: joint, run: film, left: inside, limit: limits.length ? Math.max(...limits) : undefined, ready: !!shown })
+  const known = useCouples(wanted)
+  const couples = useMemo(() => (known ? couplesAt(known, now) : []), [known, now])
+  const split = couples.filter((c) => c.apart).length
+  const pairText = known && paired ? `${vi(known.pairs.length)} cặp đi cùng, ${split ? vi(split) : 'không'} cặp${split ? ' đang' : ' nào'} cách nhau quá ${vi(known.apart)} m` : undefined
+  const { tour, film: filming } = useTierFilm({ player, end, option: joint, run: film, left: inside, limit: limits.length ? Math.max(...limits) : undefined, ready: !!shown, note: pairText, warn: split > 0 })
 
   if (areas.length < 2) return <>
     <h1>Cả khán đài</h1>
@@ -152,15 +158,16 @@ export function WholeTier({ data, me, open = '' }: { data: Data; me: Me; open?: 
     {error && <p className="error" role="alert">{error}</p>}
     {pick && !joint && !lost ? <p className="note counters" role="status">{asked ? 'Sân đang xem không có lượt chạy này. Lượt cũ đang được ẩn, muốn xem thì bấm Hiện kết quả cũ ở Mục khác. Về bước Khu chọn đúng sân, ví dụ sân có khoang xe lăn, rồi mở lại.' : 'Đang tải lượt chạy…'}</p> : joint && !film ? <p className="note counters" role="status">Chưa có lượt nào xong để chiếu</p> : playable ? <>
       <PlayerBar player={player} end={end} ready={!!error || loaded} />
-      <p className="note counters" role="status">{loaded ? `Còn ${vi(inside)} trong ${vi(total)} người chưa ra${held ? `, thêm ${vi(held)} người ${WORDS[mixOf(joint!.incident)].hit}` : ''}` : 'Đang tải từng người…'}</p>
+      <p className="note counters" role="status">{loaded ? `Còn ${vi(inside)} trong ${vi(total)} người chưa ra${held ? `, thêm ${vi(held)} người ${WORDS[mixOf(joint!.incident)].hit}` : ''}${pairText ? `. ${pairText}` : ''}` : 'Đang tải từng người…'}</p>
       {joint && film && <RunTag name={doorsRead(joint.name)} mode={wayName(joint)} runs={joint.runs.filter((r) => r.status === 'done').map((r) => ({ ...r, time: r.total_time! }))} shown={film.id} onPick={setSeen} film={filming} />}
     </> : <Next text="Chưa khu nào có lượt kín ghế để chiếu. Chạy một kịch bản kín ghế, mở mọi lối thì hình hiện ở đây." href="#/kich-ban" button="Mở kịch bản" />}
     <div className="layers" role="group" aria-label="Lớp hiển thị">
       <label><input type="checkbox" checked={spots} onChange={() => setSpots(!spots)} />Chỗ nghẽn lâu</label>
       <label><input type="checkbox" checked={cameras} onChange={() => setCameras(!cameras)} />Camera đếm người</label>
+      {known && <label><input type="checkbox" checked={paired} onChange={() => setPaired(!paired)} />Cặp đi cùng: chấm tím, cách quá {vi(known.apart)} m thì đỏ</label>}
     </div>
     <Suspense fallback={<div className="stage tall"><p className="wait" role="status">Đang dựng 3D…</p></div>}>
-      <Tier3D areas={areas} people={people} showBays={bays && !tour} showSpots={spots} showCameras={cameras} shut={shut} incidents={incidents} now={now} hotspots={hotspots} tour={tour} label="Mô hình 3D cả khán đài" />
+      <Tier3D areas={areas} people={people} showBays={bays && !tour} showSpots={spots} showCameras={cameras} shut={shut} incidents={incidents} now={now} hotspots={hotspots} tour={tour} couples={paired ? couples : undefined} label="Mô hình 3D cả khán đài" />
     </Suspense>
     <p className="legend">
       <span><i className="dot sit" />Còn ngồi</span><span><i className="dot move" />Đang đi</span><span><i className="dot wait" />Đứng chờ</span>

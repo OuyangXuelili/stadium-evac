@@ -32,7 +32,7 @@ export function StandPage({ data, me }: { data: Product; me: Me }) {
       {items && me.role !== 'engineer' && <NextStep me={me} items={items} />}
       {failed && <p className="error" role="alert">{failed}</p>}
       {flat ? <div className="stage tall flat"><StandMap layout={layout} blocked={[]} plan={layout.usual} label={`Mặt bằng ${stand.name}`} /></div>
-        : <Lazy3D className="tall" layout={layout} blocked={[]} slope={facts.slope ?? 0} plan={layout.usual} label={`Mô hình 3D ${stand.name}`} />}
+        : <Lazy3D className="tall" layout={layout} blocked={[]} slope={facts.slope ?? 0} label={`Mô hình 3D ${stand.name}`} />}
       <dl className="facts">
         <div><dt>Ghế trong mô phỏng</dt><dd>{vi(layout.seats.length)}{facts.design_seats && <small>thiết kế ghi {vi(facts.design_seats)}</small>}</dd></div>
         <div><dt>Hàng ghế</dt><dd>{rows}<small>{layout.wells.length ? 'hàng 1 sát sân' : (facts.slope ?? 0) < 0 ? 'hàng 1 cao nhất, sát lối ra' : 'hàng 1 gần lối ra nhất'}</small></dd></div>

@@ -47,14 +47,14 @@ export function useFilm(player: ReturnType<typeof usePlayer>, end: number, capti
 }
 
 /** Quay một lượt chạy chung cả khán đài, dùng ở luồng năm bước và ở trang số liệu. Trả thêm chỗ máy quay cần bay tới. */
-export function useTierFilm({ player, end, option, run, left, limit, ready }: {
-  player: ReturnType<typeof usePlayer>; end: number; option?: TierOption; run?: TierOption['runs'][number]; left: number; limit?: number; ready: boolean }) {
+export function useTierFilm({ player, end, option, run, left, limit, ready, note, warn }: {
+  player: ReturnType<typeof usePlayer>; end: number; option?: TierOption; run?: TierOption['runs'][number]; left: number; limit?: number; ready: boolean; note?: string; warn?: boolean }) {
   const now = Math.min(player.now, end)
   // người ở đúng chỗ sự cố biến khỏi khung hình từ lúc nó xảy ra
   const event = placesOf(option?.incident)[0]?.at ?? 40
   const hit = run?.incident && now >= event ? run.incident.hit : 0
   const film = useFilm(player, end, () => ({
-    title: option!.name + (option!.share < 1 ? `, thử với ${vi(option!.share * 100)}% khán giả` : ''), mode: wayName(option!), now, end, left, hit, hitText: hit ? WORDS[mixOf(run!.incident as unknown as Incident)].hit : '', people: option!.people, limit, seed: run!.seed,
+    title: option!.name + (option!.share < 1 ? `, thử với ${vi(option!.share * 100)}% khán giả` : ''), mode: wayName(option!), now, end, left, hit, hitText: hit ? WORDS[mixOf(run!.incident as unknown as Incident)].hit : '', people: option!.people, limit, seed: run!.seed, rate: player.rate, note, warn,
     source: `Chiếu lại từ kết quả mô phỏng, thời gian trên hình là thời gian mô phỏng. Seed ${run!.seed}, lõi ${coreOf(run!.engine_version ?? '')}, mã lượt ${run!.id.slice(0, 8)}` }))
   const near = !!option?.incident || !!option?.shut.length
   // nhìn từ sân cho thấy đủ khán giả, lại gần chỗ có chuyện, rồi nhìn từ hành lang tới lúc hết người

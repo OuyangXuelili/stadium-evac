@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Frames, Hotspot, Incident, Point, Scene, TierArea } from '../lib/api'
 import { isFire, vi, withNames } from '../lib/api'
+import type { Couple } from '../lib/couples'
 import { counters } from '../lib/devices3d'
 import { boxOf, hazard, SETTLED } from '../lib/hazard3d'
 import { Label } from '../lib/labels3d'
@@ -30,6 +31,7 @@ type Stage = {
   look: (view: View, area?: number) => void; zoom: (k: number) => void; roam: () => void; near: (area: number, ring: Point[]) => void
   /** Sự cố của từng khu, vẽ lại khi vật rơi hoặc đèn đổi hướng. preview: đang đặt, chưa chạy. */
   incident: (all: Scene[][], now: number, preview: boolean) => void
+  couples: (all: Couple[]) => void
 }
 /** Hai khu cách nhau dưới mức này thì coi là liền, mét. */
 const TOUCH = 0.6
@@ -104,12 +106,24 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots: Re
   view.scene.updateMatrixWorld()
   const inner = made.map((m) => m.group.matrixWorld.clone().invert())
   const probe = new THREE.Vector3()
-  view.room((x, z) => {
+  const floorAt = (x: number, z: number) => {
     const i = made.findIndex((m) => x > m.l && x < m.r && -z > m.n && -z < m.f)
     if (i < 0) return ground
     probe.set(x, 0, z).applyMatrix4(inner[i])
     return made[i].height(probe.x, -probe.z) + made[i].group.position.y
-  }, ground)
+  }
+  view.room(floorAt, ground)
+  // mỗi cặp là hai chấm trên đầu và một vạch nối, to hơn người thật để nhìn từ xa vẫn thấy
+  const glow = () => new THREE.MeshBasicMaterial({ toneMapped: false })
+  const [dots, bars] = [new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 10, 8), glow(), 2400), new THREE.InstancedMesh(new THREE.BoxGeometry(0.17, 0.17, 1), glow(), 1200)]
+  for (const m of [dots, bars]) {
+    m.count = 0
+    m.frustumCulled = false
+    m.raycast = () => {}
+    m.setColorAt(0, new THREE.Color())
+    view.scene.add(m)
+  }
+  const [near2, apart2, mark] = [new THREE.Color('#6d3fd1'), new THREE.Color('#d3261b'), new THREE.Object3D()]
 
   const look = (name: View, area?: number, enter = false) => {
     const p = area == null ? undefined : parts[area]
@@ -224,6 +238,32 @@ function build(box: HTMLElement, areas: TierArea[], shut: string[], hotspots: Re
       view.cast()
       view.draw()
     },
+    couples(all) {
+      all.slice(0, 1200).forEach(({ a, b, apart }, i) => {
+        const [p, q] = [a, b].map(([x, y]) => new THREE.Vector3(x, floorAt(x, -y) + 2.15, -y))
+        for (const [k, at] of [p, q].entries()) {
+          mark.position.copy(at)
+          mark.rotation.set(0, 0, 0)
+          mark.scale.setScalar(apart ? 1.7 : 1)
+          mark.updateMatrix()
+          dots.setMatrixAt(i * 2 + k, mark.matrix)
+          dots.setColorAt(i * 2 + k, apart ? apart2 : near2)
+        }
+        mark.position.lerpVectors(p, q, 0.5)
+        mark.lookAt(q)
+        mark.scale.set(1, 1, Math.max(0.01, p.distanceTo(q)))
+        mark.updateMatrix()
+        bars.setMatrixAt(i, mark.matrix)
+        bars.setColorAt(i, apart ? apart2 : near2)
+      })
+      bars.count = Math.min(all.length, 1200)
+      dots.count = bars.count * 2
+      for (const m of [dots, bars]) {
+        m.instanceMatrix.needsUpdate = true
+        m.instanceColor!.needsUpdate = true
+      }
+      view.draw()
+    },
     bays(on) {
       bays.visible = on
       view.draw()
@@ -263,6 +303,8 @@ type Props = { areas: TierArea[]; people: (People | undefined)[]; showBays?: boo
   shut?: string[]; incidents?: (Incident | undefined)[]; now?: number; hotspots?: Record<string, Hotspot[]>
   /** Các chỗ đang đặt ở từng khu, dùng thay cho incidents */
   preview?: Scene[][]
+  /** Các cặp đi cùng cần đánh dấu lúc này */
+  couples?: Couple[]
   /** Khu đang chọn, máy quay bay tới khu đó khi đổi; -1 là cả khán đài */
   picked?: number; onPick?: (area: number) => void
   /** Bấm vào lối ra của một khu. onSpot: bấm lên hàng ghế, tọa độ mét của khu đó */
@@ -272,7 +314,7 @@ type Props = { areas: TierArea[]; people: (People | undefined)[]; showBays?: boo
   shot?: View; docked?: boolean; fill?: boolean; quiet?: boolean; label: string }
 
 /** people: khung hình của từng khu, cùng thứ tự với areas. */
-export default function Tier3D({ areas, people, showBays = false, showSpots = false, showCameras = false, shut = NONE, incidents = NONE, now = 0, hotspots, preview, picked, onPick, onDoor, onSpot, tour, shot = 'back', docked = false, fill = false, quiet = false, label }: Props) {
+export default function Tier3D({ areas, people, showBays = false, showSpots = false, showCameras = false, shut = NONE, incidents = NONE, now = 0, hotspots, preview, picked, onPick, onDoor, onSpot, tour, couples = NONE, shot = 'back', docked = false, fill = false, quiet = false, label }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage>(null)
   const [failed, setFailed] = useState(false)
@@ -312,6 +354,7 @@ export default function Tier3D({ areas, people, showBays = false, showSpots = fa
     stage.current?.show(people, fill && !filled.current)
     if (people.some((p) => p?.length)) filled.current = fill
   }, [areas, closed, hotspots, people, fill])
+  useEffect(() => { stage.current?.couples(couples) }, [areas, closed, hotspots, couples])
   useEffect(() => { stage.current?.bays(showBays) }, [areas, closed, hotspots, showBays])
   useEffect(() => { stage.current?.spots(showSpots) }, [areas, closed, hotspots, showSpots])
   useEffect(() => { stage.current?.cameras(showCameras) }, [areas, closed, hotspots, showCameras])

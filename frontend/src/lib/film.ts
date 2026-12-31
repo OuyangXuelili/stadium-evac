@@ -10,7 +10,9 @@ import type { Shot } from './mp4'
 export const PAINTED = 'painted'
 export type Caption = { title: string; mode: string; source: string; now: number; end: number; left: number;
   /** Số người ở đúng chỗ sự cố, không còn trong hình nhưng cũng không ra được; hitText nói vì sao */
-  hit: number; hitText: string; people: number; limit?: number; seed: number }
+  hit: number; hitText: string; people: number; limit?: number; seed: number
+  /** Chiếu nhanh mấy lần, ghi lên hình để người xem biết */
+  rate: number; note?: string; warn?: boolean }
 
 const [W, H, HEAD, FOOT] = [1600, 900, 104, 92]
 const FPS = 30
@@ -56,8 +58,14 @@ export function startFilm(canvas: HTMLCanvasElement, told: () => Caption): () =>
     g.drawImage(canvas, (W - w) / 2, HEAD + (rh - h) / 2, w, h)
     g.restore()
     write(c.title, 32, 46, 30, ink, 700, 'left', 1080)
-    write(c.mode, 32, 82, 22, soft, 500)
+    write(c.mode + (c.note ? '.' : ''), 32, 82, 22, soft, 500)
+    const used = g.measureText(c.mode + '. ').width
+    if (c.note) write(c.note, 32 + used, 82, 22, c.warn ? bad : '#6d3fd1', 600)
     write(clock(at), W - 32, 48, 34, over ? bad : ink, 700, 'right')
+    if (c.rate !== 1) {
+      const wide = g.measureText(clock(c.end)).width
+      write(`Chiếu nhanh x${c.rate}`, W - 56 - wide, 46, 24, ink, 700, 'right')
+    }
     const lost = c.hit ? `${vi(c.hit)} người ${c.hitText}` : ''
     write([c.left ? `Còn ${vi(c.left)} trên ${vi(c.people)} người chưa ra` : lost ? 'Những người khác đã ra hết' : 'Mọi người đã ra hết', lost].filter(Boolean).join(', '),
       W - 32, 84, 22, lost ? bad : c.left ? soft : good, 500, 'right')

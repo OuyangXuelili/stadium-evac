@@ -10,7 +10,7 @@ const EVERY = 32
 export function usePlayer(end: number) {
   const [now, setNow] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [rate, setRate] = useState(10)
+  const [rate, setRate] = useState(2)
   useEffect(() => {
     if (!playing) return
     let last: number | undefined

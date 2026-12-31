@@ -35,7 +35,7 @@ export function PlayerBar({ player: { now, setNow, setPlaying, rate, setRate, ru
         }} />
     </div>
     <select aria-label="Tốc độ phát" value={rate} onChange={(e) => setRate(+e.target.value)}>
-      {[1, 5, 10, 20].map((r) => <option key={r} value={r}>{r === 1 ? 'Tốc độ thật' : `Nhanh ${r} lần`}</option>)}
+      {[1, 2, 5, 10, 20].map((r) => <option key={r} value={r}>{r === 1 ? 'Tốc độ thật' : `Nhanh ${r} lần`}</option>)}
     </select>
   </div>
 }
