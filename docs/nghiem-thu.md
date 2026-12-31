@@ -39,46 +39,46 @@ Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả củ
 
 | Kịch bản | Lối bậc | Hàng chờ liên tục | Đông nhất, người |
 |---|---|---|---|
-| KB-08, có xe lăn | Khu B, lối bậc 2 | 362 giây | 422 |
-| KB-08, có xe lăn | Khu B, lối bậc 1 | 356 giây | 438 |
-| KB-11, mở mọi lối | Khu B, lối bậc 2 | 362 giây | 423 |
-| KB-11, mở mọi lối | Khu B, lối bậc 1 | 359 giây | 441 |
-| KB-12, chặn lối 3 khu A | Khu VIP, lối bậc 2 | 616 giây | 650 |
-| KB-12, chặn lối 3 khu A | Khu A, lối bậc 3 | 532 giây | 427 |
-| KB-13, vật rơi | Khu A, lối bậc 3 | 415 giây | 526 |
-| KB-13, vật rơi | Khu B, lối bậc 2 | 363 giây | 423 |
-| KB-14, cháy | Khu A, lối bậc 3 | 432 giây | 548 |
-| KB-14, cháy | Khu B, lối bậc 2 | 362 giây | 423 |
+| KB-01, mở mọi lối | Khu B, lối bậc 2 | 362 giây | 423 |
+| KB-01, mở mọi lối | Khu B, lối bậc 1 | 359 giây | 441 |
+| KB-02, chặn lối 3 khu A | Khu VIP, lối bậc 2 | 616 giây | 650 |
+| KB-02, chặn lối 3 khu A | Khu A, lối bậc 3 | 532 giây | 427 |
+| KB-03, có xe lăn | Khu B, lối bậc 2 | 362 giây | 422 |
+| KB-03, có xe lăn | Khu B, lối bậc 1 | 356 giây | 438 |
+| KB-04, vật rơi | Khu A, lối bậc 3 | 415 giây | 526 |
+| KB-04, vật rơi | Khu B, lối bậc 2 | 363 giây | 423 |
+| KB-05, cháy | Khu A, lối bậc 3 | 432 giây | 548 |
+| KB-05, cháy | Khu B, lối bậc 2 | 362 giây | 423 |
 
 **Lõi cũ, khu A trên mặt bằng cũ 1.454 ghế, chỉ để đối chiếu:**
 
 <!--DIEMCHET-->
 | Kịch bản | Chỗ ùn | Hàng chờ liên tục | Đông nhất, người | Cho qua | Lặp lại, lượt |
 |---|---|---|---|---|---|
-| KB-11, mở 3 lối, tự đi | Lối bậc 3 | 523 giây | 570 | 1,3 người/giây | 2 trong 2 |
-| KB-11, mở 3 lối, tự đi | Lối bậc 2 | 433 giây | 464 | 1,3 người/giây | 2 trong 2 |
-| KB-11, mở 3 lối, tự đi | Lối bậc 1 | 194 giây | 148 | 1,3 người/giây | 2 trong 2 |
-| KB-11, mở 3 lối, theo phiếu | Lối bậc 3 | 412 giây | 493 | 1,2 người/giây | 65 trong 65 |
-| KB-11, mở 3 lối, theo phiếu | Lối bậc 2 | 387 giây | 410 | 1,3 người/giây | 65 trong 65 |
-| KB-11, mở 3 lối, theo phiếu | Lối bậc 1 | 367 giây | 380 | 1,3 người/giây | 65 trong 65 |
-| KB-12, chặn lối 1, tự đi | Lối bậc 2 | 628 giây | 688 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 1, tự đi | Lối bậc 3 | 515 giây | 575 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 1, tự đi | Lối bậc 1 | 76 giây | 142 | 0,0 người/giây | 1 trong 1 |
-| KB-12, chặn lối 1, theo phiếu | Lối bậc 2 | 628 giây | 688 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 1, theo phiếu | Lối bậc 3 | 515 giây | 575 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 1, theo phiếu | Lối bậc 1 | 76 giây | 142 | 0,0 người/giây | 1 trong 1 |
-| KB-12, chặn lối 2, tự đi | Lối bậc 3 | 698 giây | 798 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 2, tự đi | Lối bậc 1 | 437 giây | 440 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 2, tự đi | Lối bậc 2 | 76 giây | 327 | 0,0 người/giây | 1 trong 1 |
-| KB-12, chặn lối 2, theo phiếu | Lối bậc 3 | 648 giây | 656 | 1,2 người/giây | 1 trong 1 |
-| KB-12, chặn lối 2, theo phiếu | Lối bậc 1 | 526 giây | 452 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 2, theo phiếu | Lối bậc 2 | 512 giây | 369 | 0,0 người/giây | 1 trong 1 |
-| KB-12, chặn lối 3, tự đi | Lối bậc 2 | 1.017 giây | 1.051 | 1,2 người/giây | 1 trong 1 |
-| KB-12, chặn lối 3, tự đi | Lối bậc 3 | 126 giây | 442 | 0,0 người/giây | 1 trong 1 |
-| KB-12, chặn lối 3, tự đi | Lối bậc 1 | 191 giây | 140 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 3, theo phiếu | Lối bậc 2 | 800 giây | 841 | 1,2 người/giây | 1 trong 1 |
-| KB-12, chặn lối 3, theo phiếu | Lối bậc 1 | 370 giây | 359 | 1,3 người/giây | 1 trong 1 |
-| KB-12, chặn lối 3, theo phiếu | Lối bậc 3 | 109 giây | 441 | 0,0 người/giây | 1 trong 1 |
+| KB-01, mở 3 lối, tự đi | Lối bậc 3 | 523 giây | 570 | 1,3 người/giây | 2 trong 2 |
+| KB-01, mở 3 lối, tự đi | Lối bậc 2 | 433 giây | 464 | 1,3 người/giây | 2 trong 2 |
+| KB-01, mở 3 lối, tự đi | Lối bậc 1 | 194 giây | 148 | 1,3 người/giây | 2 trong 2 |
+| KB-01, mở 3 lối, theo phiếu | Lối bậc 3 | 412 giây | 493 | 1,2 người/giây | 65 trong 65 |
+| KB-01, mở 3 lối, theo phiếu | Lối bậc 2 | 387 giây | 410 | 1,3 người/giây | 65 trong 65 |
+| KB-01, mở 3 lối, theo phiếu | Lối bậc 1 | 367 giây | 380 | 1,3 người/giây | 65 trong 65 |
+| KB-02, chặn lối 1, tự đi | Lối bậc 2 | 628 giây | 688 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 1, tự đi | Lối bậc 3 | 515 giây | 575 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 1, tự đi | Lối bậc 1 | 76 giây | 142 | 0,0 người/giây | 1 trong 1 |
+| KB-02, chặn lối 1, theo phiếu | Lối bậc 2 | 628 giây | 688 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 1, theo phiếu | Lối bậc 3 | 515 giây | 575 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 1, theo phiếu | Lối bậc 1 | 76 giây | 142 | 0,0 người/giây | 1 trong 1 |
+| KB-02, chặn lối 2, tự đi | Lối bậc 3 | 698 giây | 798 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 2, tự đi | Lối bậc 1 | 437 giây | 440 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 2, tự đi | Lối bậc 2 | 76 giây | 327 | 0,0 người/giây | 1 trong 1 |
+| KB-02, chặn lối 2, theo phiếu | Lối bậc 3 | 648 giây | 656 | 1,2 người/giây | 1 trong 1 |
+| KB-02, chặn lối 2, theo phiếu | Lối bậc 1 | 526 giây | 452 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 2, theo phiếu | Lối bậc 2 | 512 giây | 369 | 0,0 người/giây | 1 trong 1 |
+| KB-02, chặn lối 3, tự đi | Lối bậc 2 | 1.017 giây | 1.051 | 1,2 người/giây | 1 trong 1 |
+| KB-02, chặn lối 3, tự đi | Lối bậc 3 | 126 giây | 442 | 0,0 người/giây | 1 trong 1 |
+| KB-02, chặn lối 3, tự đi | Lối bậc 1 | 191 giây | 140 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 3, theo phiếu | Lối bậc 2 | 800 giây | 841 | 1,2 người/giây | 1 trong 1 |
+| KB-02, chặn lối 3, theo phiếu | Lối bậc 1 | 370 giây | 359 | 1,3 người/giây | 1 trong 1 |
+| KB-02, chặn lối 3, theo phiếu | Lối bậc 3 | 109 giây | 441 | 0,0 người/giây | 1 trong 1 |
 <!--/DIEMCHET-->
 
 ## 3. Camera
@@ -115,11 +115,11 @@ Kịch bản có hai cách đi là khán giả tự đi và đi theo phiếu. Ch
 
 | Kịch bản | Người | Người cuối ra, 10 lượt | Khu A và khu B so với mốc 480 giây | Khu VIP so với mốc 360 giây, ước tính | Kết luận |
 |---|---|---|---|---|---|
-| KB-08, có xe lăn | 3.350 | 401 đến 414 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-11, mở mọi lối | 3.717 | 400 đến 433 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-12, chặn lối 3 khu A | 3.717 | 582 đến 746 giây | Quá ở 10 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-13, vật rơi ở khu A | 3.717 | 440 đến 505 giây, còn 16 đến 20 người ở chỗ sự cố | Quá ở 1 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-14, cháy ở khu A | 3.717 | 462 đến 632 giây, còn 21 đến 29 người ở chỗ sự cố | Quá ở 5 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-01, mở mọi lối | 3.717 | 400 đến 433 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-02, chặn lối 3 khu A | 3.717 | 582 đến 746 giây | Quá ở 10 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-03, có xe lăn | 3.350 | 401 đến 414 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-04, vật rơi ở khu A | 3.717 | 440 đến 505 giây, còn 16 đến 20 người ở chỗ sự cố | Quá ở 1 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-05, cháy ở khu A | 3.717 | 462 đến 632 giây, còn 21 đến 29 người ở chỗ sự cố | Quá ở 5 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
 
 ### Số của lõi cũ, chỉ để đối chiếu
 
@@ -128,17 +128,17 @@ Từ đây tới hết trang là khu A chạy riêng trên mặt bằng cũ 1.45
 <!--KETQUA-->
 | Kịch bản | Người | Lượt | Thời gian ra hết | Thời gian nghiệm thu | Kết luận |
 |---|---|---|---|---|---|
-| KB-11, mở 3 lối, tự đi | 1.454 | 2 | 558 đến 574 giây | chưa đủ lượt | **Không đạt** |
-| KB-11, mở 3 lối, theo phiếu | 1.454 | 65 | 444 đến 479 giây | 479 giây | **Đạt, có việc cần xem lại** |
-| KB-12, chặn lối 1, tự đi | 1.454 | 1 | 673 giây | chưa đủ lượt | **Không đạt** |
-| KB-12, chặn lối 1, theo phiếu | 1.454 | 1 | 673 giây | chưa đủ lượt | **Không đạt** |
-| KB-12, chặn lối 2, tự đi | 1.454 | 1 | 750 giây | chưa đủ lượt | **Không đạt** |
-| KB-12, chặn lối 2, theo phiếu | 1.454 | 1 | 696 giây | chưa đủ lượt | **Không đạt** |
-| KB-12, chặn lối 3, tự đi | 1.454 | 1 | 1.082 giây | chưa đủ lượt | **Không đạt** |
-| KB-12, chặn lối 3, theo phiếu | 1.454 | 1 | 845 giây | chưa đủ lượt | **Không đạt** |
+| KB-01, mở 3 lối, tự đi | 1.454 | 2 | 558 đến 574 giây | chưa đủ lượt | **Không đạt** |
+| KB-01, mở 3 lối, theo phiếu | 1.454 | 65 | 444 đến 479 giây | 479 giây | **Đạt, có việc cần xem lại** |
+| KB-02, chặn lối 1, tự đi | 1.454 | 1 | 673 giây | chưa đủ lượt | **Không đạt** |
+| KB-02, chặn lối 1, theo phiếu | 1.454 | 1 | 673 giây | chưa đủ lượt | **Không đạt** |
+| KB-02, chặn lối 2, tự đi | 1.454 | 1 | 750 giây | chưa đủ lượt | **Không đạt** |
+| KB-02, chặn lối 2, theo phiếu | 1.454 | 1 | 696 giây | chưa đủ lượt | **Không đạt** |
+| KB-02, chặn lối 3, tự đi | 1.454 | 1 | 1.082 giây | chưa đủ lượt | **Không đạt** |
+| KB-02, chặn lối 3, theo phiếu | 1.454 | 1 | 845 giây | chưa đủ lượt | **Không đạt** |
 | Trận vắng, chặn lối 2, tự đi | 153 | 40 | 131 đến 189 giây | 221 giây | **Đạt, có việc cần xem lại** |
 
-KB-11 theo phiếu đạt rất sát: lượt lâu nhất chỉ thấp hơn mốc 1,5 giây. Mô hình chưa tính việc leo bậc lên hành lang, nên chưa nên coi mức kín ghế là còn dư thời gian.
+KB-01 theo phiếu đạt rất sát: lượt lâu nhất chỉ thấp hơn mốc 1,5 giây. Mô hình chưa tính việc leo bậc lên hành lang, nên chưa nên coi mức kín ghế là còn dư thời gian.
 
 Mọi số trong mục này chạy trước khi tách lõi ngày 23/12. Lõi mới cho quỹ đạo trùng từng điểm ở 9 lượt thử không có sự cố, nhưng web vẫn ghi các lượt cũ là lõi cũ và không cho trộn với lượt mới.
 

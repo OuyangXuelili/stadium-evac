@@ -269,7 +269,7 @@ def full(stand: Stand) -> list[dict]:
 
 
 def mix(stand: Stand, counts: dict[str, int], fill: bool = False, classes: list[str] | None = None, seed: int = 1) -> list[dict]:
-    """Đúng số người từng nhóm như đã đặt (KB-05, KB-08, KB-10). fill: các ghế còn lại chia theo tỷ lệ bốn nhóm tuổi.
+    """Đúng số người từng nhóm như đã đặt (chia nhóm tuổi, xe lăn, người cần đi kèm). fill: các ghế còn lại chia theo tỷ lệ bốn nhóm tuổi.
     Trẻ em, người cần đi kèm và người dùng xe lăn được xếp cạnh một người lớn; người lớn đó tính trong số người lớn."""
     if set(counts) - set(GROUPS) or any(n < 0 for n in counts.values()):
         bad("Nhóm người không đúng hoặc số người âm")

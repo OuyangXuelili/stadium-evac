@@ -2,7 +2,23 @@
 
 Cập nhật 30/12/2026. Trung bình được tính từ số đã lưu của từng lượt, chưa làm tròn.
 
-**Đang dùng:** lõi `9843c9dc2b5f`, mặt bằng 3.717 ghế (khu A 1.560, khu VIP 951, khu B 1.206), năm kịch bản KB-08, KB-11, KB-12, KB-13, KB-14. Số để trích nằm ở phần [Kiểm chứng độc lập](#kiểm-chứng-độc-lập) và [mục 8](#8-năm-kịch-bản-trên-cả-khán-đài). Chỗ nào ghi "lõi cũ" hoặc "mặt bằng cũ" thì chỉ để đối chiếu, không trích làm kết quả.
+**Đang dùng:** lõi `9843c9dc2b5f`, mặt bằng 3.717 ghế (khu A 1.560, khu VIP 951, khu B 1.206), năm kịch bản KB-01 đến KB-05. Số để trích nằm ở phần [Kiểm chứng độc lập](#kiểm-chứng-độc-lập) và [mục 8](#8-năm-kịch-bản-trên-cả-khán-đài). Chỗ nào ghi "lõi cũ" hoặc "mặt bằng cũ" thì chỉ để đối chiếu, không trích làm kết quả.
+
+## Tên kịch bản
+
+Đánh số lại ngày 31/12/2026. Lượt chạy, video và tài liệu trước ngày này còn ghi mã cũ. Nội dung và kết quả không đổi.
+
+| Tên mới | Mã cũ | Nội dung |
+|---|---|---|
+| KB-01 | KB-11 | Mở mọi lối |
+| KB-02 | KB-12 | Chặn một lối |
+| KB-03 | KB-08 | Có người dùng xe lăn |
+| KB-04 | KB-13 | Có vật rơi |
+| KB-05 | KB-14 | Có cháy |
+| Thí nghiệm 1 đến 4 | KB-01 đến KB-04 | So với thí nghiệm ESPRIT arena |
+| Không đánh số | KB-05, KB-06, KB-07, KB-10 | Chia nhóm tuổi, đóng một cánh cửa, ghép cả tầng, người cần đi kèm |
+
+Các hình trong `docs/hinh` vẽ trước ngày này nên còn ghi mã cũ.
 
 ## 1. So với thực nghiệm
 
@@ -10,7 +26,7 @@ Thí nghiệm ở ESPRIT arena (Đức) có 300 người rời khán đài qua c
 
 Số đang dùng là bảng 10 lượt ở phần Kiểm chứng độc lập. Bảng ngay dưới đây chạy ngày 22/12 với **thông số cũ** (đi 1,2 m/s, trên bậc bằng một nửa), giữ lại để đối chiếu. Mỗi seed là một lượt, với tốc độ và lúc đứng dậy riêng của từng người:
 
-| Seed | Mặt bằng cũ (giây) | Mặt bằng ESPRIT, KB-01 (giây) | KB-01 so với TU21 | KB-01 so với TU25 |
+| Seed | Mặt bằng cũ (giây) | Mặt bằng ESPRIT, thí nghiệm 1 (giây) | Thí nghiệm 1 so với TU21 | Thí nghiệm 1 so với TU25 |
 |---|---|---|---|---|
 | 1 | 186 | 194,8 | +4% | +9% |
 | 2 | 188 | 195,8 | +4% | +9% |
@@ -26,30 +42,30 @@ Chạy lại trong thư mục `backend`:
     uv run python -m scripts.validate
     uv run python -m scripts.validate_esprit
 
-Nhóm đã chỉnh bán kính người và khoảng cách với người phía trước cho khớp mốc 185 giây trong [luận văn Lund, trang 44](https://lup.lub.lu.se/student-papers/record/9159312/file/9159313.pdf#page=44). Mốc đó lấy từ chính thí nghiệm này, nên KB-01 chỉ cho thấy mô hình lặp lại được một ca đã biết trước. Lệnh `validate` vẫn so với 185 giây, còn `validate_esprit` so với 188 và 179 giây.
+Nhóm đã chỉnh bán kính người và khoảng cách với người phía trước cho khớp mốc 185 giây trong [luận văn Lund, trang 44](https://lup.lub.lu.se/student-papers/record/9159312/file/9159313.pdf#page=44). Mốc đó lấy từ chính thí nghiệm này, nên thí nghiệm 1 chỉ cho thấy mô hình lặp lại được một ca đã biết trước. Lệnh `validate` vẫn so với 185 giây, còn `validate_esprit` so với 188 và 179 giây.
 
 ### Kiểm chứng độc lập
 
 Ngày 24/12 nhóm đổi mặt bằng và tốc độ. Bảng dưới là 40 lượt chạy lại ngày 30/12 bằng lõi `9843c9dc2b5f`, mỗi ca 10 lượt. Người đi 1,05 ± 0,23 m/s trên đường phẳng và 0,71 m/s khi xuống bậc, đều là số đo trên khán giả ở Canada ([Chin và cộng sự, trang 12](https://utoronto.scholaris.ca/bitstreams/ed80310d-0bfe-4a4e-a6a5-7a34ef143237/download#page=13), [SFPE Europe số 19, bảng 2](https://higherlogicdownload.s3.amazonaws.com/SFPE/93e7d31c-6432-4991-b440-97a413556197/UploadedImages/SFPE_Europe_Digital/Issue19/ANTHROPOMETRIC_DATA_AND_MOVE.pdf#page=4)). Không ai bị kẹt.
 
-**KB-02, 03, 04 không còn là kiểm chứng độc lập**, vì nhóm đã xem kết quả ba ca này trước khi chọn bộ tốc độ. Muốn kiểm chứng độc lập thì phải tìm một thí nghiệm khác chưa dùng.
+**Thí nghiệm 2, 3, 4 không còn là kiểm chứng độc lập**, vì nhóm đã xem kết quả ba ca này trước khi chọn bộ tốc độ. Muốn kiểm chứng độc lập thì phải tìm một thí nghiệm khác chưa dùng.
 
 <!--DOICHIEU-->
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
 |---|---|---|---|---|---|---|---|
-| KB-01 | 300 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
-| KB-02 | 150 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
-| KB-03 | 100 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
-| KB-04 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
+| Thí nghiệm 1 | 300 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
+| Thí nghiệm 2 | 150 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
+| Thí nghiệm 3 | 100 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
+| Thí nghiệm 4 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
 <!--/DOICHIEU-->
 
-- **KB-01 đạt nhưng sát ngưỡng:** trung bình chậm hơn TU25 9,4%, ngưỡng là 10%. Riêng lượt chậm nhất đã chậm hơn TU25 11,0%.
-- KB-02 và KB-03 ra nhanh hơn thực tế. Vậy khi khán đài vắng, mô hình có thể cho thời gian ngắn hơn thực tế.
-- Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Nhập đúng tốc độ đó thì KB-02, 03, 04 nhanh hơn thực tế 13,9 đến 17,3%, không đạt (đo bằng lõi cũ, chưa chạy lại). Vậy tổng thời gian khớp được một phần là do các sai lệch bù cho nhau.
+- **Thí nghiệm 1 đạt nhưng sát ngưỡng:** trung bình chậm hơn TU25 9,4%, ngưỡng là 10%. Riêng lượt chậm nhất đã chậm hơn TU25 11,0%.
+- Thí nghiệm 2 và 3 ra nhanh hơn thực tế. Vậy khi khán đài vắng, mô hình có thể cho thời gian ngắn hơn thực tế.
+- Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Nhập đúng tốc độ đó thì thí nghiệm 2, 3, 4 nhanh hơn thực tế 13,9 đến 17,3%, không đạt (đo bằng lõi cũ, chưa chạy lại). Vậy tổng thời gian khớp được một phần là do các sai lệch bù cho nhau.
 
-- **40 lượt này chạy trên máy đám mây.** Laptop của nhóm chạy lại seed 1 ra hơi khác: KB-02 102,5 so với 104,25 giây, KB-03 75,5 so với 75,0, KB-04 67,25 so với 67,0. Cả hai máy đều trong ngưỡng 10%, nhưng không trộn số của hai máy trong một bảng. KB-01 chưa chạy lại trên laptop.
+- **40 lượt này chạy trên máy đám mây.** Laptop của nhóm chạy lại seed 1 ra hơi khác: thí nghiệm 2 102,5 so với 104,25 giây, thí nghiệm 3 75,5 so với 75,0, thí nghiệm 4 67,25 so với 67,0. Cả hai máy đều trong ngưỡng 10%, nhưng không trộn số của hai máy trong một bảng. Thí nghiệm 1 chưa chạy lại trên laptop.
 
-![Mô phỏng so với thực tế, KB-01 đến KB-04](hinh/so-voi-thuc-te.png)
+![Mô phỏng so với thực tế, thí nghiệm 1 đến 4](hinh/so-voi-thuc-te.png)
 
 Hình vẽ từ số của lõi cũ, khác bảng trên không quá 1 giây ở mỗi ca.
 
@@ -58,25 +74,25 @@ Phiên bản lõi mô phỏng: `9843c9dc2b5f`, 12 ký tự đầu của mã SHA-
 **Lõi cũ `21f017193be7`, kiểm ngày 29/12, giữ lại để biết đã sửa gì:**
 
 - **Lõi này sửa hai lỗi.** Vài người chèn nhau ở miệng hàng ghế đứng yên mãi thì nay nhường từng người một. Người bị ép qua mép tường thì được giữ lại sát tường, trước đây JuPedSim dừng cả lượt. Ngoài ra, người ở khối ghế không nối sang khối bên thì xuống hầm của mình rồi đi hành lang.
-- 40 lượt KB-01 đến KB-04 chạy lại từ đầu bằng lõi này: 40 trên 40 lượt ra đúng thời gian của lõi trước, `e7485201e00f`. Bốn ca này không gặp hai lỗi vừa sửa, nên đây chỉ cho thấy bản sửa không làm hỏng chỗ khác, không phải bằng chứng mới.
+- 40 lượt thí nghiệm 1 đến 4 chạy lại từ đầu bằng lõi này: 40 trên 40 lượt ra đúng thời gian của lõi trước, `e7485201e00f`. Bốn ca này không gặp hai lỗi vừa sửa, nên đây chỉ cho thấy bản sửa không làm hỏng chỗ khác, không phải bằng chứng mới.
 - Không lượt nào còn người kẹt.
-- Lượt từng còn 18 người kẹt (KB-12, chặn lối 3, tự đi, seed 7): đặt lại 18 người đúng thế đứng ở giây 990 rồi chạy tiếp, lõi `e7485201e00f` vẫn kẹt cả 18, lõi này ra hết. Chạy đủ 1.454 người bằng lõi này cũng không còn ai kẹt, ra hết ở giây 989,5. Mới thử trên một lượt này.
+- Lượt từng còn 18 người kẹt (KB-02, chặn lối 3, tự đi, seed 7): đặt lại 18 người đúng thế đứng ở giây 990 rồi chạy tiếp, lõi `e7485201e00f` vẫn kẹt cả 18, lõi này ra hết. Chạy đủ 1.454 người bằng lõi này cũng không còn ai kẹt, ra hết ở giây 989,5. Mới thử trên một lượt này.
 - Ca 300 người trên mặt bằng cũ (`scripts.validate`), 3 lượt: lệch từ nhanh hơn 1,5% đến chậm hơn 1,8% so với mốc 185 giây.
 - 299 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
 
-**KB-05 và KB-06, lõi cũ `e7485201e00f`, chạy ngày 27/12, mỗi ca 10 lượt, không ai kẹt.** Hai ca này không còn trong năm kịch bản đang dùng, giữ lại để đối chiếu:
+**Chia nhóm tuổi và đóng một cánh cửa, lõi cũ `e7485201e00f`, chạy ngày 27/12, mỗi ca 10 lượt, không ai kẹt.** Hai ca này không còn trong năm kịch bản đang dùng, giữ lại để đối chiếu:
 
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Mô hình so với thực tế | Trong 10% |
 |---|---|---|---|---|---|---|
-| KB-05, chia nhóm tuổi | 300 | không có | 206,9 | 204,2 đến 212,0 | chậm hơn KB-01 5,2% | không so được |
-| KB-06a, mở cả cửa (MU11) | 300 | 94 | 87,7 | 86,2 đến 89,5 | nhanh hơn 6,7% | Đạt |
-| KB-06a, đóng một cánh (MU16) | 300 | 138 | 126,4 | 122,8 đến 129,2 | nhanh hơn 8,4% | Đạt, 1 trên 10 lượt lệch quá 10% |
-| KB-06b, mở cả cửa (MU21) | 300 | 113 | 105,0 | 103,2 đến 107,5 | nhanh hơn 7,1% | Đạt |
-| KB-06b, đóng một cánh (MU24) | 300 | 143 | 129,2 | 125,5 đến 140,2 | nhanh hơn 9,7% | Đạt, sát ngưỡng, 6 trên 10 lượt lệch quá 10% |
+| Chia nhóm tuổi | 300 | không có | 206,9 | 204,2 đến 212,0 | chậm hơn thí nghiệm 1 5,2% | không so được |
+| Khán đài MU1, mở cả cửa (MU11) | 300 | 94 | 87,7 | 86,2 đến 89,5 | nhanh hơn 6,7% | Đạt |
+| Khán đài MU1, đóng một cánh (MU16) | 300 | 138 | 126,4 | 122,8 đến 129,2 | nhanh hơn 8,4% | Đạt, 1 trên 10 lượt lệch quá 10% |
+| Khán đài MU2, mở cả cửa (MU21) | 300 | 113 | 105,0 | 103,2 đến 107,5 | nhanh hơn 7,1% | Đạt |
+| Khán đài MU2, đóng một cánh (MU24) | 300 | 143 | 129,2 | 125,5 đến 140,2 | nhanh hơn 9,7% | Đạt, sát ngưỡng, 6 trên 10 lượt lệch quá 10% |
 
-- **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** KB-06a tăng 44% (thực tế 47%), KB-06b tăng 23% (thực tế 27%).
-- **Cả bốn ca KB-06 đều ra nhanh hơn thực tế.** Tin vào số này thì dễ tưởng là đủ thời gian, nên khi dùng phải cộng thêm phần dự phòng.
-- Nhóm không chỉnh thông số nào cho vừa KB-06. Nhưng bề rộng cửa (2,4 m, đóng một cánh còn 1,2 m) và số ghế mỗi hàng là giả định, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
+- **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** khán đài MU1 tăng 44% (thực tế 47%), MU2 tăng 23% (thực tế 27%).
+- **Cả bốn ca mở và đóng cánh cửa đều ra nhanh hơn thực tế.** Tin vào số này thì dễ tưởng là đủ thời gian, nên khi dùng phải cộng thêm phần dự phòng.
+- Nhóm không chỉnh thông số nào cho vừa các ca này. Nhưng bề rộng cửa (2,4 m, đóng một cánh còn 1,2 m) và số ghế mỗi hàng là giả định, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
 
 Chạy lại: `python -m scripts.validate_doors 10` trong thư mục `backend`.
 
@@ -185,7 +201,7 @@ Phép đo này chỉ cho biết bản 3D và phần mô phỏng khớp với m�
 ## 7. Chưa kiểm chứng
 
 - Bộ thông số hiện tại chưa được kiểm chứng độc lập, xem mục 1.
-- Ca đóng một cánh cửa (KB-06): tài liệu HERMES không ghi bề rộng cửa và số ghế mỗi hàng nên nhóm phải giả định, xem mục 1.
+- Ca đóng một cánh cửa: tài liệu HERMES không ghi bề rộng cửa và số ghế mỗi hàng nên nhóm phải giả định, xem mục 1.
 - Hai người đi cùng: khi đông, mô hình chưa giữ được họ đi sát nhau. Quy tắc đợi nhau là giả định, chưa có số đo.
   - Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m.
   - Bản sửa ngày 24/12 (lõi `e8ad712dc46f`) giảm được nhưng chưa hết. Khi khu phía Nam khán đài Đông kín ghế, 71 trên 303 cặp ở 3 lượt vẫn có lúc cách nhau quá 5 m.
@@ -207,64 +223,64 @@ Khi chặn lối 3, người đi trước thường ra tới lối bậc lúc ng
 
 ## 8. Năm kịch bản trên cả khán đài
 
-50 lượt chạy ngày 30/12/2026 bằng lõi `9843c9dc2b5f`, mỗi kịch bản 10 lượt, seed 1 đến 10. Ba khu chạy chung, kín 3.717 ghế, khán giả tự chọn lối. Riêng KB-08 có 3.350 người, gồm 16 người dùng xe lăn, vì hai khoang xe lăn chiếm chỗ ghế. Vị trí hai khoang do nhóm đề xuất.
+50 lượt chạy ngày 30/12/2026 bằng lõi `9843c9dc2b5f`, mỗi kịch bản 10 lượt, seed 1 đến 10. Ba khu chạy chung, kín 3.717 ghế, khán giả tự chọn lối. Riêng KB-03 có 3.350 người, gồm 16 người dùng xe lăn, vì hai khoang xe lăn chiếm chỗ ghế. Vị trí hai khoang do nhóm đề xuất.
 
 Thời gian tính tới lúc người cuối ra tới hành lang. Mốc của thiết kế là 480 giây với khu A và khu B. Khu VIP có mốc riêng 360 giây, tính tới hành lang ngoài, xem bảng thứ hai.
 
 | Kịch bản | Tình huống | Lượt tính giờ | Trung bình (giây) | Nhanh nhất | Chậm nhất | Lượt quá 480 giây | Còn lại vì sự cố (người) | Lượt có người kẹt |
 |---|---|---|---|---|---|---|---|---|
-| KB-08 | Có người dùng xe lăn | 9 | 407,6 | 401,2 | 414,0 | 0 trên 9 | không có sự cố | 1 (2 người) |
-| KB-11 | Mở mọi lối | 9 | 413,1 | 400,0 | 433,2 | 0 trên 9 | không có sự cố | 1 (2 người) |
-| KB-12 | Chặn lối 3 của khu A | 10 | 651,5 | 581,6 | 746,4 | 10 trên 10 | không có sự cố | 0 |
-| KB-13 | Vật rơi ở lối bậc 2 khu A, hàng 10 đến 12, giây 60 | 10 | 462,9 | 440,4 | 504,8 | 1 trên 10 | 16 đến 20 | 0 |
-| KB-14 | Cháy ở lối bậc 2 khu A, hàng 10 đến 12, giây 60 | 10 | 490,9 | 461,6 | 632,4 | 5 trên 10 | 21 đến 29 | 0 |
+| KB-01 | Mở mọi lối | 9 | 413,1 | 400,0 | 433,2 | 0 trên 9 | không có sự cố | 1 (2 người) |
+| KB-02 | Chặn lối 3 của khu A | 10 | 651,5 | 581,6 | 746,4 | 10 trên 10 | không có sự cố | 0 |
+| KB-03 | Có người dùng xe lăn | 9 | 407,6 | 401,2 | 414,0 | 0 trên 9 | không có sự cố | 1 (2 người) |
+| KB-04 | Vật rơi ở lối bậc 2 khu A, hàng 10 đến 12, giây 60 | 10 | 462,9 | 440,4 | 504,8 | 1 trên 10 | 16 đến 20 | 0 |
+| KB-05 | Cháy ở lối bậc 2 khu A, hàng 10 đến 12, giây 60 | 10 | 490,9 | 461,6 | 632,4 | 5 trên 10 | 21 đến 29 | 0 |
 
-Hai lượt còn người kẹt (seed 5 của KB-08 và KB-11) không tính vào trung bình, nhanh nhất và chậm nhất. Ở KB-13 và KB-14, giờ người cuối ra không gồm những người còn lại vì sự cố.
+Hai lượt còn người kẹt (seed 5 của KB-01 và KB-03) không tính vào trung bình, nhanh nhất và chậm nhất. Ở KB-04 và KB-05, giờ người cuối ra không gồm những người còn lại vì sự cố.
 
 **Từng khu, trung bình (nhanh nhất đến chậm nhất), giây:**
 
 | Kịch bản | Khu A | Khu B | Khu VIP, tới chân cầu thang | Khu VIP, ước tính tới hành lang ngoài |
 |---|---|---|---|---|
-| KB-08 | 340,0 (336,4 đến 346,4) | 407,6 (401,2 đến 414,0) | 396,8 (383,6 đến 404,8) | 446,9 (428,0 đến 468,8) |
-| KB-11 | 396,8 (386,0 đến 421,2) | 409,6 (397,6 đến 433,2) | 391,8 (381,2 đến 401,6) | 475,8 (443,6 đến 486,8) |
-| KB-12 | 650,7 (581,6 đến 746,4) | 434,0 (405,6 đến 617,6) | 583,1 (484,8 đến 686,0) | 644,7 (585,7 đến 755,2) |
-| KB-13 | 462,9 (440,4 đến 504,8) | 412,8 (397,2 đến 469,2) | 422,2 (356,0 đến 459,2) | 479,2 (442,0 đến 516,0) |
-| KB-14 | 477,0 (461,6 đến 493,6) | 428,3 (396,8 đến 632,4) | 420,7 (362,0 đến 482,0) | 480,8 (452,3 đến 506,8) |
+| KB-01 | 396,8 (386,0 đến 421,2) | 409,6 (397,6 đến 433,2) | 391,8 (381,2 đến 401,6) | 475,8 (443,6 đến 486,8) |
+| KB-02 | 650,7 (581,6 đến 746,4) | 434,0 (405,6 đến 617,6) | 583,1 (484,8 đến 686,0) | 644,7 (585,7 đến 755,2) |
+| KB-03 | 340,0 (336,4 đến 346,4) | 407,6 (401,2 đến 414,0) | 396,8 (383,6 đến 404,8) | 446,9 (428,0 đến 468,8) |
+| KB-04 | 462,9 (440,4 đến 504,8) | 412,8 (397,2 đến 469,2) | 422,2 (356,0 đến 459,2) | 479,2 (442,0 đến 516,0) |
+| KB-05 | 477,0 (461,6 đến 493,6) | 428,3 (396,8 đến 632,4) | 420,7 (362,0 đến 482,0) | 480,8 (452,3 đến 506,8) |
 
 - **Chưa kịch bản nào đạt cho cả khán đài**, vì khu VIP ước tính quá mốc 360 giây ở cả 50 lượt. Ước tính này lấy tốc độ riêng của từng người, chưa tính chỗ đông trên đoạn từ chân cầu thang tới hành lang ngoài.
-- **Khu A và khu B kịp mốc 480 giây ở mọi lượt tính giờ của KB-08 và KB-11.**
-- **KB-12:** kín ghế mà mất lối 3 của khu A thì cả 10 lượt đều quá mốc.
-- **KB-13 và KB-14 còn người không ra được** vì chỗ bị chặn cắt đường của họ. Đây là kết quả của sự cố, đếm riêng với người kẹt.
+- **Khu A và khu B kịp mốc 480 giây ở mọi lượt tính giờ của KB-01 và KB-03.**
+- **KB-02:** kín ghế mà mất lối 3 của khu A thì cả 10 lượt đều quá mốc.
+- **KB-04 và KB-05 còn người không ra được** vì chỗ bị chặn cắt đường của họ. Đây là kết quả của sự cố, đếm riêng với người kẹt.
 - **Hai lượt còn người kẹt là lỗi mô hình, không phải do đông.** Trong hàng ghế, một người muốn ra lối bậc gặp một người vừa đổi ý đi sang khu bên. Hai người đẩy nhau và trôi dọc hàng ghế khoảng 2,5 cm mỗi giây tới lúc chương trình dừng. Quy tắc nhường đường ở [`passing.py`](../backend/evac/movement/passing.py) không bật, vì nó đo hướng thẳng từ chỗ đứng tới cuối lối bậc, xuyên qua các hàng ghế, nên không nhận ra hai người đang đi ngược chiều. Chưa sửa vì lõi đang khóa.
-- **Lỗi này có thể làm vài lượt khác ra lâu hơn.** Rà phim của 50 lượt, 14 lượt có hai người ép sát nhau trong hàng ghế từ 40 giây trở lên, gồm cả hai lượt kẹt. Bốn lượt có khu ra muộn bất thường khớp với cảnh này: KB-12 seed 9 (khu B 617,6 giây), KB-13 seed 4 (khu A 504,8), KB-13 seed 9 (khu B 469,2), KB-14 seed 9 (khu B 632,4). Vì vậy số chậm nhất của KB-13 và KB-14 có thể cao hơn mức đúng. Các lượt này vẫn được tính vào bảng, không bỏ lượt nào cho đẹp số.
+- **Lỗi này có thể làm vài lượt khác ra lâu hơn.** Rà phim của 50 lượt, 14 lượt có hai người ép sát nhau trong hàng ghế từ 40 giây trở lên, gồm cả hai lượt kẹt. Bốn lượt có khu ra muộn bất thường khớp với cảnh này: KB-02 seed 9 (khu B 617,6 giây), KB-04 seed 4 (khu A 504,8), KB-04 seed 9 (khu B 469,2), KB-05 seed 9 (khu B 632,4). Vì vậy số chậm nhất của KB-04 và KB-05 có thể cao hơn mức đúng. Các lượt này vẫn được tính vào bảng, không bỏ lượt nào cho đẹp số.
 - Các kịch bản này không có số đo thực tế để so, nên chưa biết lệch bao nhiêu phần trăm.
 
 Xem và chạy lại: `python -m scripts.five_wide` trong thư mục `backend`.
 
 ## 9. Số của lõi cũ và mặt bằng cũ, chỉ để đối chiếu
 
-**Không trích các số trong mục này làm kết quả.** Các ca chạy từ đêm 26/12/2026 bằng lõi cũ `e7485201e00f`, seed 1 đến 10, trên mặt bằng cũ 3.621 ghế. KB-07 và KB-10 không còn trong năm kịch bản đang dùng. Trừ ca ghi khác, khu A kín 1.454 ghế và chạy riêng. Thời gian tính tới lúc người cuối ra tới hành lang, mốc của thiết kế là 480 giây. Bảng chỉ ghi ca đã đủ 10 lượt. Lượt còn người kẹt được ghi riêng, không tính vào trung bình, nhanh nhất và chậm nhất.
+**Không trích các số trong mục này làm kết quả.** Các ca chạy từ đêm 26/12/2026 bằng lõi cũ `e7485201e00f`, seed 1 đến 10, trên mặt bằng cũ 3.621 ghế. Ca ghép cả tầng và ca người cần đi kèm không còn trong năm kịch bản đang dùng. Trừ ca ghi khác, khu A kín 1.454 ghế và chạy riêng. Thời gian tính tới lúc người cuối ra tới hành lang, mốc của thiết kế là 480 giây. Bảng chỉ ghi ca đã đủ 10 lượt. Lượt còn người kẹt được ghi riêng, không tính vào trung bình, nhanh nhất và chậm nhất.
 
 <!--KQ-->
 | Ca | Người | Lượt | Trung bình (giây) | Nhanh nhất | Chậm nhất | Lượt quá 480 giây | Lượt còn người kẹt | Cặp tách quá 5 m |
 |---|---|---|---|---|---|---|---|---|
-| KB-07, khu VIP | 951 | 10 | 289,4 | 285,0 | 293,2 | 0 trên 10 | 0 | không đo |
-| KB-07, khu B | 1.216 | 10 | 488,6 | 474,5 | 506,2 | 9 trên 10 | 0 | không đo |
-| KB-07, cả tầng cùng ra | 3.621 | 10 | 503,9 | 495,5 | 530,8 | 10 trên 10 | 0 | không đo |
-| KB-08, xe lăn | 1.170 | 10 | 428,7 | 419,8 | 435,0 | 0 trên 10 | 0 | 0,7 trên 81 (0 đến 2) |
-| KB-10, 7 người cần đi kèm | 1.454 | 10 | 492,4 | 481,2 | 503,0 | 10 trên 10 | 0 | 2,3 trên 94 (0 đến 4) |
-| KB-10, 14 người | 1.454 | 10 | 487,4 | 481,0 | 497,5 | 10 trên 10 | 0 | 2,7 trên 100 (1 đến 5) |
-| KB-10, 35 người | 1.454 | 10 | 493,4 | 480,5 | 505,0 | 10 trên 10 | 0 | 2,1 trên 120 (0 đến 4) |
-| KB-11, mở 3 lối, tự đi | 1.454 | 10 | 494,0 | 479,2 | 516,8 | 9 trên 10 | 0 | 1,9 trên 101 (0 đến 4) |
-| KB-11, mở 3 lối, theo phiếu | 1.454 | 10 | 401,3 | 390,0 | 413,5 | 0 trên 10 | 0 | 5,1 trên 101 (3 đến 8) |
-| KB-12, chặn lối 1, tự đi và theo phiếu | 1.454 | 10 | 584,3 | 574,8 | 591,5 | 10 trên 10 | 0 | 2,7 trên 101 (1 đến 5) |
-| KB-12, chặn lối 2, tự đi | 1.454 | 10 | 660,1 | 649,2 | 672,5 | 10 trên 10 | 0 | 8,0 trên 101 (3 đến 12) |
-| KB-12, chặn lối 2, theo phiếu | 1.454 | 10 | 618,9 | 591,8 | 690,5 | 10 trên 10 | 0 | 15,5 trên 101 (8 đến 20) |
-| KB-12, chặn lối 3, tự đi | 1.454 | 10 | 962,2 | 913,5 | 1.012,8 | 9 trên 9 | 1 (18 người) | 24,5 trên 101 (17 đến 31) |
-| KB-12, chặn lối 3, theo phiếu | 1.454 | 10 | 769,7 | 727,5 | 849,5 | 10 trên 10 | 0 | 17,4 trên 101 (13 đến 21) |
+| Từng khu chạy riêng, khu VIP | 951 | 10 | 289,4 | 285,0 | 293,2 | 0 trên 10 | 0 | không đo |
+| Từng khu chạy riêng, khu B | 1.216 | 10 | 488,6 | 474,5 | 506,2 | 9 trên 10 | 0 | không đo |
+| Cả tầng cùng ra | 3.621 | 10 | 503,9 | 495,5 | 530,8 | 10 trên 10 | 0 | không đo |
+| KB-03, xe lăn | 1.170 | 10 | 428,7 | 419,8 | 435,0 | 0 trên 10 | 0 | 0,7 trên 81 (0 đến 2) |
+| 7 người cần đi kèm | 1.454 | 10 | 492,4 | 481,2 | 503,0 | 10 trên 10 | 0 | 2,3 trên 94 (0 đến 4) |
+| 14 người cần đi kèm | 1.454 | 10 | 487,4 | 481,0 | 497,5 | 10 trên 10 | 0 | 2,7 trên 100 (1 đến 5) |
+| 35 người cần đi kèm | 1.454 | 10 | 493,4 | 480,5 | 505,0 | 10 trên 10 | 0 | 2,1 trên 120 (0 đến 4) |
+| KB-01, mở 3 lối, tự đi | 1.454 | 10 | 494,0 | 479,2 | 516,8 | 9 trên 10 | 0 | 1,9 trên 101 (0 đến 4) |
+| KB-01, mở 3 lối, theo phiếu | 1.454 | 10 | 401,3 | 390,0 | 413,5 | 0 trên 10 | 0 | 5,1 trên 101 (3 đến 8) |
+| KB-02, chặn lối 1, tự đi và theo phiếu | 1.454 | 10 | 584,3 | 574,8 | 591,5 | 10 trên 10 | 0 | 2,7 trên 101 (1 đến 5) |
+| KB-02, chặn lối 2, tự đi | 1.454 | 10 | 660,1 | 649,2 | 672,5 | 10 trên 10 | 0 | 8,0 trên 101 (3 đến 12) |
+| KB-02, chặn lối 2, theo phiếu | 1.454 | 10 | 618,9 | 591,8 | 690,5 | 10 trên 10 | 0 | 15,5 trên 101 (8 đến 20) |
+| KB-02, chặn lối 3, tự đi | 1.454 | 10 | 962,2 | 913,5 | 1.012,8 | 9 trên 9 | 1 (18 người) | 24,5 trên 101 (17 đến 31) |
+| KB-02, chặn lối 3, theo phiếu | 1.454 | 10 | 769,7 | 727,5 | 849,5 | 10 trên 10 | 0 | 17,4 trên 101 (13 đến 21) |
 <!--/KQ-->
 
-**KB-07, từng khu chạy riêng so với cả tầng cùng ra** (cùng seed 1 đến 10, không có khoang xe lăn, không ai kẹt):
+**Ghép cả tầng: từng khu chạy riêng so với cả tầng cùng ra** (cùng seed 1 đến 10, không có khoang xe lăn, không ai kẹt):
 
 | Khu | Người | Chạy riêng, trung bình (giây) | Cả tầng cùng ra, trung bình (giây) | Nhanh nhất đến chậm nhất khi cùng ra | Mốc (giây) | Lượt quá mốc, riêng và chung |
 |---|---|---|---|---|---|---|
@@ -272,14 +288,14 @@ Xem và chạy lại: `python -m scripts.five_wide` trong thư mục `backend`.
 | Khu VIP | 951 | 289,4 | 288,2 | 280,0 đến 291,6 | 360 | 0 và 0 trên 10 |
 | Khu B | 1.216 | 488,6 | 494,2 | 479,6 đến 506,8 | 480 | 9 và 9 trên 10 |
 
-- **KB-07: khu A và khu B quá mốc 480 giây ở 9 trên 10 lượt, chạy riêng hay chung đều vậy.** Khu VIP kịp mốc 360 giây ở cả 10 lượt. Khi cả tầng cùng ra, trung bình khu A lâu hơn 6,5 giây, khu B lâu hơn 5,6 giây. Nhưng chỉ 7 và 8 trên 10 lượt lâu hơn, nên chưa kết luận được là ra chung làm chậm. Không ai chuyển sang khu khác.
-- **KB-08: cả 16 người dùng xe lăn ra được lối không bậc ở cả 10 lượt.** Người dùng xe lăn cuối cùng ra trung bình ở giây 109,0, chậm nhất 133,6. Cả khu 1.170 người ra hết trước mốc 480 giây ở mọi lượt. Khu này ít người hơn vì hai khoang xe lăn (10 và 6 xe) chiếm chỗ ghế. Vị trí hai khoang do nhóm đề xuất, sân hiện chưa có.
-- **KB-10 chưa đạt tiêu chí "không ai tách khỏi người đi kèm".** Với 7, 14 và 35 người cần đi kèm, có 5, 4 và 6 trên 10 lượt xảy ra cảnh họ cách người đi cùng quá 5 m. Nhiều nhất là 3 người trong một lượt. Cả 30 lượt đều quá mốc 480 giây, trung bình 487 đến 493 giây, gần bằng KB-11 cùng số người (494 giây).
-- **Ba mức của KB-10 ra gần bằng nhau, nhưng chưa nói được là nhóm này không ảnh hưởng tới thời gian.** Chưa có số đo tốc độ trên bậc của họ nên mô hình lấy bằng người lớn. Trên đường phẳng, họ đi theo người chậm hơn trong cặp.
+- **Ghép cả tầng: khu A và khu B quá mốc 480 giây ở 9 trên 10 lượt, chạy riêng hay chung đều vậy.** Khu VIP kịp mốc 360 giây ở cả 10 lượt. Khi cả tầng cùng ra, trung bình khu A lâu hơn 6,5 giây, khu B lâu hơn 5,6 giây. Nhưng chỉ 7 và 8 trên 10 lượt lâu hơn, nên chưa kết luận được là ra chung làm chậm. Không ai chuyển sang khu khác.
+- **KB-03: cả 16 người dùng xe lăn ra được lối không bậc ở cả 10 lượt.** Người dùng xe lăn cuối cùng ra trung bình ở giây 109,0, chậm nhất 133,6. Cả khu 1.170 người ra hết trước mốc 480 giây ở mọi lượt. Khu này ít người hơn vì hai khoang xe lăn (10 và 6 xe) chiếm chỗ ghế. Vị trí hai khoang do nhóm đề xuất, sân hiện chưa có.
+- **Ca người cần đi kèm chưa đạt tiêu chí "không ai tách khỏi người đi kèm".** Với 7, 14 và 35 người cần đi kèm, có 5, 4 và 6 trên 10 lượt xảy ra cảnh họ cách người đi cùng quá 5 m. Nhiều nhất là 3 người trong một lượt. Cả 30 lượt đều quá mốc 480 giây, trung bình 487 đến 493 giây, gần bằng KB-01 cùng số người (494 giây).
+- **Ba mức người cần đi kèm ra gần bằng nhau, nhưng chưa nói được là nhóm này không ảnh hưởng tới thời gian.** Chưa có số đo tốc độ trên bậc của họ nên mô hình lấy bằng người lớn. Trên đường phẳng, họ đi theo người chậm hơn trong cặp.
 - Các ca này không có số đo thực tế để so, nên chưa biết lệch bao nhiêu phần trăm.
-- **KB-11: đi theo phiếu thì kịp mốc 480 giây ở cả 10 lượt, tự đi thì 9 trên 10 lượt quá mốc.** Phiếu nhanh hơn ở cả 10 cặp cùng seed, trung bình 92,7 giây.
-- **KB-12: kín ghế mà mất một lối thì cả 50 lượt đều không kịp mốc 480 giây**, kể cả khi đi theo phiếu. Khi chặn lối 1, phiếu giống hệt cách tự đi nên chỉ chạy một cách.
-- **KB-12, chặn lối 2: chưa nói được phiếu nhanh hơn.** Phiếu nhanh hơn ở 9 trên 10 cặp cùng seed, riêng seed 2 chậm hơn 41 giây (690,5 so với 649,2). Số cặp bị tách cũng nhiều hơn, 15,5 so với 8,0.
-- **KB-12, chặn lối 3: phiếu nhanh hơn ở cả 9 cặp so được**, trung bình 195,1 giây. Seed 7 không so vì cách tự đi còn người kẹt.
+- **KB-01: đi theo phiếu thì kịp mốc 480 giây ở cả 10 lượt, tự đi thì 9 trên 10 lượt quá mốc.** Phiếu nhanh hơn ở cả 10 cặp cùng seed, trung bình 92,7 giây.
+- **KB-02: kín ghế mà mất một lối thì cả 50 lượt đều không kịp mốc 480 giây**, kể cả khi đi theo phiếu. Khi chặn lối 1, phiếu giống hệt cách tự đi nên chỉ chạy một cách.
+- **KB-02, chặn lối 2: chưa nói được phiếu nhanh hơn.** Phiếu nhanh hơn ở 9 trên 10 cặp cùng seed, riêng seed 2 chậm hơn 41 giây (690,5 so với 649,2). Số cặp bị tách cũng nhiều hơn, 15,5 so với 8,0.
+- **KB-02, chặn lối 3: phiếu nhanh hơn ở cả 9 cặp so được**, trung bình 195,1 giây. Seed 7 không so vì cách tự đi còn người kẹt.
 - **Các cặp đi cùng vẫn bị tách, nhiều nhất khi chặn lối 3.** Bản sửa ngày 26/12 chỉ giảm được một phần, xem mục 7.
 - **Chặn lối 3, tự đi, seed 7: còn 18 người kẹt** ở hàng ghế cạnh lối bậc 2, chương trình dừng ở giây 1.069. Đây là lỗi của mô hình, không phải do đông. Ba người chèn nhau ở miệng hàng ghế rộng 0,55 m rồi đứng yên mãi, kể cả khi lối bậc đã vắng. Nhóm đã sửa lỗi này ngày 29/12. Chạy lại đúng lượt đó thì mọi người ra hết ở giây 989,5. Mới thử lại một lượt. Bảng trên vẫn là số của lõi `e7485201e00f`, trước khi sửa.

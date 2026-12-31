@@ -64,7 +64,7 @@ Hai người đi cùng nhau thì đứng dậy cùng lúc. Người đi trước
 | Khung hình cho web | gzip JSON `{fps, frames: [[[x, y, s]]]}` | `s`: 0 đang đi, 1 đứng chờ, 2 còn ngồi. Lấy một nửa số khung |
 | Số camera trực tiếp | `POST {"at": giây, "out": {"1": n}}` | Cộng dồn từ lúc báo động |
 
-**Kích thước, đo trên mặt bằng cũ 1.454 ghế:** lượt KB-11 seed 1 có 933.896 dòng quỹ đạo, 60 MB SQLite, còn 1,7 MB sau khi bớt khung và nén. Các mức khác ở [bảng đo](cau-hinh-may.md).
+**Kích thước, đo trên mặt bằng cũ 1.454 ghế:** lượt KB-01 seed 1 có 933.896 dòng quỹ đạo, 60 MB SQLite, còn 1,7 MB sau khi bớt khung và nén. Các mức khác ở [bảng đo](cau-hinh-may.md).
 
 ## Gói dữ liệu cho engine
 
@@ -163,26 +163,26 @@ Mặc định là không ưu tiên ai: mọi khán giả ra cùng lúc, đúng n
 | 1 | Người ở khu có cháy, và người khó đi lại cùng người đi kèm, ở mọi khu | Cứu hỏa London, Policy 120, mục 6.10 và 6.11; hướng dẫn của chính phủ Anh cho nơi tập trung đông người, trang 57 |
 | 2 | Tất cả những người còn lại, gồm cả khách VIP | Như trên |
 
-- Không hướng dẫn nào nhóm đã đọc cho khách VIP ra trước. Mức `vip` chỉ để chạy so sánh ở KB-14, và luôn đứng sau đợt 1 nếu dùng chung.
+- Không hướng dẫn nào nhóm đã đọc cho khách VIP ra trước. Mức `vip` chỉ để chạy so sánh ở KB-05, và luôn đứng sau đợt 1 nếu dùng chung.
 - Khu có cháy là khối ghế dùng chung lối bậc bị chặn. Nhóm suy ra từ "tầng có cháy" trong hướng dẫn cho nhà nhiều tầng; hướng dẫn không cho khoảng cách mét nào.
 - `head_start` là số giây đợt sau được báo chậm hơn. Chưa tìm được nguồn cho con số này nên không có giá trị mặc định: phải tự ghi và chạy thử nhiều mức.
 - Khu VIP có cửa riêng (`doors`) và thời hạn riêng (`time_limit`) theo hồ sơ thiết kế. Bảng nguồn từng số chưa đưa lên repo.
 
 ## Kịch bản nào dùng dữ liệu nào
 
-KB-08, KB-11, KB-12, KB-13 và KB-14 là [năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). KB-05, KB-06, KB-07 và KB-10 không chạy tiếp, phần mềm vẫn hỗ trợ.
+KB-01 đến KB-05 là [năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). Các ca chia nhóm tuổi, đóng một cánh cửa, ghép cả tầng và người cần đi kèm không chạy tiếp, phần mềm vẫn hỗ trợ.
 
 | Kịch bản | Khai ở đâu | Lõi hiện tại |
 |---|---|---|
-| KB-01 đến KB-04 | Script `validate`, `validate_esprit`, không qua database | Chạy được |
-| KB-05: nhóm tuổi | `POST /headcounts`, `source=mix`, `groups={"adult":159,"young":87,"older":36,"child":18}` | Chạy được |
-| KB-06: đóng một cánh | Kịch bản có `narrowed` | Chạy được |
-| KB-07: ghép cả tầng | `POST /product/tier/options`, ghép các khu cùng sân | Chạy được |
-| KB-08: xe lăn | `groups` có `wheelchair`, khu có `step_free` | Chạy được khi mặt bằng có khoang xe lăn (`bays`), số xe lấy theo số chỗ của khoang |
-| KB-10: người cần đi kèm | `groups={"assisted":37}`, `fill=true` | Chạy được |
-| KB-11, KB-12 | `source=full` hoặc file vé, `blocked` | Chạy được |
-| KB-13: cháy, vật rơi | Kịch bản có `incident`. Bật LED là cách đi `mode=led`, không phải dữ liệu kịch bản | Chạy được |
-| KB-14: ai ra trước | `priority` khi bấm chạy: không đặt, `[["nguy_hiem","khuyet_tat"]]`, hoặc `[["vip"]]` để so sánh | Chạy được, mỗi đợt sau được báo chậm hơn `head_start` giây |
+| Thí nghiệm 1 đến 4 | Script `validate`, `validate_esprit`, không qua database | Chạy được |
+| Chia nhóm tuổi | `POST /headcounts`, `source=mix`, `groups={"adult":159,"young":87,"older":36,"child":18}` | Chạy được |
+| Đóng một cánh cửa | Kịch bản có `narrowed` | Chạy được |
+| Ghép cả tầng | `POST /product/tier/options`, ghép các khu cùng sân | Chạy được |
+| KB-03: xe lăn | `groups` có `wheelchair`, khu có `step_free` | Chạy được khi mặt bằng có khoang xe lăn (`bays`), số xe lấy theo số chỗ của khoang |
+| Người cần đi kèm | `groups={"assisted":37}`, `fill=true` | Chạy được |
+| KB-01, KB-02 | `source=full` hoặc file vé, `blocked` | Chạy được |
+| KB-04, KB-05: vật rơi, cháy | Kịch bản có `incident`. Bật LED là cách đi `mode=led`, không phải dữ liệu kịch bản | Chạy được |
+| KB-05: cháy, so thứ tự ra | `priority` khi bấm chạy: không đặt, `[["nguy_hiem","khuyet_tat"]]`, hoặc `[["vip"]]` để so sánh | Chạy được, mỗi đợt sau được báo chậm hơn `head_start` giây |
 
 Kết quả mỗi lượt được tách theo nhóm người, khu, hạng vé và đợt ra. Khi có vật rơi, người bị trúng hoặc bị cô lập được đếm riêng, không coi là đã ra. Phương án có chia đợt không lẫn vào bảng so hai cách đi, web để ở mục "Ai ra trước".
 

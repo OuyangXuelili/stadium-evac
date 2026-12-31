@@ -78,9 +78,9 @@ def pack(client, key, order=None):  # noqa: F811
 def test_group_mix():
     stand = stand_from(tunnel_spec())
     classes = [r[1] for r in dataset.layout_of(db.StandVersion(spec=tunnel_spec()), AREAS)]
-    people = counting.mix(stand, {"adult": 20, "young": 10, "older": 5, "child": 4})  # KB-05
+    people = counting.mix(stand, {"adult": 20, "young": 10, "older": 5, "child": 4})  # chia nhóm tuổi
     assert counting.group_sizes(people) == {"adult": 20, "young": 10, "older": 5, "child": 4}
-    people = counting.mix(stand, {"assisted": 5, "wheelchair": 3}, True, classes)  # KB-10, KB-08
+    people = counting.mix(stand, {"assisted": 5, "wheelchair": 3}, True, classes)  # người cần đi kèm, xe lăn
     sizes, seat = counting.group_sizes(people), {p["seat"]: p for p in people}
     assert sizes["assisted"] == 5 and sizes["wheelchair"] == 3
     assert len(people) == classes.count("vip") + classes.count("standard") + 6
@@ -133,14 +133,14 @@ def test_partly_closed_door():
 
 
 @pytest.mark.parametrize("name,groups,extra,orders", [
-    ("KB-05", {"child": 6}, {}, [None]),
-    ("KB-06", {"child": 6}, {"narrowed": [{"door": "2", "width": 0.9}]}, [None]),
-    ("KB-08", {"wheelchair": 3}, {}, [None]),
-    ("KB-10", {"assisted": 5}, {}, [None]),
-    ("KB-11", {"assisted": 1}, {}, [None]),
-    ("KB-12", {"assisted": 1}, {"blocked": ["1"]}, [None]),
-    ("KB-13", {"assisted": 1}, {"incident": FIRE}, [None]),
-    ("KB-14", {"assisted": 3, "wheelchair": 2}, {"incident": FIRE},
+    ("Chia nhóm tuổi", {"child": 6}, {}, [None]),
+    ("Đóng một cánh cửa", {"child": 6}, {"narrowed": [{"door": "2", "width": 0.9}]}, [None]),
+    ("KB-03", {"wheelchair": 3}, {}, [None]),
+    ("Người cần đi kèm", {"assisted": 5}, {}, [None]),
+    ("KB-01", {"assisted": 1}, {}, [None]),
+    ("KB-02", {"assisted": 1}, {"blocked": ["1"]}, [None]),
+    ("KB-04", {"assisted": 1}, {"incident": FIRE}, [None]),
+    ("KB-05", {"assisted": 3, "wheelchair": 2}, {"incident": FIRE},
      [None, "vip", "nguy_hiem/khuyet_tat", "nguy_hiem/khuyet_tat,vip"]),
 ])
 def test_every_scenario_has_its_data(client, version, name, groups, extra, orders):  # noqa: F811
@@ -167,7 +167,7 @@ def test_every_scenario_has_its_data(client, version, name, groups, extra, order
 
 
 def test_order_reaches_the_engine(client, version):  # noqa: F811
-    """KB-14: dot sau duoc bao cham hon dung head_start giay, ca hai nguoi di cung nhau."""
+    """KB-05: dot sau duoc bao cham hon dung head_start giay, ca hai nguoi di cung nhau."""
     key = scenario(client, version, crowd(client, assisted=2)).json()["id"]
     run = f"scenarios/{key}/runs"
     order = {"order": [["vip"]], "head_start": 60}
@@ -298,7 +298,7 @@ def test_wheelchairs_come_from_the_tickets(client):  # noqa: F811
 
 
 def test_wheelchair_bay_runs_from_the_web(client, version):  # noqa: F811
-    """KB-08, KB-09: khoang xe lan chay chung voi khan gia; loi khong bac bi dong thi xe cho nhan vien tai khoang."""
+    """Khoang xe lan chay chung voi khan gia; loi khong bac bi dong thi xe cho nhan vien tai khoang."""
     made, before = add_version(Drawing(**bay_spec()).model_dump(mode="json"))
     try:
         head = crowd(client, assisted=1, child=2)

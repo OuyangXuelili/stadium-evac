@@ -1,10 +1,10 @@
-"""KB-05 (chia nhóm tuổi) và KB-06 (đóng một cánh cửa) ở ESPRIT arena: python -m scripts.validate_doors [số lượt] [ca...]
+"""Hai ca chia nhóm tuổi (tuoi) và đóng một cánh cửa (MU11, MU16, MU21, MU24) ở ESPRIT arena: python -m scripts.validate_doors [số lượt] [ca...]
 
-Thông số giữ nguyên như KB-01 đến KB-04, không chỉnh cho vừa ca nào. KB-05 không có số đo thật, chỉ để so với KB-01.
-KB-06 dựng theo Hình 2 và Hình 3 tài liệu HERMES (trang 8, 9): hai lối bậc ở hai bên cửa hầm; MU1 có thêm ba hàng ghế
+Thông số giữ nguyên như thí nghiệm 1 đến 4, không chỉnh cho vừa ca nào. Ca chia nhóm tuổi không có số đo thật, chỉ để so với thí nghiệm 1.
+Ca đóng cánh cửa dựng theo Hình 2 và Hình 3 tài liệu HERMES (trang 8, 9): hai lối bậc ở hai bên cửa hầm; MU1 có thêm ba hàng ghế
 phía dưới đi lên bằng lối bậc giữa, MU2 thì không mà có thêm ba hàng phía trên.
-Giả định vì tài liệu không ghi: cửa rộng 2,4 m như KB-01 và đóng một cánh thì còn một nửa; số ghế mỗi hàng lấy vừa đủ
-300 người; khoảng cách hàng và ghế như KB-01.
+Giả định vì tài liệu không ghi: cửa rộng 2,4 m như thí nghiệm 1 và đóng một cánh thì còn một nửa; số ghế mỗi hàng lấy vừa đủ
+300 người; khoảng cách hàng và ghế như thí nghiệm 1.
 """
 import sys
 import tempfile
@@ -84,7 +84,7 @@ def place_of(case: str, seed: int) -> Place:
 
 
 def ages(seed: int):
-    """Khán đài và khán giả KB-05: ngồi đúng 300 ghế của KB-01 cùng seed, chỉ khác là có nhóm tuổi."""
+    """Khán đài và khán giả ca chia nhóm tuổi: ngồi đúng 300 ghế của thí nghiệm 1 cùng seed, chỉ khác là có nhóm tuổi."""
     stand = esprit()
     keep = sorted(int(i) for i in np.random.default_rng(1000 + seed).choice(len(stand.seats), PEOPLE, replace=False))
     stand = replace(stand, seats=[stand.seats[i] for i in keep])
@@ -95,7 +95,7 @@ def trial(job):
     case, seed = job
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         out = Path(tmp) / "v.sqlite"
-        if case == "KB-05":
+        if case == "tuoi":
             stand, people = ages(seed)
             r = run(stand, ["1"], out, seed=seed, react=False, limit=600, stall=30, way="xuong", audience=people)
         else:
@@ -105,7 +105,7 @@ def trial(job):
 
 if __name__ == "__main__":
     repeats = int(sys.argv[1]) if len(sys.argv) > 1 else 3
-    cases = sys.argv[2:] or ["KB-05", *DOORS]
+    cases = sys.argv[2:] or ["tuoi", *DOORS]
     times, left = {c: [] for c in cases}, 0
     with ProcessPoolExecutor(1 if repeats > 3 else 2) as pool:
         for case, seed, r in pool.map(trial, [(c, s + 1) for c in cases for s in range(repeats)]):
@@ -119,7 +119,7 @@ if __name__ == "__main__":
             print(f"{spread}, thực tế {DOORS[case][2]}, lệch {off:+.1%} ->", "đạt" if abs(off) <= .1 else "KHÔNG ĐẠT")
         else:
             print(f"{spread}, không có số đo thật")
-    for name, a, b in (("KB-06a", "MU11", "MU16"), ("KB-06b", "MU21", "MU24")):
+    for name, a, b in (("Khán đài MU1", "MU11", "MU16"), ("Khán đài MU2", "MU21", "MU24")):
         if a in times and b in times:
             print(f"{name}: đóng một cánh lâu thêm {fmean(times[b]) / fmean(times[a]) - 1:+.0%}, thực tế {DOORS[b][2] / DOORS[a][2] - 1:+.0%}")
     print("Tổng số người kẹt:", left)

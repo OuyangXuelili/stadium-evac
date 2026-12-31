@@ -11,8 +11,10 @@ from evac.analysis.tier_view import area_at, to_local
 from scripts import load_stand
 from stands.spec import Drawing
 from runs.tier import closure_of, joined
+from workflow import Workflow
 
 from .test_api import client, engineer, wait  # noqa: F401
+from .test_five import desk
 from .test_wheelchair import bay_spec
 
 
@@ -60,6 +62,18 @@ def test_shut_exits_send_people_to_the_other_area(client, venue):  # noqa: F811
     assert sum(len(f[0]) for f in film["areas"].values()) == done["people"]
     middle = len(film["areas"]["A"]) // 2  # người khu A đã sang khu B thì chiếu ở khu B, bằng tọa độ của khu B
     assert len(film["areas"]["B"][middle]) > 0 and all(-2 <= x <= 18.5 for f in film["areas"]["B"] for x, *_ in f)  # hành lang nối dài 2 m tính cho khu gần hơn
+
+
+def test_new_label_keeps_the_input(client, venue):  # noqa: F811
+    """Đổi tên hiện ra bằng label: API trả tên mới, đầu vào vẫn khớp mã băm nên còn chạy thêm được."""
+    key = finish(client, venue, add(client, venue, name="KB-11, thử").json()["id"])["id"]
+    with desk() as w:
+        w = Workflow(w.s, w.actor, venue["headers"]["x-stand"])
+        option = w.s.get(Option, key)
+        option.request = option.request | {"label": "KB-01, thử"}
+        w.s.flush()
+        shown = w.tier_option(option)
+        assert shown["name"] == "KB-01, thử" and "label" not in shown and w.tier_job(option)["name"] == "KB-11, thử"
 
 
 def test_fallen_object_with_signs(client, venue):  # noqa: F811

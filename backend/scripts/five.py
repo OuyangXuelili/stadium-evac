@@ -30,7 +30,7 @@ from .library import order
 
 # Giả định, chưa có nguồn: giây xảy ra sự cố, bề rộng vùng cháy, số giây đợt sau được báo chậm hơn
 AT, FIRE_HALF, HEAD_START = 60, 1.0, 30.0
-CODES = {1: "KB-11", 2: "KB-12", 3: "KB-08", 4: "KB-13", 5: "KB-14"}
+CODES = {1: "KB-01", 2: "KB-02", 3: "KB-03", 4: "KB-04", 5: "KB-05"}
 FIRST = [["nguy_hiem", "khuyet_tat"]]  # khu có cháy và người khó đi lại ra trước, nguồn ở scenarios/situation.py
 
 
@@ -109,7 +109,7 @@ def prepare(w: Workflow, change: Change = Change()):
     """Tạo kịch bản còn thiếu. Trả (số, tên, kịch bản hoặc None, các cách chạy, lý do không tạo được)."""
     version, stand, found = plans(w, change)
     for number, name, extra, chairs, ways, why in found:
-        name = f"{CODES[number]}, {name[0].lower()}{name[1:]}"  # mã ở docs/kich-ban.md, hiện trên màn chiếu và video
+        name = f"{CODES[number]}, {name[0].lower()}{name[1:]}"  # tên cũ và mới ở docs/kiem-chung.md, hiện trên màn chiếu và video
         scenario = None
         if not why:
             try:

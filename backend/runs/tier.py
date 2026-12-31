@@ -276,7 +276,7 @@ class Tiers(Results):
             sheet = None
         clear = [d for d in done if d["remaining"] == 0 or d["incident"] and d["remaining"] == accounted(d["incident"])]
         spots = {a["code"]: combine([d["hotspots"][a["code"]] for d in done]) for a in request["tier"]["areas"]} if done else {}
-        return {"id": option.id, "created": option.created, "people": option.people, **{k: v for k, v in request.items() if k != "tier"},
+        return {"id": option.id, "created": option.created, "people": option.people, **{k: v for k, v in request.items() if k not in ("tier", "label")}, "name": title(request),
                 "areas": {a["code"]: _over([d["areas"][a["code"]] for d in done]) for a in request["tier"]["areas"]} if done else {},
                 "exits": {d: fmean(r["exits"][d] for r in done) for d in done[0]["exits"]} if done else {},
                 "stuck": len(done) - len(clear), "hotspots": spots,
@@ -297,6 +297,11 @@ class Tiers(Results):
         audit(self.s, self.actor, "cancel", key)
         self.s.flush()
         return self.tier_option(option)
+
+
+def title(request: dict) -> str:
+    """Tên hiện ra. Mã băm đầu vào tính cả name, nên phương án đã chạy được đổi tên bằng label, name giữ nguyên."""
+    return request.get("label") or request["name"]
 
 
 def film_of(run_id: str) -> Path:

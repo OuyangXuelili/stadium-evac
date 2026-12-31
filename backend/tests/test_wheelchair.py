@@ -54,7 +54,7 @@ def test_slow_wheelchairs_take_longer(stand, tmp_path):
 
 
 def test_shut_step_free_exit_keeps_chairs_waiting(stand, tmp_path):
-    """KB-09: loi khong bac bi dong thi xe lan cho nhan vien tai khoang, khong tinh la da ra."""
+    """Loi khong bac bi dong thi xe lan cho nhan vien tai khoang, khong tinh la da ra."""
     db, audience = tmp_path / "a.sqlite", by_share(stand, list(range(0, len(stand.seats), 3)))
     result = run(stand, ["2"], db, audience=audience)
     assert result.evacuated == len(audience) and "wheelchair" not in analyse(stand, db, ["2"])["groups"]

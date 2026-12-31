@@ -4,15 +4,15 @@
 
 **Cách trả lời:** mô phỏng từng người nhiều lần, rồi kết luận theo một quy tắc cố định.
 
-**Quy tắc được chốt khi nào:** tối 22/12/2026, và chốt **sau khi** đã xem 40 lượt của trận 153 người và vài lượt đầu của KB-11. Trong ngày, nhóm đổi quy tắc hai lần: bỏ cách dừng khi trung bình đổi dưới 1%, rồi đổi hệ số 1,6 và 59 lượt thành 2,4 và 65 lượt. Vì vậy 40 lượt đó chỉ là dữ liệu để chỉnh quy tắc, không phải bằng chứng độc lập rằng quy tắc đúng. Từ đây quy tắc giữ nguyên; nếu phải đổi thì ghi ngày, lý do và xét lại mọi kịch bản.
+**Quy tắc được chốt khi nào:** tối 22/12/2026, và chốt **sau khi** đã xem 40 lượt của trận 153 người và vài lượt đầu của KB-01. Trong ngày, nhóm đổi quy tắc hai lần: bỏ cách dừng khi trung bình đổi dưới 1%, rồi đổi hệ số 1,6 và 59 lượt thành 2,4 và 65 lượt. Vì vậy 40 lượt đó chỉ là dữ liệu để chỉnh quy tắc, không phải bằng chứng độc lập rằng quy tắc đúng. Từ đây quy tắc giữ nguyên; nếu phải đổi thì ghi ngày, lý do và xét lại mọi kịch bản.
 
 ## 1. Sáu bước
 
 | Bước | Trả lời câu gì | Cách làm | Đạt khi | Hiện trạng |
 |---|---|---|---|---|
 | 1. Kiểm tra code | Code có chạy đúng ý không | Bài thử tự động trong `backend/tests` | Tất cả đạt | Đạt |
-| 2. Chỉnh mô hình | Mô hình có tái hiện được một lượt thực nghiệm không | KB-01: 300 người, so với 188 và 179 giây | Mỗi lượt còn 0 người, trung bình lệch không quá 10% | Xem bảng dưới |
-| 3. Kiểm chứng độc lập | Mô hình có đúng với ca chưa dùng để chỉnh không | KB-02, 03, 04: 150, 100, 75 người, so với 107, 79, 64 giây. **Không chỉnh lại thông số** | Mỗi ca lệch không quá 10% | Trong ngưỡng 10%, nhưng **không còn độc lập** từ 24/12, xem bên dưới |
+| 2. Chỉnh mô hình | Mô hình có tái hiện được một lượt thực nghiệm không | Thí nghiệm 1: 300 người, so với 188 và 179 giây | Mỗi lượt còn 0 người, trung bình lệch không quá 10% | Xem bảng dưới |
+| 3. Kiểm chứng độc lập | Mô hình có đúng với ca chưa dùng để chỉnh không | Thí nghiệm 2, 3, 4: 150, 100, 75 người, so với 107, 79, 64 giây. **Không chỉnh lại thông số** | Mỗi ca lệch không quá 10% | Trong ngưỡng 10%, nhưng **không còn độc lập** từ 24/12, xem bên dưới |
 | 4. Chạy kịch bản | Khán đài này ra mất bao lâu | Hai cách đi, cùng bộ seed, từ 10 đến 65 lượt | Theo mục 3 | Xong 50 lượt tự đi của [năm kịch bản](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). Chưa đủ lượt theo phiếu |
 | 5. Thử độ nhạy | Kết luận có đổi khi giả định sai không | Đổi từng giả định ở mục 5 | Ghi rõ giả định nào làm đổi kết luận | Chưa làm, hạn 21/01 |
 | 6. Kết luận | Đạt, không đạt hay chưa rõ | Quy tắc ở mục 4 | Người khác chạy lại ra đúng số đó | Phần mềm tự làm |
@@ -22,18 +22,18 @@
 <!--DOICHIEU-->
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
 |---|---|---|---|---|---|---|---|
-| KB-01 | 300 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
-| KB-02 | 150 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
-| KB-03 | 100 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
-| KB-04 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
+| Thí nghiệm 1 | 300 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
+| Thí nghiệm 2 | 150 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
+| Thí nghiệm 3 | 100 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
+| Thí nghiệm 4 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
 <!--/DOICHIEU-->
 
-Số ngày 30/12, lõi `9843c9dc2b5f`, chạy trên máy đám mây. Mặt bằng và tốc độ như bản đổi ngày 24/12. KB-01 dùng để chỉnh mô hình. Ba ca còn lại không dùng để chỉnh từng thông số, nhưng nhóm đã xem kết quả trước khi chọn bộ tốc độ. Chạy lại: `python -m scripts.validate_esprit 10` trong thư mục `backend`.
+Số ngày 30/12, lõi `9843c9dc2b5f`, chạy trên máy đám mây. Mặt bằng và tốc độ như bản đổi ngày 24/12. Thí nghiệm 1 dùng để chỉnh mô hình. Ba ca còn lại không dùng để chỉnh từng thông số, nhưng nhóm đã xem kết quả trước khi chọn bộ tốc độ. Chạy lại: `python -m scripts.validate_esprit 10` trong thư mục `backend`.
 
 **Điều cần dè chừng:**
 
-- KB-01 chậm hơn TU25 9,4%, chỉ cách ngưỡng 0,6 điểm phần trăm.
-- Ở KB-02 và KB-03, mô hình **nhanh hơn thực tế**. Đây là chiều bất lợi, vì thời gian thực tế có thể dài hơn thời gian mô hình đưa ra.
+- Thí nghiệm 1 chậm hơn TU25 9,4%, chỉ cách ngưỡng 0,6 điểm phần trăm.
+- Ở thí nghiệm 2 và 3, mô hình **nhanh hơn thực tế**. Đây là chiều bất lợi, vì thời gian thực tế có thể dài hơn thời gian mô hình đưa ra.
 - Mỗi ca chỉ có một lần đo thực tế, nên chưa biết số đo đó dao động bao nhiêu.
 - Tài liệu gốc không ghi ghế nào bỏ trống. Nhóm giả định đếm lần lượt theo từng hàng.
 - Đây là khán đài khác, người tham gia trẻ, đi **xuống** cầu thang. Khán đài đang làm có nhiều nhóm tuổi và người phải leo **lên**. Vì vậy bước 3 cho thấy mô hình dùng được cho việc rời ghế và chờ ở lối ra, chưa cho thấy nó đúng với khán đài này.
@@ -176,7 +176,7 @@ Các ngưỡng 5 người, 60 giây và 80% do nhóm đề xuất, cần mentor 
 
 "Còn người kẹt" làm phương án bị loại ngay, nên trước khi kết luận phải mở vị trí lúc cuối ra xem. Phía trước còn đông thì là nghẽn thực sự. Phía trước trống mà người vẫn đứng yên thì là lỗi mô hình.
 
-**Đã gặp ngày 22/12.** Lượt đầu của KB-12 báo 380 người kẹt khi tự đi và 106 người kẹt khi theo phiếu, trong khi lối bậc phía trước trống hẳn. Nguyên nhân: hai người đứng hai bên miệng hàng ghế nhường nhau mãi. Nhóm thêm quy tắc: người đứng đầu, phía trước trống, mà yên quá 10 giây thì xoay vai lách qua. Bản đầu cho mọi người cùng lách thì có người bị đẩy qua lưng ghế nên bỏ. Nhóm cũng thêm bài thử tái hiện đúng thế kẹt này, rồi **chạy lại mọi kịch bản và so lại với thực tế**. Hai kết quả cũ bị bỏ, không dùng làm kết luận về mặt bằng.
+**Đã gặp ngày 22/12.** Lượt đầu của KB-02 báo 380 người kẹt khi tự đi và 106 người kẹt khi theo phiếu, trong khi lối bậc phía trước trống hẳn. Nguyên nhân: hai người đứng hai bên miệng hàng ghế nhường nhau mãi. Nhóm thêm quy tắc: người đứng đầu, phía trước trống, mà yên quá 10 giây thì xoay vai lách qua. Bản đầu cho mọi người cùng lách thì có người bị đẩy qua lưng ghế nên bỏ. Nhóm cũng thêm bài thử tái hiện đúng thế kẹt này, rồi **chạy lại mọi kịch bản và so lại với thực tế**. Hai kết quả cũ bị bỏ, không dùng làm kết luận về mặt bằng.
 
 Quy tắc này thêm vào sau khi đã thấy kết quả, nên được liệt kê ở mục 5 như một giả định cần thử độ nhạy.
 

@@ -8,10 +8,10 @@ Bước sau chỉ bắt đầu khi bước trước có đủ kết quả ở c�
 
 ```mermaid
 flowchart LR
-  A[1. Chốt mặt bằng] --> B[2. Chốt đối tượng] --> C[3. Đo thực tế] --> D[4. Mô phỏng và chỉnh<br/>theo KB-01]
-  D --> E{5. Kiểm chứng độc lập<br/>KB-02, 03, 04}
+  A[1. Chốt mặt bằng] --> B[2. Chốt đối tượng] --> C[3. Đo thực tế] --> D[4. Mô phỏng và chỉnh<br/>theo thí nghiệm 1]
+  D --> E{5. Kiểm chứng độc lập<br/>thí nghiệm 2, 3, 4}
   E -->|không đạt| D
-  E -->|đạt| F[6. Chạy tình huống<br/>KB-08, 11, 12, 13, 14] --> G[7. Nghiệm thu]
+  E -->|đạt| F[6. Chạy tình huống<br/>KB-01 đến KB-05] --> G[7. Nghiệm thu]
 ```
 
 | Bước | Hiện trạng |
@@ -19,12 +19,12 @@ flowchart LR
 | 1. Chốt mặt bằng | Đang dùng ba khu, 3.717 ghế, theo số ghế của thiết kế |
 | 2. Chốt đối tượng | Có [bảng đề xuất](doi-tuong.md#chia-số-người-cho-6-nhóm), chờ duyệt |
 | 3. Đo thực tế | Đã tải video HERMES, chưa đếm |
-| 4. Mô phỏng và chỉnh | Đã sửa số hàng ghế và tốc độ, chạy lại KB-01 10 lượt ngày 30/12: chậm hơn thực tế 4,2% và 9,4%, đạt nhưng sát ngưỡng 10%. Xem [kết quả](kiem-chung.md) |
-| 5. Kiểm chứng độc lập | Chạy lại ngày 30/12, KB-02, 03, 04 lệch 0,9% đến 4,8%. Tốc độ được đổi sau khi đã xem ba ca này nên chúng không còn độc lập. Cần thử thêm ca chưa đụng tới |
-| 6. Chạy tình huống | Xong KB-08, KB-11, KB-12, KB-13, KB-14 trên cả khán đài, lõi `9843c9dc2b5f`, mỗi kịch bản 10 lượt. Xem [kết quả](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) |
+| 4. Mô phỏng và chỉnh | Đã sửa số hàng ghế và tốc độ, chạy lại 10 lượt thí nghiệm 1 ngày 30/12: chậm hơn thực tế 4,2% và 9,4%, đạt nhưng sát ngưỡng 10%. Xem [kết quả](kiem-chung.md) |
+| 5. Kiểm chứng độc lập | Chạy lại ngày 30/12, thí nghiệm 2, 3, 4 lệch 0,9% đến 4,8%. Tốc độ được đổi sau khi đã xem ba ca này nên chúng không còn độc lập. Cần thử thêm ca chưa đụng tới |
+| 6. Chạy tình huống | Xong KB-01 đến KB-05 trên cả khán đài, lõi `9843c9dc2b5f`, mỗi kịch bản 10 lượt. Xem [kết quả](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) |
 | 7. Nghiệm thu | [Chưa kịch bản nào đạt](nghiem-thu.md#5-kết-quả-trên-khán-đài-đông), chưa có người ký |
 
-- **Bước 4 và 5 tách riêng** vì mô hình được chỉnh theo KB-01. Khớp KB-01 chưa chứng minh được mô hình đúng với ca khác.
+- **Bước 4 và 5 tách riêng** vì mô hình được chỉnh theo thí nghiệm 1. Khớp thí nghiệm 1 chưa chứng minh được mô hình đúng với ca khác.
 - **Bước 5 không đạt** thì quay lại bước 4. Sau khi chỉnh phải chạy lại mọi kịch bản có số đo thực tế, và cần một ca chưa dùng tới để kiểm chứng, ví dụ [khán đài trên cùng sân](https://ped.fz-juelich.de/da/doku.php?id=stairsupper).
 - Người ký biên bản ở bước 7 phải khác người chạy mô phỏng.
 

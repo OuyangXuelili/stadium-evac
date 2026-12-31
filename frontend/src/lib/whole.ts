@@ -116,7 +116,7 @@ export function wideVerdict(o: TierOption, areas: TierArea[]): { tone: '' | 'goo
 /** Khu ra sau cùng của một phương án, theo trung bình các lượt. */
 export const slowest = (o: TierOption) => Math.max(0, ...Object.values(o.areas).map((r) => r.last_out))
 export const hazardWord = (o: TierOption) => (mixOf(o.incident) === 'fire' ? 'cháy' : 'vật rơi')
-/** Tên cũ ghi lối theo mã máy chủ, đổi sang cách đọc. Mã kịch bản KB-11 giữ nguyên. */
+/** Tên cũ ghi lối theo mã máy chủ, đổi sang cách đọc. Mã kịch bản KB-01 giữ nguyên. */
 export const doorsRead = (name: string) => name.replace(/\b(?!KB-)[A-Z]+-\d/g, doorText)
 /** Tên cũ có chữ Cả tầng, Cả khán đài đứng đầu; ở danh sách của cả khán đài thì thừa. */
 export const shortName = (o: TierOption) => doorsRead(o.name).replace(/^Cả (tầng|khán đài),? */, '').replace(/^./, (c) => c.toUpperCase())

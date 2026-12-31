@@ -20,7 +20,7 @@ from sqlalchemy import select
 
 from db import Option, Run, migrate, session
 from runs.request import CORE
-from runs.tier import film_of
+from runs.tier import film_of, title
 from workflow import Workflow
 
 HOME = Path(__file__).parents[1]
@@ -35,11 +35,11 @@ def export(s, out: Path, repeats: int, codes: tuple = ()) -> tuple[int, int]:
     for option in s.scalars(select(Option).where(Option.scenario_id.is_(None)).order_by(Option.created)):
         if not option.request.get("tier") or not any(r.status == "queued" and r.engine_version == CORE for r in option.runs):
             continue
-        if codes and not option.request["name"].startswith(tuple(f"{c}," for c in codes)):
+        if codes and not title(option.request).startswith(tuple(f"{c}," for c in codes)):
             continue
         done = {r.seed for r in option.runs if r.status == "done" and r.engine_version == CORE}
         w = Workflow(s, SimpleNamespace(organization_id=option.organization_id, user_id=None, role="engineer"))
-        jobs.append({"option": option.id, "input_hash": option.input_hash, "core": CORE, "name": option.request["name"],
+        jobs.append({"option": option.id, "input_hash": option.input_hash, "core": CORE, "name": title(option.request),
                      "way": "phiếu" if option.request.get("plan") else "khu cháy ra trước" if option.request.get("first") else "LED" if option.request["led"] else "tự đi",
                      "seeds": [n for n in range(1, repeats + 1) if n not in done], "request": w.tier_job(option)})
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -91,7 +91,7 @@ def main() -> None:
     ask = argparse.ArgumentParser(description="Mang lượt cả khán đài sang máy khác và nạp kết quả về")
     ask.add_argument("--xuat", type=Path, help="file zip sẽ tạo")
     ask.add_argument("--luot", type=int, default=10, help="chạy seed 1 đến số này")
-    ask.add_argument("--ma", default="", help="chỉ các kịch bản này, ví dụ KB-11,KB-12; bỏ trống là tất cả")
+    ask.add_argument("--ma", default="", help="chỉ các kịch bản này, ví dụ KB-01,KB-02; bỏ trống là tất cả")
     ask.add_argument("--nhap", type=Path, help="file kết quả gửi về")
     args = ask.parse_args()
     if bool(args.xuat) == bool(args.nhap):

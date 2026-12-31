@@ -291,8 +291,8 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`send_match.py`](../backend/scripts/send_match.py) | Gửi vé, quét cổng, camera và sự kiện ở ghế của trận giả lập theo giờ |
 | [`send_tables.py`](../backend/scripts/send_tables.py) | Đọc bảng dữ liệu khách, đối chiếu ghế và gửi dữ liệu vào đợt nhận |
 | [`validate.py`](../backend/scripts/validate.py) | Đối chiếu ca 300 người trên mặt bằng dựng gần đúng |
-| [`validate_doors.py`](../backend/scripts/validate_doors.py) | KB-05 chia nhóm tuổi và KB-06 đóng một cánh cửa, mặt bằng KB-06 dựng theo hình trong tài liệu HERMES |
-| [`validate_esprit.py`](../backend/scripts/validate_esprit.py) | So thời gian KB-01 đến KB-04 với từng lần đo thực tế và kiểm số người còn lại |
+| [`validate_doors.py`](../backend/scripts/validate_doors.py) | Hai ca chia nhóm tuổi và đóng một cánh cửa, mặt bằng ca đóng cánh dựng theo hình trong tài liệu HERMES |
+| [`validate_esprit.py`](../backend/scripts/validate_esprit.py) | So thời gian thí nghiệm 1 đến 4 với từng lần đo thực tế và kiểm số người còn lại |
 | [`demo.py`](../backend/scripts/demo.py) | Soạn sẵn một trận giả lập cho buổi demo cả khán đài: gửi vé, quét cổng, camera qua API rồi chạy bốn tình huống tới khi có kết luận |
 
 ## Bài thử trong `backend/tests`
@@ -308,7 +308,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_companions.py`](../backend/tests/test_companions.py) | Hai người đi cùng chờ nhau, khoảng cách từng cặp |
 | [`test_crossing.py`](../backend/tests/test_crossing.py) | Đổi lối giữa các khu, hành lang nối, cặp đi cùng và xe lăn |
 | [`test_dataset.py`](../backend/tests/test_dataset.py) | Từ file đầu vào qua các bảng tới gói dữ liệu đưa cho lõi |
-| [`test_doors.py`](../backend/tests/test_doors.py) | Mặt bằng KB-06 đủ 300 người có đường ra, KB-05 đúng số người từng nhóm |
+| [`test_doors.py`](../backend/tests/test_doors.py) | Mặt bằng ca đóng cánh cửa đủ 300 người có đường ra, ca chia nhóm tuổi đúng số người từng nhóm |
 | [`test_drawing.py`](../backend/tests/test_drawing.py) | Đọc DXF, phát hiện ghế chồng nhau hoặc bị chặn |
 | [`test_english_names.py`](../backend/tests/test_english_names.py) | Đổi tên trường mà dữ liệu cũ vẫn đọc được, hạ cấp thì về như cũ |
 | [`test_events.py`](../backend/tests/test_events.py) | Dùng sự kiện theo giờ để xác định ai có mặt lúc xảy ra sự cố |

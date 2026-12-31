@@ -1,4 +1,4 @@
-"""Mặt bằng KB-05 và KB-06 dùng để so với thí nghiệm HERMES."""
+"""Mặt bằng ca chia nhóm tuổi và ca đóng cánh cửa, dùng để so với thí nghiệm HERMES."""
 from collections import Counter
 
 import pytest

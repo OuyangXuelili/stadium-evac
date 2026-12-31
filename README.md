@@ -174,7 +174,7 @@ Mục lục đầy đủ nằm ở [`docs/README.md`](docs/README.md).
 
 ## Kết quả đang dùng
 
-Tầng dưới một khán đài, ba khu, 3.717 ghế. Năm kịch bản KB-08, KB-11, KB-12, KB-13, KB-14, mỗi kịch bản 10 lượt. Bảng số ở [kiểm chứng, mục 8](docs/kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài), kết luận ở [nghiệm thu](docs/nghiem-thu.md#5-kết-quả-trên-khán-đài-đông).
+Tầng dưới một khán đài, ba khu, 3.717 ghế. Năm kịch bản KB-01 đến KB-05, mỗi kịch bản 10 lượt. Bảng số ở [kiểm chứng, mục 8](docs/kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài), kết luận ở [nghiệm thu](docs/nghiem-thu.md#5-kết-quả-trên-khán-đài-đông).
 
 Vé, sự kiện và số đếm camera nhận từ [lakehouse](docs/data-flow.md#nối-với-lakehouse) qua API. Cả ba đều là số giả lập.
 

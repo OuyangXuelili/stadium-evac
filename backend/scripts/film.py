@@ -2,7 +2,7 @@
 
     uv run python -m scripts.film                              liệt kê các lượt đã xong, kèm mã lượt
     uv run python -m scripts.film <mã lượt>                    quay lượt đó, nhanh 10 lần
-    uv run python -m scripts.film <mã lượt> --nhanh 5 --ra kb-12.mp4 --ghi-chu "Khán đài giả định, không phải sân thật"
+    uv run python -m scripts.film <mã lượt> --nhanh 5 --ra kb-02.mp4 --ghi-chu "Khán đài giả định, không phải sân thật"
 
 Trên hình luôn ghi tên kịch bản, cách đi, khán đài, seed, lõi và mã lượt, lấy từ cơ sở dữ liệu chứ không gõ tay.
 Cần có ffmpeg trong máy. Lệnh chỉ đọc dữ liệu, không chạy lại mô phỏng và không ghi gì vào cơ sở dữ liệu.
@@ -21,6 +21,7 @@ from sqlalchemy import select
 
 from db import DATA, Option, Run, Scenario, Stand, StandVersion, Venue, session
 from evac.layout.join import Part
+from runs.tier import title
 from scenarios.situation import each, hazard, narrow
 from stands.spec import stand_of
 
@@ -41,7 +42,7 @@ def told(s, run: Run) -> dict:
     option = s.get(Option, run.option_id)
     request, areas = option.request, []
     if request.get("tier"):
-        name, mode = request["name"], MODES["led" if request["led"] else "plan" if request.get("plan") else "nearest"]
+        name, mode = title(request), MODES["led" if request["led"] else "plan" if request.get("plan") else "nearest"]
         if request.get("first"):
             mode = f"khu {', '.join(request['first'])} ra trước, khu khác chờ {request['head_start']:g} giây"
         spots = [request["where"]] if isinstance(request["where"], str) else request["where"] or []

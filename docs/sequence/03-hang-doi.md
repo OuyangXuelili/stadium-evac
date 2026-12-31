@@ -127,7 +127,7 @@ Lượt làm sập tiến trình tới lần thứ 3 thì thành `failed`, khôn
 
 | Điều | Loại |
 |---|---|
-| Cùng seed, cùng lõi, cùng mã băm đầu vào thì ra cùng kết quả | Đã đo trên cùng một máy: chạy lại seed 1 của KB-01 đến KB-04 ra đúng thời gian cũ. Khác máy thì KB-02, 03, 04 lệch 0,25 đến 1,75 giây ([kiểm chứng](../kiem-chung.md)) |
+| Cùng seed, cùng lõi, cùng mã băm đầu vào thì ra cùng kết quả | Đã đo trên cùng một máy: chạy lại seed 1 của thí nghiệm 1 đến 4 ra đúng thời gian cũ. Khác máy thì thí nghiệm 2, 3, 4 lệch 0,25 đến 1,75 giây ([kiểm chứng](../kiem-chung.md)) |
 | Mỗi lượt cần khoảng 1 GB RAM và một nhân, chừa 5 GB cho máy (`SLOTS`) | Giả định, chưa đo RAM còn trống lúc chạy |
 | Số giây đợt sau được báo chậm hơn (`head_start`) | Chưa có nguồn, người dùng phải tự ghi |
 | Phiếu đề xuất từ `suggest_plan` là ước tính nhanh theo hàng chờ | Giả định. Con số thời gian luôn lấy từ mô phỏng |

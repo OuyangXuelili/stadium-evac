@@ -141,14 +141,14 @@ Bên trong có hàm con `change`, chỉ dùng khi khán giả được tự đ�
 
 | Điều | Loại |
 |---|---|
-| So với thí nghiệm ESPRIT arena, 10 lượt mỗi ca, ngày 30/12, lõi `9843c9dc2b5f`: KB-01 chậm hơn 4,2% và 9,4% so với hai lần đo, KB-02 nhanh hơn 3,6%, KB-03 nhanh hơn 4,8%, KB-04 chậm hơn 0,9% ([kiểm chứng](../kiem-chung.md)) | Đã đo. KB-01 sát ngưỡng 10% |
+| So với thí nghiệm ESPRIT arena, 10 lượt mỗi ca, ngày 30/12, lõi `9843c9dc2b5f`: thí nghiệm 1 chậm hơn 4,2% và 9,4% so với hai lần đo, thí nghiệm 2 nhanh hơn 3,6%, thí nghiệm 3 nhanh hơn 4,8%, thí nghiệm 4 chậm hơn 0,9% ([kiểm chứng](../kiem-chung.md)) | Đã đo. Thí nghiệm 1 sát ngưỡng 10% |
 | Tốc độ theo tuổi, tốc độ người lớn và người già trên bậc: đo khán giả ở Canada | Đã đo, ở nơi khác, lúc ra về bình thường |
 | Lúc đứng dậy: 5 đến 70 giây, giữa là 26 giây | Đã đo lúc hết trận, dùng cho sơ tán là giả định |
-| Bán kính người 0,15 m và khoảng cách 0,8 giây | Chỉnh theo chính ca KB-01, nên KB-01 không phải bằng chứng độc lập |
+| Bán kính người 0,15 m và khoảng cách 0,8 giây | Chỉnh theo chính thí nghiệm 1, nên ca này không phải bằng chứng độc lập |
 | Tốc độ trên bậc của người trẻ, trẻ em, người cần đi kèm: lấy bằng người lớn | Giả định |
 | Chờ người đi cùng khi cách quá 2 m, đứng đợi trên lối bậc nhiều nhất 30 giây khi có người ngay sau lưng, kẹt 10 giây thì lách, vướng 10 giây thì nhường | Giả định |
 | Người đi cùng có bị tách khi đông không. Đo bằng lõi cũ, khu A trên mặt bằng cũ 1.454 ghế, 101 cặp, 10 lượt mỗi ca, trung bình số cặp có lúc cách nhau quá 5 m: mở 3 lối 1,9; chặn lối 2 theo phiếu 15,5; chặn lối 3 tự đi 24,5 ([kiểm chứng](../kiem-chung.md)) | Chưa đạt khi chặn lối |
 
-- Chưa có kiểm chứng độc lập. Nhóm đã xem kết quả KB-02, 03, 04 trước khi chọn bộ tốc độ.
+- Chưa có kiểm chứng độc lập. Nhóm đã xem kết quả thí nghiệm 2, 3, 4 trước khi chọn bộ tốc độ.
 - Mặt bằng phẳng: bậc chỉ làm đi chậm lại, không tính vấp ngã, mệt hay xô đẩy.
 - Ra tới hành lang hoặc cửa của khu là tính xong. Đoạn đường từ đó ra ngoài sân chưa mô phỏng.

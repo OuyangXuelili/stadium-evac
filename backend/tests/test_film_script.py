@@ -13,13 +13,13 @@ from .test_tier_run import add, finish, venue  # noqa: F401
 
 
 def test_film_says_which_run_it_shows(client, venue, tmp_path):  # noqa: F811
-    done = finish(client, venue, add(client, venue, name="KB-07, thử", shut=["A-1"]).json()["id"])
+    done = finish(client, venue, add(client, venue, name="KB-02, thử", shut=["A-1"]).json()["id"])
     shown = done["runs"][0]
     assert shown["engine_version"] == CORE and shown["seed"] == 1  # màn chiếu đọc hai số này
     with session() as s:
         run = s.get(Run, shown["id"])
         info = film.told(s, run)
-        assert info["name"] == "KB-07, thử" and info["mode"] == film.MODES["nearest"] and info["shut"] == ["A-1"]
+        assert info["name"] == "KB-02, thử" and info["mode"] == film.MODES["nearest"] and info["shut"] == ["A-1"]
         assert "Khu A" in info["where"] and "Khu B" in info["where"] and film.core_of(run) == CORE.split("/")[1][:12]
         fps, films = film.film_of(run)
         picture = film.Picture(run, info, "Khán đài giả định")
