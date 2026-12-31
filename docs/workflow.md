@@ -21,7 +21,7 @@ flowchart LR
 | 3. Đo thực tế | Đã tải video HERMES, chưa đếm |
 | 4. Mô phỏng và chỉnh | Đã sửa số hàng ghế và tốc độ, chạy lại 10 lượt thí nghiệm 1 ngày 30/12: chậm hơn thực tế 4,2% và 9,4%, đạt nhưng sát ngưỡng 10%. Xem [kết quả](kiem-chung.md) |
 | 5. Kiểm chứng độc lập | Chạy lại ngày 30/12, thí nghiệm 2, 3, 4 lệch 0,9% đến 4,8%. Tốc độ được đổi sau khi đã xem ba ca này nên chúng không còn độc lập. Cần thử thêm ca chưa đụng tới |
-| 6. Chạy tình huống | Xong KB-01 đến KB-05 trên cả khán đài, lõi `9843c9dc2b5f`, mỗi kịch bản 10 lượt. Xem [kết quả](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) |
+| 6. Chạy tình huống | Xong KB-01 đến KB-05 trên cả khán đài, lõi `355aa298137e`, mỗi kịch bản 10 lượt. Xem [kết quả](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) |
 | 7. Nghiệm thu | [Chưa kịch bản nào đạt](nghiem-thu.md#5-kết-quả-trên-khán-đài-đông), chưa có người ký |
 
 - **Bước 4 và 5 tách riêng** vì mô hình được chỉnh theo thí nghiệm 1. Khớp thí nghiệm 1 chưa chứng minh được mô hình đúng với ca khác.
@@ -38,7 +38,7 @@ Các phần trong [kiến trúc](kien-truc.md) trên nhánh `main`.
 | 2a | Mô phỏng | Đi theo cặp, lách chỗ kẹt, nép vào ghế nhường người ngược chiều. Xe lăn đi lối phẳng. Thử cửa mở một phần, thứ tự ra, vật rơi và đèn LED | Ảnh hưởng của độ dốc thực tế lên tốc độ |
 | 2b | [Vùng cháy](vung-chay.md) | Chặn lối và tìm đường vòng. Chỉ tính khói, khí độc và nhiệt bức xạ khi người dùng nhập số liệu có nguồn | Số liệu cháy của sân, ảnh hưởng của gió và mái |
 | 3 | Đánh giá | Một kết luận cho mỗi kịch bản, tự tính số lượt cần chạy, kết quả từng nhóm, hai phiếu, duyệt phiếu | Người có thẩm quyền ký biên bản |
-| 4 | Chạy đủ 10 lượt trên khán đài Đông | Năm kịch bản, 50 lượt tự đi, cùng lõi `9843c9dc2b5f`: [mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) | Sửa lỗi hai người đẩy nhau trong hàng ghế. Chạy đủ 10 lượt đi theo phiếu |
+| 4 | Chạy đủ 10 lượt trên khán đài Đông | Năm kịch bản, 50 lượt tự đi, cùng lõi `355aa298137e`: [mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài) | Sửa lỗi hai người đẩy nhau trong hàng ghế và lỗi cặp đi cùng đứng chặn ở góc lỗ cầu thang. Chạy đủ 10 lượt đi theo phiếu |
 | 5 | Bản sao số | 3D chiếu lại từng người, camera, chỗ ùn, nhận số camera giả lập trực tiếp | Camera thực tế, tự cập nhật kịch bản |
 | 6 | Chạy nhiều máy | Dữ liệu và hàng đợi đã ở PostgreSQL | Kho file dùng chung |
 | 7 | Khán đài Đông | Đọc được bản vẽ, đặt được khoang xe lăn giả định | Chờ phép dùng bản vẽ, xác nhận vị trí khoang và lối phẳng, so với mốc 8 phút |

@@ -134,5 +134,5 @@ class Exposure:
         return changed
 
     def report(self) -> dict:
-        return {"in_smoke": len(self.in_smoke), "dim": len(self.dim), "hot": len(self.hot), "down": len(self.down),
+        return {"in_smoke": len(self.w.people(self.in_smoke)), "dim": len(self.w.people(self.dim)), "hot": len(self.w.people(self.hot)), "down": len(self.w.people(self.down)),
                 "max_dose": round(max(self.dose.values(), default=0.0), 3), "max_heat": round(self.peak, 2)}

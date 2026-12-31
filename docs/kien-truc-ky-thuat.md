@@ -107,7 +107,7 @@ Lõi nằm ở `backend/evac`, chia bốn nhóm: `layout` (mặt bằng), `movem
 | Xử lý hai người chặn nhau | ai đứng yên quá 10 giây (đi chưa tới 0,1 m) mà trong 1 m phía trước không còn ai, thì bán kính 0,15 còn 0,12 m và lực bị người khác đẩy 8 còn 2, tới khi đi được 0,4 m | Giả định. Không có quy tắc này thì hai người ở hai bên miệng hàng ghế nhường nhau mãi |
 | Xử lý vài người chèn nhau | cả đám đứng yên hẳn (dưới 1 cm) thêm 60 giây thì mỗi lần một người được đi trước, bán kính 0,05 m, tới khi ra khỏi chỗ kẹt | Giả định. Trước ngày 29/12 một lượt KB-02 còn 18 người kẹt vì thiếu quy tắc này |
 | Bị ép qua mép tường | lệch dưới 0,1 m thì giữ lại sát tường và đếm vào kết quả, xa hơn thì báo lỗi | Giả định, để JuPedSim không dừng giữa chừng |
-| Đi theo cặp | cách nhau quá 2 m thì người trước còn 30% tốc độ | Giả định |
+| Đi theo cặp | cả hai đã đứng dậy và cách nhau trong 1 m (1,2 m khi đã ra lối bậc) thì đi thành một khối, người sau cách người trước 0,3 m, bán kính khối gấp √2, giữ khoảng cách thời gian gấp 1,6 lần một người. Trước khi nhập khối, cách nhau quá 2 m thì người trước còn 30% tốc độ | Giả định. Mức 1,6 chọn trên khán đài nhỏ 384 người sao cho đi cặp không nhanh hơn đi rời |
 | Phóng to hình học | 1,5 lần | Tầm dò của JuPedSim ghi cứng 3 m và 4 m. Phóng to để tầm dò thực tế còn 2 m, nhanh hơn 2,5 đến 3,5 lần |
 
 Vòng lặp: mỗi 0,25 giây mô phỏng thì cho người tới giờ đứng dậy, chuyển người vừa tới lối bậc sang đường ra, cập nhật tốc độ, rồi chạy 5 bước JuPedSim. Dừng khi hết người, khi 90 giây không ai ra (coi là kẹt), hoặc sau 1.800 giây.

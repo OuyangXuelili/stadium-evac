@@ -17,7 +17,7 @@ class Jam:
     """Ba người chèn nhau ở miệng hàng ghế, không ai nhúc nhích. Đủ những gì Squeezing đọc ở Walkers."""
 
     def __init__(self, moving=()):
-        self.seated, self.wide, self.capped, self.step, self.body = {}, {}, {}, {}, {}
+        self.seated, self.wide, self.capped, self.step, self.body, self.mate = {}, {}, {}, {}, {}, {}
         self.spots, self.moving = {1: (0.0, 0.0), 2: (0.2, 0.1), 3: (0.4, 0.2)}, moving
         self.crowd = SimpleNamespace(time=0.0, places=self.places, place=lambda a: self.places()[a],
                                      near=lambda a, r: list(self.spots), set_body=lambda a, r, push: self.body.update({a: r}))

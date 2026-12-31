@@ -91,7 +91,7 @@ class Floor:
                     route = w.path[a][w.step[a]:]
                     direction = next((self.stairs[s] for s in route if s in self.stairs and a in inside[s]),
                                      self.stairs.get(route[0], ""))
-                now[a] = self.on_steps(w.kind[a], direction)
+                now[a] = min(self.on_steps(w.kind[b], direction) for b in w.people([a]))
         changed = {a for a in now.keys() | w.slow.keys() if now.get(a) != w.slow.get(a)}
         w.slow = now
         return changed
@@ -133,8 +133,8 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
     exposure = Exposure(w, getattr(incident, "sources", None) or ([(incident.area, air)] if air else []))
     total, switched, next_change = len(who), blocking.switched, REROUTE_EVERY
     left, last_progress = crowd.count, 0.0
-    while crowd.count > len(blocking.cut_off) and crowd.time < limit:
-        if blocking.update() or crowd.count < left or w.seated:
+    while crowd.count > len(w.people(blocking.cut_off)) and crowd.time < limit:
+        if blocking.update(companions.pairs) or crowd.count < left or w.seated:
             left, last_progress = crowd.count, crowd.time
         elif crowd.time - last_progress > stall:  # đã kẹt, chạy tiếp cũng vô ích
             break
@@ -158,16 +158,18 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
                 switched.add(a)
         if on_progress:
             on_progress(crowd.time, crowd.count)
+        if companions.pairs:
+            companions.join(squeezing.slim | passing.tucked.keys() | w.capped.keys() | blocking.cut_off)
         crowd.step(round(CONTROL_TIME / dt))
     crowd.close()
-    hit, down = blocking.hit, exposure.down
+    hit, down, switched = set(w.people(blocking.hit)), set(w.people(exposure.down)), set(w.people(switched))
     if choosing:
-        notes["chose"] = sorted(choosing.switched)
-        switched = switched | choosing.switched
-    notes["stuck"] = [*crowd.places(), *hit, *down]
+        notes["chose"] = sorted(w.people(choosing.switched))
+        switched = switched | set(w.people(choosing.switched))
+    notes["stuck"] = [*w.people(crowd.places()), *hit, *down]
     if incident:
         notes["hit"] = sorted(hit)  # đã nằm trong stuck, ghi riêng để không lẫn với chỗ ùn
-        notes["incident"] = incident.report() | {"hit": len(hit), "cut_off": len(blocking.cut_off), "rerouted": len(blocking.switched)}
+        notes["incident"] = incident.report() | {"hit": len(hit), "cut_off": len(w.people(blocking.cut_off)), "rerouted": len(w.people(blocking.switched))}
         for stage, n in zip(notes["incident"].get("stages", []), blocking.hits):
             stage["hit"] = n
         if exposure.sources:
@@ -175,7 +177,8 @@ def run(place: Place, out: Path, rng: np.random.Generator, limit: float = 900, r
             notes["down"] = sorted(down)
     notes["slips"] = crowd.slips  # bị ép qua mép tường và được giữ lại, xem engine.py
     notes["freed"] = squeezing.freed  # chèn nhau ở miệng hàng ghế, phải nhường từng người, xem squeezing.py
-    notes["goal"] = w.target
+    notes["goal"] = w.target | {b: w.target[a] for a, b in w.mate.items()}
+    notes["joined"] = sorted(w.mate.items())  # các cặp đã đi thành một khối, xem companions.py
     notes["switched"] = sorted(switched)
     notes["zone"] = {a: p.khu for a, p in zip(w.ids, who)}
     out.with_suffix(".json").write_text(json.dumps(notes))

@@ -20,25 +20,56 @@ PUSH = 8.0  # lực đẩy giữa người với người, mặc định của J
 STEP = 0.1
 NOOK = 0.02  # mét, nửa bề ngang chỗ lõm tạm trên tường, hẹp hơn thân người nhiều nên không ai khác đi vào được
 NEIGHBOR_RANGE, WALL_RANGE = 0.1, 0.02  # mét, mặc định của JuPedSim
+BEHIND = 0.3  # mét, bằng bề ngang một người: trong một khối hai người, người sau đi đúng vết người trước, cách chừng này
+TURNS = 1.6  # lần: khối hai người giữ khoảng cách an toàn gấp chừng này. Chọn sao cho ở khán đài nhỏ 384 người, ai cũng thành cặp thì ra hết
+# bằng lúc ai cũng đi rời: 1,5 ra 116 giây, 1,7 ra 120, đi rời 118. Nhỏ hơn thì đi cùng lại nhanh hơn đi rời, là ăn gian
+CATCH = 0.1  # mét mỗi lần ghi: người sau rút dần khoảng cách lúc mới nhập khối, không nhảy
 
 
 def enlarge(shape, k: float):
     return shapely.set_precision(affinity.scale(shape, k, k, origin=(0, 0)), 1e-6)
 
 
+class Double:
+    """Hai người đi thành một khối. Mô phỏng chỉ giữ chỗ đứng người trước, người sau được suy ra trên vết người trước."""
+
+    def __init__(self, mate: int, spot, front):
+        self.mate, self.trail, self.lag = mate, [spot, front], math.dist(spot, front)
+
+    def move(self, front) -> tuple[float, float]:
+        if math.dist(front, self.trail[-1]) > 1e-9:
+            self.trail.append(front)
+        self.lag = max(BEHIND, self.lag - CATCH)
+        left = self.lag
+        for i in range(len(self.trail) - 1, 0, -1):
+            (x1, y1), (x0, y0) = self.trail[i], self.trail[i - 1]
+            far = math.hypot(x1 - x0, y1 - y0)
+            if far >= left:
+                del self.trail[:i - 1]
+                return x1 + (x0 - x1) * left / far, y1 + (y0 - y1) * left / far
+            left -= far
+        return self.trail[0]
+
+
 class _Writer(jps.SqliteTrajectoryWriter):
     """Ghi quỹ đạo theo mét thật, dù mô phỏng chạy trên mặt bằng phóng to."""
 
-    def __init__(self, area, scale: float, **options):
+    def __init__(self, area, scale: float, doubles: dict, **options):
         super().__init__(**options)
+        self.doubles = doubles
         self.scale, self.floor = scale, SimpleNamespace(as_wkt=lambda wkt=area.wkt: wkt)
 
     def real(self, sim):
         return SimpleNamespace(
             delta_time=sim.delta_time, iteration_count=sim.iteration_count, get_geometry=lambda: self.floor,
-            agents=lambda: (SimpleNamespace(
-                id=a.id, position=(a.position[0] / self.scale, a.position[1] / self.scale),
-                orientation=a.orientation) for a in sim.agents()))
+            agents=lambda: self.people(sim))
+
+    def people(self, sim):
+        for a in sim.agents():
+            spot = a.position[0] / self.scale, a.position[1] / self.scale
+            yield SimpleNamespace(id=a.id, position=spot, orientation=a.orientation)
+            if a.id in self.doubles:
+                yield SimpleNamespace(id=self.doubles[a.id].mate, position=self.doubles[a.id].move(spot), orientation=a.orientation)
 
     def begin_writing(self, simulation):
         super().begin_writing(self.real(simulation))
@@ -67,7 +98,8 @@ class Crowd:
         self.ground = area  # sàn đã đưa cho JuPedSim: như open, thêm các khe cụt của close_area
         self.pressed = {}  # {người đang bị ép qua mép tường: (lực đẩy sẽ trả lại, chỗ đứng lúc bị ép)}
         self.slips = []  # [(giây, người)]: mọi lần phải giữ người lại ở tường
-        self.writer = _Writer(area, scale, output_file=out, every_nth_frame=every) if out else None
+        self.doubles = {}  # {người trước: Double} của các khối hai người còn trong mô phỏng
+        self.writer = _Writer(area, scale, self.doubles, output_file=out, every_nth_frame=every) if out else None
         self.sim = jps.Simulation(
             model=jps.CollisionFreeSpeedModelV2(), geometry=enlarge(area, scale), dt=dt,
             trajectory_writer=self.writer)
@@ -175,6 +207,13 @@ class Crowd:
             strength_geometry_repulsion=wall, strength_neighbor_repulsion=PUSH,
             range_neighbor_repulsion=NEIGHBOR_RANGE * k, range_geometry_repulsion=WALL_RANGE * k))
 
+    def join(self, front: int, mate: int) -> None:
+        """Hai người thành một khối. Khối giữ khoảng cách xa hơn một người (TURNS), nên qua chỗ hẹp vẫn tốn lượt
+        của hai người. Gọi ngay trước step(): người sau chỉ rời mô phỏng ở bước kế tiếp."""
+        self.doubles[front] = Double(mate, self.place(mate), self.place(front))
+        self.sim.agent(front).model.time_gap *= TURNS
+        self.sim.mark_agent_for_removal(mate)
+
     def set_speed(self, person: int, speed: float, *factors: float) -> None:
         value = self.k * speed
         for f in factors:
@@ -229,7 +268,8 @@ class Crowd:
     # thời gian
     @property
     def count(self) -> int:
-        return self.sim.agent_count()
+        """Số người, một khối hai người tính là hai."""
+        return self.sim.agent_count() + len(self.doubles)
 
     @property
     def time(self) -> float:
@@ -247,6 +287,10 @@ class Crowd:
                 caught = now
         if self.pressed:
             self._hold()
+        if self.doubles:
+            here = {a.id for a in self.sim.agents()}
+            for a in self.doubles.keys() - here:
+                del self.doubles[a]
 
     def close(self) -> None:
         if self.writer:

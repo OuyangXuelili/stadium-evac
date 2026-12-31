@@ -46,7 +46,7 @@ Mỗi việc nằm ở một file. Đọc theo thứ tự dưới đây là đi 
 4. Đi theo lối bậc ra miệng hầm. Tốc độ trên bậc riêng cho từng nhóm và cho đi lên hay đi xuống.
 5. Qua đường hầm ra hành lang. Tới vạch cửa thì tính là đã ra.
 
-Hai người đi cùng nhau thì đứng dậy cùng lúc. Người đi trước đợi khi cách người kia quá 2 m, trừ khi đứng lại sẽ chắn người ngay phía sau. Lúc đông họ vẫn có thể bị tách.
+Hai người đi cùng nhau thì đứng dậy cùng lúc. Ở sát nhau thì họ đi thành một khối tới cửa, quỹ đạo vẫn ghi đủ hai người. Trước khi nhập khối, người đi trước đợi khi cách người kia quá 2 m, trừ khi đứng lại sẽ chắn người ngay phía sau.
 
 **Seed** là số quyết định phần ngẫu nhiên của một lượt: tốc độ từng người và lúc họ đứng dậy. Cùng seed, cùng đầu vào thì ra đúng kết quả cũ. Hai cách đi được so bằng cùng bộ seed, nên khán giả ở hai bên là như nhau.
 

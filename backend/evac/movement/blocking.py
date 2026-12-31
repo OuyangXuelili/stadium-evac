@@ -8,11 +8,12 @@ Có nhiều chỗ bị chặn ở nhiều giờ khác nhau (several.py) thì inc
 Nhận: Walkers, incident. Trả: ai bị trúng, ai bị cô lập, ai đã đổi hướng."""
 import math
 
-from shapely import Point, Polygon
+from shapely import LineString, Point, Polygon
 
 from .engine import STEP, overlaps
-from .walkers import Walkers
+from .walkers import TWO, Walkers
 
+TOGETHER = 3.5  # mét, giả định, bằng companions.FAR: hai người đi cùng chưa kịp nhập khối mà còn nhìn thấy nhau trong mức này thì đi một hướng
 ASK_EVERY = 2.0  # giây giữa hai lần hỏi ai phải đi vòng
 
 
@@ -25,15 +26,27 @@ class Blocking:
         self.area = None  # mọi chỗ đã bị chặn tới lúc này
         self.hits = []  # mỗi chặng thêm bao nhiêu người bị trúng
 
+    def _hand_in_hand(self, told: dict, people: dict, pairs) -> dict:
+        """Hai người đi cùng còn ở gần nhau, giữa hai người không có chỗ bị chặn, thì đổi hướng cùng nhau. Từng để mỗi người tự
+        nghe đèn hoặc tự tìm lối gần mình nhất, nên hai người ngồi hai bên lối bậc đi về hai phía, cách nhau tới 29 m."""
+        for a, b in pairs:
+            if (a in told or b in told) and a in people and b in people:
+                (one, *_), (two, *_) = people[a], people[b]
+                if math.dist(one, two) <= TOGETHER and self.w.crowd.open.buffer(0.01).covers(LineString([one, two])):
+                    way = told.get(a) or told[b]
+                    told |= {k: way for k in (a, b) if k in told or self.w.target[k] != way[2]}
+        return told
+
     def _start(self, area) -> None:
         w = self.w
-        bodies = {r: area.buffer(r) for r in {w.radius, *w.wide.values()}}
-        hit = {a for a, p in w.crowd.places().items() if bodies[w.wide.get(a, w.radius)].covers(Point(p))}
+        size = lambda a: w.wide.get(a, w.radius * (TWO if a in w.mate else 1))  # noqa: E731
+        bodies = {r: area.buffer(r) for r in {w.radius, w.radius * TWO, *w.wide.values()}}
+        hit = {a for a, p in w.crowd.places().items() if bodies[size(a)].covers(Point(p))}
         w.crowd.remove(hit)
         w.crowd.close_area(area)
         w.forget(hit)
         self.hit |= hit
-        self.hits.append(len(hit))
+        self.hits.append(len(w.people(hit)))
         rest, goals = w.place.area.difference(area), w.place.dich
         exits = [e for e in (Polygon(goals[d].vung) for d in goals if d not in w.place.chan) if not overlaps(e, area)]
         ways = [g for g in getattr(rest, "geoms", [rest]) if any(g.intersects(e) for e in exits)]
@@ -43,8 +56,8 @@ class Blocking:
             w.base[a] = 0.0
             w.pace(a)
 
-    def update(self) -> bool:
-        """Trả về True đúng lúc có thêm vùng vừa bị chặn."""
+    def update(self, pairs=()) -> bool:
+        """Trả về True đúng lúc có thêm vùng vừa bị chặn. pairs: các cặp đi cùng chưa nhập thành một khối."""
         w = self.w
         if w.crowd.time < self.next:
             return False
@@ -57,7 +70,7 @@ class Blocking:
         if self.waiting:
             self.next = min(self.next, self.waiting[0][0])
         people = {a: (p, w.target[a], w.path[a][w.step[a]:]) for a, p in w.crowd.places().items() if a not in self.cut_off}
-        for a, (spot, route, goal) in self.incident(people, w.crowd.time).items():
+        for a, (spot, route, goal) in self._hand_in_hand(dict(self.incident(people, w.crowd.time)), people, pairs).items():
             w.turn(a, spot, route, goal)
             self.switched.add(a)
         return begins

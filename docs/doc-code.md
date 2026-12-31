@@ -12,7 +12,7 @@ Nơi khác chỉ gọi các file này: nhận mặt bằng và khán giả, tr�
 
 | File | Chức năng | Đầu vào | Đầu ra |
 |---|---|---|---|
-| [`evac/audience.py`](../backend/evac/audience.py) | Đánh số ghế, chia 5 nhóm đi bộ theo tỷ lệ, ghép cặp khi có ghế cạnh nhau | mặt bằng, ghế có người, seed | danh sách Person gồm ghế, nhóm và người đi cùng |
+| [`evac/audience.py`](../backend/evac/audience.py) | Đánh số ghế, chia 5 nhóm đi bộ theo tỷ lệ, ghép cặp khi có ghế cạnh nhau, không quá 2 m | mặt bằng, ghế có người, seed | danh sách Person gồm ghế, nhóm và người đi cùng |
 | [`evac/params.py`](../backend/evac/params.py) | Đọc file thông số trong thong_so/ | tên file trong thong_so/ | thông số và nguồn |
 | [`evac/simulate.py`](../backend/evac/simulate.py) | Chạy một phương án sơ tán khán đài: đổi khán đài sang định dạng chung rồi giao cho lõi (core.py) | Stand, phương án, seed | file quỹ đạo của một lượt |
 | [`evac/tier.py`](../backend/evac/tier.py) | Chạy chung cả tầng từ web hoặc dòng lệnh | Place đã ghép, tỷ lệ khán giả, lối đóng, cháy hoặc vật rơi, seed | quỹ đạo, kết quả theo khu ghế ban đầu và số ra từng lối |
@@ -24,7 +24,7 @@ Từng người đi thế nào sau mỗi bước.
 | File | Chức năng | Đầu vào | Đầu ra |
 |---|---|---|---|
 | [`evac/movement/blocking.py`](../backend/evac/movement/blocking.py) | Bỏ phần sàn bị cháy hoặc có vật rơi, cho người còn đường đi vòng | Walkers, sự cố | ai ở ngay chỗ bị chặn, ai bị cô lập, ai đổi đường |
-| [`evac/movement/companions.py`](../backend/evac/movement/companions.py) | Cho người đi trước chờ, người đi sau lách theo | Walkers, các cặp đi cùng | ai đi chậm, đứng đợi hoặc nép sang bên |
+| [`evac/movement/companions.py`](../backend/evac/movement/companions.py) | Cho người đi trước chờ, người đi sau lách theo, ở sát nhau thì nhập thành một khối | Walkers, các cặp đi cùng | ai đi chậm, đứng đợi, nép sang bên hoặc đã nhập khối |
 | [`evac/movement/core.py`](../backend/evac/movement/core.py) | Lõi mô phỏng chung: đọc một nơi ở định dạng chung (place.py), cho mọi người đi ra, ghi quỹ đạo | một Place, một seed | file quỹ đạo và ghi chú của lượt |
 | [`evac/movement/engine.py`](../backend/evac/movement/engine.py) | Chỗ duy nhất gọi JuPedSim. Ai bị ép qua mép tường thì giữ lại sát tường và ghi vào kết quả | vùng đi được, người, đích, tính bằng mét và giây | vị trí từng người sau mỗi bước |
 | [`evac/movement/passing.py`](../backend/evac/movement/passing.py) | Hai người ngược chiều vướng nhau trong hàng ghế, một người nép vào ghế cho người kia qua | Walkers, người đang lách | ai nép, ai xoay vai đi qua, khi nào đi tiếp |
@@ -305,7 +305,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_api.py`](../backend/tests/test_api.py) | Từ yêu cầu tới khung hình, quyền thao tác, duyệt phiếu và hủy lượt |
 | [`test_ask.py`](../backend/tests/test_ask.py) | Số trả lời có khớp dữ liệu đã lưu, thiếu dữ liệu có báo rõ không |
 | [`test_ask_20.py`](../backend/tests/test_ask_20.py) | Đối chiếu 20 câu trả lời với CSV và dữ liệu đã nạp |
-| [`test_companions.py`](../backend/tests/test_companions.py) | Hai người đi cùng chờ nhau, khoảng cách từng cặp |
+| [`test_companions.py`](../backend/tests/test_companions.py) | Hai người đi cùng chờ nhau, nhập khối, đủ hai người trong quỹ đạo và ra cùng lúc |
 | [`test_crossing.py`](../backend/tests/test_crossing.py) | Đổi lối giữa các khu, hành lang nối, cặp đi cùng và xe lăn |
 | [`test_dataset.py`](../backend/tests/test_dataset.py) | Từ file đầu vào qua các bảng tới gói dữ liệu đưa cho lõi |
 | [`test_doors.py`](../backend/tests/test_doors.py) | Mặt bằng ca đóng cánh cửa đủ 300 người có đường ra, ca chia nhóm tuổi đúng số người từng nhóm |

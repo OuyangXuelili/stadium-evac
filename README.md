@@ -174,7 +174,7 @@ Mục lục đầy đủ nằm ở [`docs/README.md`](docs/README.md).
 
 ## Kết quả đang dùng
 
-Tầng dưới một khán đài, ba khu, 3.717 ghế. Năm kịch bản KB-01 đến KB-05, mỗi kịch bản 10 lượt. Bảng số ở [kiểm chứng, mục 8](docs/kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài), kết luận ở [nghiệm thu](docs/nghiem-thu.md#5-kết-quả-trên-khán-đài-đông).
+Tầng dưới một khán đài, ba khu, 3.717 ghế. Năm kịch bản KB-01 đến KB-05, lõi mô phỏng `355aa298137e`, mỗi kịch bản 10 lượt. Chưa kịch bản nào đạt, và 2 trên 50 lượt còn người kẹt do lỗi mô hình. Bảng số ở [kiểm chứng, mục 8](docs/kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài), kết luận ở [nghiệm thu](docs/nghiem-thu.md#5-kết-quả-trên-khán-đài-đông).
 
 Vé, sự kiện và số đếm camera nhận từ [lakehouse](docs/data-flow.md#nối-với-lakehouse) qua API. Cả ba đều là số giả lập.
 
@@ -188,7 +188,7 @@ Vé, sự kiện và số đếm camera nhận từ [lakehouse](docs/data-flow.m
 | Hạ tầng | PostgreSQL hoặc SQLite, hàng đợi trong database, file kết quả trên ổ đĩa cục bộ | Kho file dùng chung cho nhiều máy |
 
 ## Giới hạn
-- Thông số hiệu chỉnh theo một thí nghiệm 300 người. Ba ca khác (150, 100, 75 người) lệch 0,9% đến 4,8%, hai ca đông hơn thì mô hình nhanh hơn thực tế. Lúc đông, mô hình chưa giữ được các cặp đi cùng ở gần nhau. Tốc độ trên bậc lấy theo tài liệu, chưa đo trên độ dốc của khán đài này.
+- Thông số hiệu chỉnh theo một thí nghiệm 300 người. Ba ca khác (150, 100, 75 người) lệch 0,9% đến 4,8%, hai ca đông hơn thì mô hình nhanh hơn thực tế. Hai người đi cùng không bị tách là do cách mô phỏng: họ được cho đi thành một khối, chưa có số đo thực tế để so. Tốc độ trên bậc lấy theo tài liệu, chưa đo trên độ dốc của khán đài này.
 - Bước thời gian phải giữ 0,05 giây. Ở 0,1 giây có người bị đẩy ra ngoài mặt bằng và mô phỏng dừng.
 - Thời gian tính tăng theo số người và số hàng ghế, vì JuPedSim chậm khi mặt bằng có nhiều mép.
 - Hàng đợi nằm trong database nên tắt API không mất lượt. Tắt `worker.py` giữa chừng thì lượt dở chạy lại từ đầu với đúng seed cũ. Redis trong `docker-compose.yml` không dùng tới.

@@ -28,7 +28,7 @@
 | Thí nghiệm 4 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
 <!--/DOICHIEU-->
 
-Số ngày 30/12, lõi `9843c9dc2b5f`, chạy trên máy đám mây. Mặt bằng và tốc độ như bản đổi ngày 24/12. Thí nghiệm 1 dùng để chỉnh mô hình. Ba ca còn lại không dùng để chỉnh từng thông số, nhưng nhóm đã xem kết quả trước khi chọn bộ tốc độ. Chạy lại: `python -m scripts.validate_esprit 10` trong thư mục `backend`.
+Số ngày 31/12, lõi `355aa298137e`, chạy trên máy đám mây, giống số của lõi trước vì bốn ca này không có cặp đi cùng. Mặt bằng và tốc độ như bản đổi ngày 24/12. Thí nghiệm 1 dùng để chỉnh mô hình. Ba ca còn lại không dùng để chỉnh từng thông số, nhưng nhóm đã xem kết quả trước khi chọn bộ tốc độ. Chạy lại: `python -m scripts.validate_esprit 10` trong thư mục `backend`.
 
 **Điều cần dè chừng:**
 

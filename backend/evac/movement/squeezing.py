@@ -43,7 +43,7 @@ class Squeezing:
             del self.first[a]
             w.squeeze(a, True)
         spot, since = self.frozen.get(a, (None, now))
-        if a in w.wide or a in w.capped or spot is None or math.dist(here, spot) > FROZEN:
+        if a in w.wide or a in w.capped or spot is None or math.dist(here, spot) > (JAM_MOVE if a in w.mate else FROZEN):  # khối hai người chèn nhau thì rung tại chỗ, không đứng im tuyệt đối
             self.frozen[a] = here, now
         elif now - since >= STUCK and not any(b in self.first or b in self.frozen and self.frozen[b][1] < since for b in w.crowd.near(a, AHEAD)) and self.free(a):
             self.first[a], self.frozen[a] = now, (here, now)

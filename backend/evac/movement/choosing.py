@@ -104,7 +104,7 @@ class Choosing:
         self.left = {a: w.togo(a, p) for a, p in here.items() if a not in w.seated}
         self.queue = {}
         for a, far in self.left.items():
-            self.queue.setdefault(w.target[a], []).append(far)
+            self.queue.setdefault(w.target[a], []).extend([far] * len(w.people([a])))
         for line in self.queue.values():
             line.sort()
         members = {}
@@ -168,8 +168,10 @@ class Choosing:
     def _turn(self, a: int, x: float, level: float, lane: tuple) -> None:
         w = self.w
         line = self.queue[w.target[a]]
-        line.pop(bisect_left(line, self.left[a]))
+        for _ in w.people([a]):
+            line.pop(bisect_left(line, self.left[a]))
         w.turn(a, lane[6], self._beside(lane[2], x), lane[3])
         self.left[a] = w.togo(a, (x, level))
-        insort(self.queue.setdefault(lane[3], []), self.left[a])
+        for _ in w.people([a]):
+            insort(self.queue.setdefault(lane[3], []), self.left[a])
         self.switched.add(a)

@@ -15,6 +15,9 @@ IDLE = 30.0  # giây, giả định: người kia đứng yên quá mức này t
 CLING = 0.8  # mét, giả định: cách xa hơn mức này thì người đi sau nép người lách theo, để không bị chen vào giữa
 REACH = 1.1  # mét tính từ giữa lối, giả định: chỉ nép khi đã tới miệng hàng ghế hoặc đang trên lối
 CLEAR = 1.0  # mét, giả định: có người ngay sau lưng trong khoảng này thì không đứng đợi, chỉ đi chậm
+JOIN = 1.0  # mét, giả định, chừng một tầm tay: cả hai đã đứng dậy, cách nhau trong mức này và không có ai ở giữa thì nắm tay nhau đi thành một khối
+ACROSS = 1.2  # mét, giả định, bằng bề rộng lối bậc: hai người ngồi hai bên lối bậc, cùng đã ra tới lối thì bắt tay nhau được kể cả khi có
+# người đi giữa, coi như người đó nhường. Không có mức này thì người đi giữa ngăn hai người suốt đường xuống
 MOVE = 0.1  # mét, đi ít hơn mức này coi là đứng yên
 
 
@@ -75,6 +78,31 @@ class Companions:
         waiting[ahead] = 0.0 if coming and (split or gap > FAR) else WAIT
         if gap > FAR and waiting[ahead] == 0:
             beside.add(ahead)
+
+    def between(self, a: int, b: int, here) -> bool:
+        gap = math.dist(here[a], here[b])
+        return any(c not in (a, b) and math.dist(here[a], here[c]) + math.dist(here[c], here[b]) < gap + 0.1 for c in self.w.crowd.near(a, gap))
+
+    def join(self, busy) -> None:
+        """Cặp nào đã đứng dậy và ở sát nhau thì đi thành một khối tới cửa. busy: ai đang lách, đang nép hoặc không còn đường ra."""
+        w, here, apart = self.w, None, []
+        for a, b in self.pairs:
+            if a in w.seated or b in w.seated or a in busy or b in busy or a in w.wide or b in w.wide or w.target[a] != w.target[b]:
+                apart.append((a, b))
+                continue
+            here = here or w.crowd.places()
+            if a not in here or b not in here:
+                continue
+            gap, out = math.dist(here[a], here[b]), a not in w.entering and b not in w.entering  # out: cả hai đã ra tới lối bậc
+            if gap > (ACROSS if out else JOIN) or not out and self.between(a, b, here):
+                apart.append((a, b))
+                continue
+            split = (a in w.entering) != (b in w.entering)
+            front = (b if a in w.entering else a) if split else min(a, b, key=lambda one: w.togo(one, here[one]))
+            back = b if front == a else a
+            self.aside -= {a, b}
+            w.join(front, back)
+        self.pairs = apart
 
     def update(self, slim: set[int]) -> set[int]:
         """Xét mọi cặp một lần. slim: những người đang lách chỗ kẹt, không đụng vào. Trả về ai đổi tốc độ chờ."""

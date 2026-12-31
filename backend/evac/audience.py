@@ -3,6 +3,7 @@
 Tốc độ, tỷ lệ và nguồn của từng số nằm trong thong_so/khan_dai.json.
 
 Nhận: mặt bằng, tỷ lệ nhóm hoặc danh sách khách. Trả: danh sách Person: ghế, nhóm, người đi cùng."""
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,6 +18,10 @@ GROUPS = (*SPEEDS, "wheelchair")
 SHARES = {g: v["ty_le"] for g, v in PARAMS["nhom"].items() if "ty_le" in v}
 ASSISTED = PARAMS["nhom"]["assisted"]["ty_le_rieng"]
 NOTICE_DELAY = tuple(PARAMS["nhom"]["assisted"]["nhan_tre"])  # giây, nhận ra báo động chậm hơn
+
+
+BESIDE = 2.0  # mét, giả định: xa hơn mức này không phải ngồi cạnh nhau. Hai ghế hai bên lối bậc cách chừng 1,7 m vẫn tính, hai bên cầu thang
+# giữa hàng ghế cách hơn 4 m thì không, dù số ghế liền nhau
 
 
 @dataclass(frozen=True)
@@ -76,7 +81,7 @@ def by_share(stand: Stand, seats: list[int] | None = None, seed: int = 1) -> lis
         for i in order:
             block, row, n = labels[i]
             near = next((beside[k] for k in ((block, row, n + 1), (block, row, n - 1))
-                         if k in beside and beside[k] not in group), None)
+                         if k in beside and beside[k] not in group and math.dist(stand.seats[i], stand.seats[beside[k]]) <= BESIDE), None)
             if i not in group and near is not None:
                 group[i], group[near] = kind, "adult"
                 mate[i], mate[near] = near, i

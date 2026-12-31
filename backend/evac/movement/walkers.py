@@ -13,6 +13,7 @@ from .engine import PUSH, Crowd
 from ..layout.place import Place, length
 
 SLIM_RADIUS = 0.12  # mét, giả định: bề ngang khi xoay vai lách qua
+TWO = math.sqrt(2)  # khối hai người chiếm diện tích bằng hai người, nên bán kính gấp căn 2, như khối xe lăn ở wheelchair.py
 SLIM_PUSH = 2.0  # lực đẩy giữa người với người lúc lách, bình thường là PUSH
 
 
@@ -50,6 +51,7 @@ class Walkers:
         self.ids, self.kind = [], {}  # kind: {người: nhóm}
         self.base, self.target, self.path = {}, {}, {}  # tốc độ riêng, đích, các đoạn phải qua
         self.wide = {}  # thân to, không thu nhỏ được khi lách
+        self.mate = {}  # {người trước: người sau} của các cặp đã đi thành một khối
         self.seated = {}  # {người: giây khởi hành} của người chưa đi
         self.step = {}  # đang ở đoạn thứ mấy trên đường của mình
         self.entering = set()  # chưa vào tới đoạn đầu tiên
@@ -104,12 +106,26 @@ class Walkers:
         self.entering.add(a)
         self.crowd.send(a, self.entry(*spot))
 
+    def join(self, front: int, mate: int) -> None:
+        """Từ đây hai người đi thành một khối, theo đường của người trước."""
+        self.mate[front] = mate
+        self.crowd.join(front, mate)
+        self.forget([mate])
+        self.holding.pop(front, None)
+        self.slow.pop(front, None)  # Floor tính lại theo người chậm hơn trên bậc
+        self.squeeze(front, False)
+        self.pace(front)
+
+    def people(self, ids) -> list[int]:
+        """Kể cả người sau của mỗi khối hai người."""
+        return list(dict.fromkeys(b for a in ids for b in ((a, self.mate[a]) if a in self.mate else (a,))))
+
     def pace(self, a: int) -> None:
         self.crowd.set_speed(a, self.capped.get(a, self.base[a]), self.slow.get(a, 1), self.holding.get(a, 1), self.hazy.get(a, 1))
 
     def squeeze(self, a: int, thin: bool) -> None:
         """Thu người lại để lách, hoặc trở về bình thường."""
-        self.crowd.set_body(a, self.wide.get(a) or (min(self.radius, SLIM_RADIUS) if thin else self.radius), SLIM_PUSH if thin else PUSH)
+        self.crowd.set_body(a, self.wide.get(a) or (min(self.radius, SLIM_RADIUS) if thin else self.radius) * (TWO if a in self.mate else 1), SLIM_PUSH if thin else PUSH)
 
     # đang ở đâu trên đường
     def along(self, a: int, position) -> tuple[float, float]:

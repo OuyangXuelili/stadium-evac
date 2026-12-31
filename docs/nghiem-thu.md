@@ -35,20 +35,20 @@ Công thức, vì sao có 2,4 và 65, xác suất kết luận đạt sai: xem [
 
 Hàng ghế phải chờ lâu được ghi riêng, vì đó là hậu quả của lối bậc bị nghẽn, không phải nguyên nhân.
 
-**Năm kịch bản đang dùng**, lõi `9843c9dc2b5f`, 3.717 ghế, 10 lượt mỗi kịch bản. Mọi lối bậc của cả ba khu đều thành chỗ ùn ở cả 10 lượt. Bảng ghi hai lối bậc có hàng chờ lâu nhất, trung bình 10 lượt:
+**Năm kịch bản đang dùng**, lõi `355aa298137e`, 3.717 ghế, 10 lượt mỗi kịch bản. Mọi lối bậc của cả ba khu đều thành chỗ ùn ở cả 10 lượt. Bảng ghi hai lối bậc có hàng chờ lâu nhất, trung bình các lượt không có người kẹt:
 
 | Kịch bản | Lối bậc | Hàng chờ liên tục | Đông nhất, người |
 |---|---|---|---|
-| KB-01, mở mọi lối | Khu B, lối bậc 2 | 362 giây | 423 |
-| KB-01, mở mọi lối | Khu B, lối bậc 1 | 359 giây | 441 |
-| KB-02, chặn lối 3 khu A | Khu VIP, lối bậc 2 | 616 giây | 650 |
-| KB-02, chặn lối 3 khu A | Khu A, lối bậc 3 | 532 giây | 427 |
-| KB-03, có xe lăn | Khu B, lối bậc 2 | 362 giây | 422 |
-| KB-03, có xe lăn | Khu B, lối bậc 1 | 356 giây | 438 |
-| KB-04, vật rơi | Khu A, lối bậc 3 | 415 giây | 526 |
-| KB-04, vật rơi | Khu B, lối bậc 2 | 363 giây | 423 |
-| KB-05, cháy | Khu A, lối bậc 3 | 432 giây | 548 |
-| KB-05, cháy | Khu B, lối bậc 2 | 362 giây | 423 |
+| KB-01, mở mọi lối | Khu B, lối bậc 2 | 362 giây | 421 |
+| KB-01, mở mọi lối | Khu B, lối bậc 1 | 358 giây | 442 |
+| KB-02, chặn lối 3 khu A | Khu VIP, lối bậc 2 | 546 giây | 629 |
+| KB-02, chặn lối 3 khu A | Khu A, lối bậc 2 | 468 giây | 532 |
+| KB-03, có xe lăn | Khu B, lối bậc 2 | 359 giây | 424 |
+| KB-03, có xe lăn | Khu B, lối bậc 1 | 358 giây | 442 |
+| KB-04, vật rơi | Khu A, lối bậc 3 | 408 giây | 530 |
+| KB-04, vật rơi | Khu B, lối bậc 2 | 360 giây | 418 |
+| KB-05, cháy | Khu A, lối bậc 3 | 426 giây | 548 |
+| KB-05, cháy | Khu B, lối bậc 2 | 362 giây | 419 |
 
 **Lõi cũ, khu A trên mặt bằng cũ 1.454 ghế, chỉ để đối chiếu:**
 
@@ -111,15 +111,15 @@ Kịch bản có hai cách đi là khán giả tự đi và đi theo phiếu. Ch
 
 ## 5. Kết quả trên khán đài Đông
 
-**Năm kịch bản đang dùng**, lõi `9843c9dc2b5f`, 3.717 ghế, khán giả tự đi, 10 lượt mỗi kịch bản. Số từng khu ở [kiểm chứng, mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài).
+**Năm kịch bản đang dùng**, lõi `355aa298137e`, 3.717 ghế, khán giả tự đi, 10 lượt mỗi kịch bản. Hai lượt còn người kẹt là do lỗi mô hình. Số từng khu ở [kiểm chứng, mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài).
 
 | Kịch bản | Người | Người cuối ra, 10 lượt | Khu A và khu B so với mốc 480 giây | Khu VIP so với mốc 360 giây, ước tính | Kết luận |
 |---|---|---|---|---|---|
-| KB-01, mở mọi lối | 3.717 | 400 đến 433 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-02, chặn lối 3 khu A | 3.717 | 582 đến 746 giây | Quá ở 10 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-03, có xe lăn | 3.350 | 401 đến 414 giây (9 lượt) | Kịp ở 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-04, vật rơi ở khu A | 3.717 | 440 đến 505 giây, còn 16 đến 20 người ở chỗ sự cố | Quá ở 1 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
-| KB-05, cháy ở khu A | 3.717 | 462 đến 632 giây, còn 21 đến 29 người ở chỗ sự cố | Quá ở 5 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-01, mở mọi lối | 3.717 | 404 đến 422 giây (9 lượt) | Kịp ở 10 trên 10 lượt, nhưng 1 lượt còn 83 người kẹt ở khu VIP | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-02, chặn lối 3 khu A | 3.717 | 537 đến 682 giây | Quá ở 10 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-03, có xe lăn | 3.350 | 401 đến 506 giây | Quá ở 1 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-04, vật rơi ở khu A | 3.717 | 442 đến 523 giây, còn 15 đến 20 người ở chỗ sự cố | Quá ở 3 trên 10 lượt | Quá ở 10 trên 10 lượt | **Không đạt** |
+| KB-05, cháy ở khu A | 3.717 | 475 đến 537 giây (9 lượt), còn 21 đến 29 người ở chỗ sự cố | Quá ở 6 trên 9 lượt, 1 lượt còn 2 người kẹt | Quá ở 10 trên 10 lượt | **Không đạt** |
 
 ### Số của lõi cũ, chỉ để đối chiếu
 

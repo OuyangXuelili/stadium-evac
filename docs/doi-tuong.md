@@ -37,15 +37,15 @@ Ai không đăng ký hỗ trợ thì xếp nhóm theo loại vé. Nếu camera �
 | Nhóm | Cách đi | Đã có |
 |---|---|---|
 | Người lớn, người trẻ, người già | Tự chọn lối hoặc theo phiếu phân luồng | Có, tốc độ tùy nhóm và chiều lên xuống |
-| Trẻ em | Khi đi cặp, lấy tốc độ ban đầu của người chậm hơn | Có, lúc đông vẫn có thể bị tách |
-| Khuyết tật trí tuệ | Nhận báo động chậm thêm 5,6 đến 10,2 giây. Khi có người đi cùng, cả hai chờ người sẵn sàng sau | Có, lúc đông vẫn có thể bị tách |
+| Trẻ em | Khi đi cặp, lấy tốc độ ban đầu của người chậm hơn | Có, đi cùng người lớn thành một khối |
+| Khuyết tật trí tuệ | Nhận báo động chậm thêm 5,6 đến 10,2 giây. Khi có người đi cùng, cả hai chờ người sẵn sàng sau | Có, đi cùng người kèm thành một khối |
 | Xe lăn và người đi kèm | Từ khu xe lăn ra lối không bậc. Lối đó bị chặn thì chờ nhân viên tại khoang, lấy khoang làm **điểm chờ** là giả định | Có, với khoang đặt ở vị trí đề xuất |
 
 [`walkers.py`](../backend/evac/movement/walkers.py) theo dõi tốc độ và đường đi của từng người. Khi có [số liệu cháy](vung-chay.md), khói có thể làm họ đi chậm, khí độc có thể làm họ không tự đi được nữa. Nhiệt bức xạ có thể khiến họ quay lại sớm hơn.
 
 **Khi vướng nhau** có ba cách xử lý. Các ngưỡng dưới đây là giả định cho mô phỏng.
 
-- **Đi cặp.** Người đi trước chậm lại khi cách bạn quá 2 m. Ở miệng hàng ghế, nếu một người còn trong hàng thì ngưỡng là 1,2 m. Người trước có thể đứng đợi nếu không chắn lối; đã ra lối bậc mà bạn còn trong hàng ghế thì vẫn đợi, nhiều nhất 30 giây. Người sau nép mình lách theo. Xem [`companions.py`](../backend/evac/movement/companions.py).
+- **Đi cặp.** Khi cả hai đã đứng dậy, cách nhau trong 1 m và không có ai ở giữa, họ đi thành một khối tới cửa: chiếm chỗ bằng hai người, trên bậc đi theo người chậm hơn. Đã ra tới lối bậc thì mức này là 1,2 m. Chỉ ghép cặp hai ghế cách nhau không quá 2 m. Trước khi nhập khối, người đi trước chậm lại khi cách bạn quá 2 m. Ở miệng hàng ghế, nếu một người còn trong hàng thì ngưỡng là 1,2 m. Người trước có thể đứng đợi nếu không chắn lối; đã ra lối bậc mà bạn còn trong hàng ghế thì vẫn đợi, nhiều nhất 30 giây. Người sau nép mình lách theo. Xem [`companions.py`](../backend/evac/movement/companions.py).
 - **Kẹt ở đầu hàng.** Đứng yên 10 giây mà phía trước trống thì xoay vai lách qua. Xem [`squeezing.py`](../backend/evac/movement/squeezing.py).
 - **Gặp người ngược chiều trong hàng ghế.** Nếu cả hai cần đi qua nhau mà vướng liên tục 10 giây, bên nào ít người đi cùng chiều hơn thì nhường. Một người nép vào ghế, người kia xoay vai đi qua. Hai người cùng đi tới một lối bậc nằm giữa họ thì không tính. Xem [`passing.py`](../backend/evac/movement/passing.py).
 
