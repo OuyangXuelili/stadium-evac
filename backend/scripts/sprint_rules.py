@@ -24,8 +24,8 @@ class Item(NamedTuple):
 
 
 def vi(x: float, digits: int = 1) -> str:
-    """Số viết kiểu Việt Nam, 1.234,5. Nửa thì làm tròn lên: 193,25 thành 193,3."""
-    x = Decimal(str(round(x, 6))).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
+    """Số viết kiểu Việt Nam, 1.234,5. Nửa thì làm tròn lên, 193,25 thành 193,3, như các tài liệu đã công bố."""
+    x = Decimal(x).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
     return f"{x:,f}".translate(str.maketrans(",.", ".,"))
 
 
