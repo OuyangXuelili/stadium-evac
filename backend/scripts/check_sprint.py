@@ -1,6 +1,6 @@
 """Bộ kiểm Sprint 2 và 3: một lệnh, in từng mục đạt hay không đạt kèm số đo. Chỉ đọc database, không xếp lượt mô phỏng nào.
 
-  python -m scripts.check_sprint --ra kiem-sprint --agent "agent-*.txt" --agent-ma ma-code.txt --nguoi-that nguoi-that.csv
+  python -m scripts.check_sprint --ra kiem-sprint --agent "agent-*.txt" --agent-ma "ma-code-*.txt" --nguoi-that nguoi-that.csv
   python -m scripts.check_sprint ... --chay-bai-thu      chạy thêm bài thử, lint, build khi code này chưa có kết quả
   python -m scripts.check_sprint ... --ghi-tai-lieu      ghi các bảng số từ database vào docs rồi mới kiểm
 
@@ -12,6 +12,7 @@ import argparse
 import csv
 import glob
 import json
+import logging
 import os
 import re
 import shutil
@@ -147,6 +148,16 @@ def in_order(pattern: str | None) -> list[Path]:
     return sorted(map(Path, glob.glob(pattern)), key=lambda p: p.stat().st_mtime) if pattern else []
 
 
+def hashes_of(logs: list[Path], pattern: str | None) -> dict[str, str]:
+    """{tên log: mã code của lần đó}. File ma-code-lan-15-16.txt ghi mã của lần 15 tới lần 16."""
+    found = {}
+    for file in map(Path, glob.glob(pattern or "")):
+        if span := re.search(r"lan-(\d+)(?:-(\d+))?", file.stem):
+            first, last = int(span[1]), int(span[2] or span[1])
+            found |= {p.name: file.read_text(encoding="utf-8") for p in logs if (n := re.search(r"lan-(\d+)", p.stem)) and first <= int(n[1]) <= last}
+    return found
+
+
 def report(items: list[Item], core: str, source: str) -> str:
     mark = {True: "ĐẠT", False: "KHÔNG ĐẠT", None: "CHƯA CÓ SỐ"}
     bad = [i for i in items if i.ok is not True]
@@ -163,11 +174,12 @@ def main() -> int:
     ask.add_argument("--loi", help="12 ký tự đầu của lõi khác lõi trong code này, chỉ để xem lại số cũ")
     ask.add_argument("--nguoi-that", type=Path, help="csv: loi, ca, seed, giay, con_lai")
     ask.add_argument("--agent", help="các file log hỏi 20 câu, ví dụ agent-*.txt")
-    ask.add_argument("--agent-ma", type=Path, help="mã sha256 của code agent lúc chạy các log đó")
+    ask.add_argument("--agent-ma", help="các file mã sha256 của code lúc hỏi, tên có lan-15-16 để biết của lần nào")
     ask.add_argument("--chay-bai-thu", action="store_true")
     ask.add_argument("--ghi-tai-lieu", action="store_true")
     args = ask.parse_args()
     args.ra.mkdir(parents=True, exist_ok=True)
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # không in từng lần gọi lẫn vào bảng kết quả
 
     from runs.request import CORE
     here = CORE.split("/")[-1][:12]
@@ -188,8 +200,8 @@ def main() -> int:
     items.append(rules.real_people(people, LIMITS))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         items.append(sprint_drill.item(Path(tmp)))
-    items.append(rules.agent([(p.name, p.read_text(encoding="utf-8", errors="replace")) for p in in_order(args.agent)],
-                             args.agent_ma.read_text(encoding="utf-8") if args.agent_ma and args.agent_ma.exists() else "", HOME, LIMITS))
+    logs = in_order(args.agent)
+    items.append(rules.agent([(p.name, p.read_text(encoding="utf-8", errors="replace")) for p in logs], hashes_of(logs, args.agent_ma), HOME, LIMITS))
     items += rules.code(code_tests(args.ra, args.chay_bai_thu))
     items += tables.check({d.name: d.read_text(encoding="utf-8") for d in docs}, made, core, LIMITS)
 

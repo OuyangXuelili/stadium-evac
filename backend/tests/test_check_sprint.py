@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts import sprint_drill, sprint_rules as rules, sprint_tables as tables
-from scripts.check_sprint import LIMITS, in_order
+from scripts.check_sprint import LIMITS, hashes_of, in_order
 
 CORE, OLD = "a" * 12, "b" * 12
 SIZE = {"A": 500, "B": 300, "VIP": 200}
@@ -150,10 +150,11 @@ def test_agent(tmp_path):
     code = "".join(f"{h} *ask.py\n" for h in sorted(rules._hashes(tmp_path / "ask.py"))[:1])
 
     def ok(*texts, hashes=code):
-        return rules.agent([(str(n), t) for n, t in enumerate(texts)], hashes, tmp_path, LIMITS).ok
+        return rules.agent([(str(n), t) for n, t in enumerate(texts)], {str(n): hashes for n in range(len(texts))}, tmp_path, LIMITS).ok
     assert ok(log(), log()) is True
     assert ok(log("sai"), log(), "Mô hình: x. Đang hỏi 20 câu", log()) is True  # lần chưa hỏi được câu nào không tính
     assert ok(log(), log("sai")) is False
+    assert ok(log(), log("đúng, câu ghép sẵn")) is True
     assert ok(log(), log("sai"), log()) is False  # đúng, sai, đúng không phải hai lần liền
     assert ok(log(), log(count=14, end=False), log()) is False  # dở dang cắt chuỗi
     assert ok(log(), log(answer="Mất 431,6 giây.")) is False  # ghi đúng nhưng số sai
@@ -170,6 +171,8 @@ def test_logs_are_read_in_time_order(tmp_path):
         (tmp_path / name).write_text("x", encoding="utf-8")
         os.utime(tmp_path / name, (n, n))
     assert [p.name for p in in_order(str(tmp_path / "*.txt"))] == ["lan-9.txt", "lan-10.txt"]
+    (tmp_path / "ma-code-lan-8-9.sha").write_text("x", encoding="utf-8")
+    assert list(hashes_of(in_order(str(tmp_path / "*.txt")), str(tmp_path / "ma-code-*"))) == ["lan-9.txt"]
 
 
 def test_code_results():

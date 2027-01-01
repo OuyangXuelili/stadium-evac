@@ -167,38 +167,39 @@ def real_people(rows: list[dict], limits: dict) -> Item:
 
 
 def read_log(text: str, count: int) -> dict:
-    """Đọc lại từng câu, không tin dòng tổng kết: câu ghi đúng mà câu trả lời không chứa đáp án số thì tính là sai."""
+    """Đọc lại từng câu, không tin dòng tổng kết: câu ghi đúng mà câu trả lời không chứa đáp án số thì tính là sai.
+    Câu ghép sẵn là khi mô hình lỗi, phần mềm tự trả lời từ database; người hỏi vẫn nhận số đúng nên tính là đúng, và ghi rõ có mấy câu."""
     asked = re.findall(r"^(\d+)\. \[([^\]]+)\] (.*?)\n(.*?)^\s*đáp án: (.*?)$", text, re.M | re.S)
     wrong = []
     for n, mark, _, answer, expected in asked:
         said = {float(x.replace(".", "").replace(",", ".")) for x in re.findall(r"\d+(?:\.\d{3})*(?:,\d+)?", answer)}
         numbers = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", expected)] if re.fullmatch(r"[\d.,() ]+", expected.strip()) else []
         reversed_ = expected.strip() == "đạt" and "không đạt" in answer.lower()
-        if mark != "đúng" or any(x not in said for x in numbers) or reversed_:
+        if not mark.startswith("đúng") or any(x not in said for x in numbers) or reversed_:
             wrong.append(int(n))
     total = re.search(r"Đúng (\d+) trên (\d+) câu", text)
     whole = [int(a[0]) for a in asked] == list(range(1, count + 1))
-    return {"asked": len(asked), "wrong": wrong, "whole": whole,
+    return {"asked": len(asked), "wrong": wrong, "whole": whole, "canned": sum(mark == "đúng, câu ghép sẵn" for _, mark, *_ in asked),
             "good": whole and not wrong and bool(total) and total.groups() == (str(count),) * 2 and not re.search(r"\bfailed\b", text)}
 
 
-def agent(logs: list[tuple[str, str]], hashes: str, home: Path, limits: dict) -> Item:
-    """logs: cũ trước mới sau. Lần chưa hỏi được câu nào thì không tính là một lần; lần hỏi dở dang thì cắt chuỗi."""
+def agent(logs: list[tuple[str, str]], hashes: dict[str, str], home: Path, limits: dict) -> Item:
+    """logs: cũ trước mới sau. hashes: {tên log: mã sha256 của code lúc chạy log đó}. Lần chưa hỏi được câu nào thì không tính là một lần; lần hỏi dở dang thì cắt chuỗi."""
     need, count = limits["lan_dung_lien_tiep"], limits["cau_hoi_agent"]
     name = f"Agent đúng {count} câu {need} lần liền"
     read = [(n, read_log(t, count)) for n, t in logs]
     last = [(n, r) for n, r in read if r["asked"]][-need:]
     if len(last) < need:
         return Item(name, None, f"mới có {len(last)} log hỏi được câu", "Code1")
-    found = "; ".join(f"{n}: " + (f"đúng {count}" if r["good"] else f"sai câu {r['wrong']}" if r["wrong"] else f"mới hỏi {r['asked']} câu, chưa xong")
+    found = "; ".join(f"{n}: " + (f"đúng {count}" + (f", trong đó {r['canned']} câu ghép sẵn" if r["canned"] else "") if r["good"] else f"sai câu {r['wrong']}" if r["wrong"] else f"mới hỏi {r['asked']} câu, chưa xong")
                       for n, r in last)
-    listed = re.findall(r"^([0-9a-f]{64}) [ *](\S+)$", hashes, re.M)
-    changed = [p for h, p in listed if h not in _hashes(home / p)]
-    if not listed:
-        found += "; chưa có mã code của hai lần đó"
+    listed = {n: re.findall(r"^([0-9a-f]{64}) [ *](\S+)$", hashes.get(n, ""), re.M) for n, _ in last}
+    changed = sorted({p for rows in listed.values() for h, p in rows if h not in _hashes(home / p)})
+    if missing := [n for n, rows in listed.items() if not rows]:
+        found += f"; chưa có mã code của {', '.join(missing)}"
     elif changed:
         found += f"; code đang kiểm khác code lúc hỏi: {', '.join(changed)}"
-    return Item(name, all(r["good"] for _, r in last) and bool(listed) and not changed, found, "Code1")
+    return Item(name, all(r["good"] for _, r in last) and not missing and not changed, found, "Code1")
 
 
 def _hashes(file: Path) -> set[str]:
