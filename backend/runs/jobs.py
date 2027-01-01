@@ -95,7 +95,7 @@ def execute(org: str, run_id: str, owner: str, prepare) -> None:
     except Exception as e:  # ghi lại để web báo lỗi, không để lượt chạy treo mãi
         log.exception("Luot %s loi", run_id)
         try:
-            save(org, run_id, owner, status="failed", error=str(getattr(e, "detail", e))[:500])
+            save(org, run_id, owner, status="failed", error=str(getattr(e, "detail", None) or e)[:500])
         except Canceled:
             pass
 

@@ -29,8 +29,8 @@ KINDS = {".py", ".json", ".html", ".mako"}
 TOP = "chay-khan-dai"
 
 
-def export(s, out: Path, repeats: int, codes: tuple = ()) -> tuple[int, int]:
-    """Trả (số phương án, số lượt)."""
+def export(s, out: Path, repeats: int, codes: tuple = (), seeds: range | None = None) -> tuple[int, int]:
+    """Trả (số phương án, số lượt). seeds: chỉ các seed này, khi chia cho nhiều máy."""
     jobs = []
     for option in s.scalars(select(Option).where(Option.scenario_id.is_(None)).order_by(Option.created)):
         if not option.request.get("tier") or not any(r.status == "queued" and r.engine_version == CORE for r in option.runs):
@@ -41,7 +41,13 @@ def export(s, out: Path, repeats: int, codes: tuple = ()) -> tuple[int, int]:
         w = Workflow(s, SimpleNamespace(organization_id=option.organization_id, user_id=None, role="engineer"))
         jobs.append({"option": option.id, "input_hash": option.input_hash, "core": CORE, "name": title(option.request),
                      "way": "phiếu" if option.request.get("plan") else "khu cháy ra trước" if option.request.get("first") else "LED" if option.request["led"] else "tự đi",
-                     "seeds": [n for n in range(1, repeats + 1) if n not in done], "request": w.tier_job(option)})
+                     "seeds": [n for n in seeds or range(1, repeats + 1) if n not in done], "request": w.tier_job(option)})
+    write(out, jobs)
+    return len(jobs), sum(len(j["seeds"]) for j in jobs)
+
+
+def write(out: Path, jobs: list[dict]) -> None:
+    """Gói chạy được một mình: code của sản phẩm, thư viện cần cài, và các việc được giao."""
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for folder in CODE:
             for p in sorted((HOME / folder).rglob("*")):
@@ -54,7 +60,6 @@ def export(s, out: Path, repeats: int, codes: tuple = ()) -> tuple[int, int]:
             z.write(p, f"{TOP}/{p.name}")
         for i, job in enumerate(jobs):
             z.writestr(f"{TOP}/viec/{i:02}.json", json.dumps(job, ensure_ascii=False))
-    return len(jobs), sum(len(j["seeds"]) for j in jobs)
 
 
 def bring(s, source: Path) -> tuple[int, list[str]]:
@@ -72,6 +77,9 @@ def bring(s, source: Path) -> tuple[int, list[str]]:
             run = option and next((x for x in option.runs if x.seed == r["seed"] and x.engine_version == CORE), None)
             if not why and run and run.status in ("running", "done"):
                 why = "lượt này đã xong hoặc đang chạy trên máy này"
+                if run.status == "done" and name.startswith("doi-chieu-"):  # lượt nhỏ mọi máy đều chạy, xem more_wide.add_twin
+                    same = all(run.summary[k] == r["summary"][k] for k in ("total_time", "remaining", "areas", "exits"))
+                    why = "hai máy ra cùng số" if same else "HAI MÁY RA KHÁC SỐ, đừng gộp kết quả của máy này vào chung bảng"
             if why:
                 skipped.append(f"{name}: {why}")
                 continue

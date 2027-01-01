@@ -164,13 +164,14 @@ Mặc định là không ưu tiên ai: mọi khán giả ra cùng lúc, đúng n
 | 2 | Tất cả những người còn lại, gồm cả khách VIP | Như trên |
 
 - Không hướng dẫn nào nhóm đã đọc cho khách VIP ra trước. Mức `vip` chỉ để chạy so sánh ở KB-05, và luôn đứng sau đợt 1 nếu dùng chung.
-- Khu có cháy là khối ghế dùng chung lối bậc bị chặn. Nhóm suy ra từ "tầng có cháy" trong hướng dẫn cho nhà nhiều tầng; hướng dẫn không cho khoảng cách mét nào.
+- Khi chạy cả khán đài, đợt 1 là cả khu có cháy (`first`) và người cần đi kèm cùng người đi với họ ở mọi khu (`needy_first`, mặc định bật). Phương án tạo trước ngày 31/12/2026 chưa có `needy_first` thì giữ cách cũ: người cần đi kèm ở khu khác vẫn phải chờ.
+- Trong một khu, khu có cháy là khối ghế dùng chung lối bậc bị chặn. Nhóm suy ra từ "tầng có cháy" trong hướng dẫn cho nhà nhiều tầng; hướng dẫn không cho khoảng cách mét nào.
 - `head_start` là số giây đợt sau được báo chậm hơn. Chưa tìm được nguồn cho con số này nên không có giá trị mặc định: phải tự ghi và chạy thử nhiều mức.
 - Khu VIP có cửa riêng (`doors`) và thời hạn riêng (`time_limit`) theo hồ sơ thiết kế. Bảng nguồn từng số chưa đưa lên repo.
 
 ## Kịch bản nào dùng dữ liệu nào
 
-KB-01 đến KB-05 là [năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). Các ca chia nhóm tuổi, đóng một cánh cửa, ghép cả tầng và người cần đi kèm không chạy tiếp, phần mềm vẫn hỗ trợ.
+KB-01 đến KB-05 là [năm kịch bản đang dùng](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài). Các ca chia nhóm tuổi, đóng một cánh cửa, ghép cả tầng và người cần đi kèm nằm ngoài năm kịch bản này, phần mềm vẫn chạy được: nhóm tuổi và cánh cửa bằng `scripts.validate_doors`, người cần đi kèm bằng `scripts.more_wide`.
 
 | Kịch bản | Khai ở đâu | Lõi hiện tại |
 |---|---|---|
@@ -184,7 +185,7 @@ KB-01 đến KB-05 là [năm kịch bản đang dùng](kiem-chung.md#8-năm-kị
 | KB-04, KB-05: vật rơi, cháy | Kịch bản có `incident`. Bật LED là cách đi `mode=led`, không phải dữ liệu kịch bản | Chạy được |
 | KB-05: cháy, so thứ tự ra | `priority` khi bấm chạy: không đặt, `[["nguy_hiem","khuyet_tat"]]`, hoặc `[["vip"]]` để so sánh | Chạy được, mỗi đợt sau được báo chậm hơn `head_start` giây |
 
-Kết quả mỗi lượt được tách theo nhóm người, khu, hạng vé và đợt ra. Khi có vật rơi, người bị trúng hoặc bị cô lập được đếm riêng, không coi là đã ra. Phương án có chia đợt không lẫn vào bảng so hai cách đi, web để ở mục "Ai ra trước".
+Kết quả mỗi lượt được tách theo nhóm người, khu, hạng vé và đợt ra. Lượt cả khán đài ghi thêm `groups`, `pairs`, `zones` (khối ghế nào ra cửa nào) và `waves` (từng đợt ra lúc mấy), tính ở [`runs/people.py`](../backend/runs/people.py). Lượt chạy trước khi có các mục này thì `python -m scripts.conclude` đọc lại từ file chiếu. Khi có vật rơi, người bị trúng hoặc bị cô lập được đếm riêng, không coi là đã ra. Phương án có chia đợt không lẫn vào bảng so hai cách đi, web để ở mục "Ai ra trước".
 
 **Đèn LED:** `POST /scenarios/{id}/leds` tính hướng đèn từ chỗ mọi người đang đứng trong lượt chiếu, `POST /scenarios/{id}/leds/confirm` để người trực xác nhận, `GET /scenarios/{id}/leds` cho bộ điều khiển đèn đọc. Lệnh nằm ở cột `scenario.led_order`, chưa xác nhận thì `GET` không trả gì. Chưa nối đèn thực tế.
 

@@ -80,17 +80,19 @@ Phiên bản lõi mô phỏng: `355aa298137e`, 12 ký tự đầu của mã SHA-
 - Ca 300 người trên mặt bằng cũ (`scripts.validate`), 3 lượt: lệch từ nhanh hơn 1,5% đến chậm hơn 1,8% so với mốc 185 giây.
 - 299 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
 
-**Chia nhóm tuổi và đóng một cánh cửa, lõi cũ `e7485201e00f`, chạy ngày 27/12, mỗi ca 10 lượt, không ai kẹt.** Hai ca này không còn trong năm kịch bản đang dùng, giữ lại để đối chiếu:
+**Chia nhóm tuổi và đóng một cánh cửa, lõi `355aa298137e`, chạy ngày 31/12 trên máy đám mây, mỗi ca 10 lượt.** Hai ca này không nằm trong năm kịch bản của khán đài Đông:
 
-| Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Mô hình so với thực tế | Trong 10% |
-|---|---|---|---|---|---|---|
-| Chia nhóm tuổi | 300 | không có | 206,9 | 204,2 đến 212,0 | chậm hơn thí nghiệm 1 5,2% | không so được |
-| Khán đài MU1, mở cả cửa (MU11) | 300 | 94 | 87,7 | 86,2 đến 89,5 | nhanh hơn 6,7% | Đạt |
-| Khán đài MU1, đóng một cánh (MU16) | 300 | 138 | 126,4 | 122,8 đến 129,2 | nhanh hơn 8,4% | Đạt, 1 trên 10 lượt lệch quá 10% |
-| Khán đài MU2, mở cả cửa (MU21) | 300 | 113 | 105,0 | 103,2 đến 107,5 | nhanh hơn 7,1% | Đạt |
-| Khán đài MU2, đóng một cánh (MU24) | 300 | 143 | 129,2 | 125,5 đến 140,2 | nhanh hơn 9,7% | Đạt, sát ngưỡng, 6 trên 10 lượt lệch quá 10% |
+| Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Mô hình so với thực tế | Trong 10% | Lõi cũ `e7485201e00f` |
+|---|---|---|---|---|---|---|---|
+| Chia nhóm tuổi | 300 | không có | 210,1 | 204,0 đến 214,5 | chậm hơn thí nghiệm 1 7,3% | không so được | 206,9 |
+| Khán đài MU1, mở cả cửa (MU11) | 300 | 94 | 88,0 | 86,3 đến 90,8 | nhanh hơn 6,4% | Đạt | 87,7 |
+| Khán đài MU1, đóng một cánh (MU16) | 300 | 138 | 126,4 | 123,3 đến 127,8 | nhanh hơn 8,4% | Đạt, 9 lượt; 1 lượt còn 2 người kẹt | 126,4 |
+| Khán đài MU2, mở cả cửa (MU21) | 300 | 113 | 105,0 | 102,5 đến 107,3 | nhanh hơn 7,1% | Đạt | 105,0 |
+| Khán đài MU2, đóng một cánh (MU24) | 300 | 143 | 128,5 | 126,8 đến 129,8 | nhanh hơn 10,1% | **Không đạt**, 3 trên 10 lượt lệch quá 10% | 129,2 |
 
-- **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** khán đài MU1 tăng 44% (thực tế 47%), MU2 tăng 23% (thực tế 27%).
+- **MU24 không còn trong ngưỡng 10%.** Lõi cũ ra 9,7%, có một lượt chậm bất thường 140,2 giây kéo trung bình lên. Lõi này không có lượt nào như vậy.
+- **MU16 seed 5 còn 2 người kẹt, là lỗi mô hình.** Hai người đi lẻ, ngược chiều trong cùng một hàng ghế, đứng đẩy qua lại tới khi chương trình dừng ở giây 153,75. Đây là lỗi hai người đẩy nhau ở mục 8, chưa sửa. Lượt này không tính vào trung bình.
+- **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** khán đài MU1 tăng 44% (thực tế 47%), MU2 tăng 22% (thực tế 27%).
 - **Cả bốn ca mở và đóng cánh cửa đều ra nhanh hơn thực tế.** Tin vào số này thì dễ tưởng là đủ thời gian, nên khi dùng phải cộng thêm phần dự phòng.
 - Nhóm không chỉnh thông số nào cho vừa các ca này. Nhưng bề rộng cửa (2,4 m, đóng một cánh còn 1,2 m) và số ghế mỗi hàng là giả định, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
 

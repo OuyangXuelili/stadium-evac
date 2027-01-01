@@ -112,10 +112,23 @@ Cho cả khán đài, các khu chạy chung: dùng `five_wide`, lối ghi kèm m
     python -m scripts.five_wide --chay 1
     python -m scripts.five_wide --chi 2 --chan A-1,B-2 --muc 45 --chay 1
 
+Hai ca trong bảng giao việc nằm ngoài năm kịch bản: người cần đi kèm (1% và 5% khán giả), và khu cháy được ra trước. Từ ngày 01/01/2027 nhóm chỉ chốt năm kịch bản nên hai ca này không chạy, lệnh giữ lại để dùng sau.
+
+    python -m scripts.more_wide --chay 10
+
+Bảng kết luận của mọi kịch bản cả khán đài: có kịp mốc không, khối ghế nào ra cửa nào. Chỉ đọc lượt đã xong, không chạy mô phỏng.
+
+    python -m scripts.conclude --ra ket-luan
+
 Chạy trên máy khác: đóng gói các phương án đang chờ, giải nén ở máy kia, bấm `CHAY.cmd`, rồi nạp file kết quả về. Gói có mặt bằng của sân, không đưa lên mạng.
 
     python -m scripts.carry --xuat goi.zip --luot 10
     python -m scripts.carry --nhap ket-qua.zip
+
+Đổi lõi mô phỏng thì chạy lại năm kịch bản ở máy khác, đúng đầu vào và seed cũ. Số của lõi cũ vẫn giữ. Dòng đầu chỉ lấy vài lượt để thử bản sửa, dòng sau lấy đủ 50 lượt cho hai máy.
+
+    python -m scripts.rerun --luot KB-01:6,KB-03:3,KB-04:4,KB-05:8 --goi thu-lai
+    python -m scripts.rerun --chay 10 --goi nam-kich-ban --may 2
 
 ## Bộ tình huống tính sẵn
 

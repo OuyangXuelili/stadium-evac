@@ -34,9 +34,10 @@ from accounts.access import check, readable
 from accounts.auth import audit, require
 from results import tier_sheet
 from results.service import Results, guessed
+from . import people as crowd
 from .request import CORE
 from stands.spec import stand_of
-from scenarios.situation import Fire, Hazard, Several, accounted, door_plan, each, has_fallen, hazard
+from scenarios.situation import NEEDY, Fire, Hazard, Several, accounted, door_plan, each, has_fallen, hazard
 
 
 SHEETS: dict[str, dict] = {}  # {mã phương án: phiếu đã soạn}, giữ trong bộ nhớ của web
@@ -54,6 +55,7 @@ class TierInput(BaseModel):
     plan: bool = False  # đi theo phiếu phân luồng, mỗi khu một phiếu do hệ thống đề xuất
     first: list[str] = []  # khi cháy: mã các khu được báo ra trước, khu còn lại chờ thêm head_start giây
     head_start: float | None = Field(None, gt=0, le=300)
+    needy_first: bool = True  # người cần đi kèm và người đi cùng họ ở khu khác cũng ra ngay đợt đầu, nguồn ở scenarios/situation.py
     headcounts: dict[str, str] = {}  # {mã khu: lần chốt số người}; khu không có ở đây thì kín ghế
     share: float = Field(1.0, ge=0.05, le=1)  # lấy bớt khán giả để chạy thử cho nhanh
     repeats: int = Field(1, ge=1, le=20)
@@ -86,7 +88,8 @@ def joined(tier: dict, seed: int = 1) -> tuple[Place, dict]:
         stand = stands[a["code"]] = stand_of(a["spec"])
         people = [Person(**p) for p in a["audience"]] if a["audience"] is not None else by_share(stand)
         if wait := a.get("wait"):  # xe lăn thêm ở dưới nên không phải chờ: người khó đi lại ra từ đợt đầu
-            people = [replace(p, delay=p.delay + wait) for p in people]
+            needy = {s for p in people if p.group in NEEDY for s in (p.seat, p.mate)} if a.get("needy_first") else set()
+            people = [p if p.seat in needy else replace(p, delay=p.delay + wait) for p in people]
         place = to_place(stand, list(stand.exits), people, plan=a.get("plan"))
         if has_bays:  # join cần cùng bảng thông số nhóm ở cả khu không có khoang
             place = add_chairs(place, stand, seed, count=a.get("chairs"))
@@ -128,7 +131,8 @@ def execute(request: dict, seed: int, db: Path, film: Path, on_progress) -> dict
         # Khu chỉ có xe chờ nhân viên không có quỹ đạo để tổng hợp.
         result["areas"].setdefault(a["code"], {"people": 0, "remaining": 0, "to_other": 0,
                                               "last_out": 0.0, "limit": a["limit"]})
-    return {**result, "hotspots": seen["hotspots"], "incident": seen["incident"]}
+    _, used = prepare(place, np.random.default_rng(seed), request["share"], request["shut"])  # đúng danh sách người lõi đã nhận
+    return {**result, "hotspots": seen["hotspots"], "incident": seen["incident"], **crowd.split(db, used)}
 
 
 class Tiers(Results):
@@ -167,6 +171,8 @@ class Tiers(Results):
                 extra["beyond"] = stand.facts["beyond"]["metres"]
             if body.first and at["code"] not in body.first:
                 extra["wait"] = body.head_start
+                if body.needy_first:
+                    extra["needy_first"] = True
             areas.append({"code": at["code"], "x": at["x"], "y": at["y"], "turn": at["turn"], "limit": stand.facts.get("limit"), "version_id": version.id,
                           "spec": version.spec, "audience": people, "headcount_id": head, **extra})
             links += [[k["left"], k["near"], k["right"], k["far"]] for k in stand.facts.get("links") or []]
@@ -249,6 +255,7 @@ class Tiers(Results):
     def tier_job(self, option) -> dict:
         saved = option.request
         body = TierInput(**{k: saved[k] for k in ("name", "shut", "where", "incident", "led", "share", "plan", "first", "head_start") if k in saved},
+                         needy_first=any(a.get("needy_first") for a in saved["tier"]["areas"]),  # phương án cũ chưa có mục này thì giữ như cũ
                          headcounts={a["code"]: a["headcount_id"] for a in saved["tier"]["areas"] if a["headcount_id"]})
         request = self.tier_request(body, saved["tier"]["areas"])
         check(option.input_hash == _hash(request), "Mặt bằng hoặc khán giả đã khác lúc tạo phương án, hãy tạo lượt mới")
