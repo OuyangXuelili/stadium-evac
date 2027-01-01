@@ -7,7 +7,7 @@
   "nguoi_ket_toi_da": 0,
   "su_co_duoc_tru": ["fire"],
   "su_co_tru_cho_xac_nhan": [null],
-  "ghi_chu_cho_xac_nhan": "null là vật rơi, vì lượt có vật rơi không ghi kind. Yêu cầu gốc chỉ trừ người không ra được vì cháy. Ngày 02/01 tạm trừ thêm người bị vật rơi chặn, ghi riêng số người, người kẹt chỗ khác vẫn tính là kẹt. Muốn về cách tính gốc thì để danh sách này rỗng.",
+  "ghi_chu_cho_xac_nhan": "null là vật rơi, vì lượt có vật rơi không ghi kind. Yêu cầu gốc chỉ trừ người không ra được vì cháy. Ngày 02/01 tạm trừ thêm người ở đúng chỗ vật rơi, ghi riêng số người, người kẹt chỗ khác vẫn tính là kẹt. Muốn về cách tính gốc thì để danh sách này rỗng.",
   "cap_tach_toi_da": 0.01,
   "moc_giay": {"A": 480, "B": 480, "VIP": 360},
   "lech_dem_cua": 0.01,

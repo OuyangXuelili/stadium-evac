@@ -1,6 +1,6 @@
 # Kết quả kiểm chứng
 
-Cập nhật 01/01/2027. Trung bình được tính từ số đã lưu của từng lượt, chưa làm tròn.
+Cập nhật 02/01/2027. Trung bình được tính từ số đã lưu của từng lượt, chưa làm tròn.
 
 **Đang dùng:** lõi `355aa298137e`, mặt bằng 3.717 ghế (khu A 1.560, khu VIP 951, khu B 1.206), năm kịch bản KB-01 đến KB-05. Số để trích nằm ở phần [Kiểm chứng độc lập](#kiểm-chứng-độc-lập) và [mục 8](#8-năm-kịch-bản-trên-cả-khán-đài). Chỗ nào ghi "lõi cũ" hoặc "mặt bằng cũ" thì chỉ để đối chiếu, không trích làm kết quả.
 
@@ -54,22 +54,32 @@ Ngày 24/12 nhóm đổi mặt bằng và tốc độ. Bảng dưới là 40 lư
 
 **Thí nghiệm 2, 3, 4 không còn là kiểm chứng độc lập**, vì nhóm đã xem kết quả ba ca này trước khi chọn bộ tốc độ. Muốn kiểm chứng độc lập thì phải tìm một thí nghiệm khác chưa dùng.
 
-<!--SPRINT:nguoi-that-->
-| Kịch bản | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
-|---|---|---|---|---|---|---|
-| Thí nghiệm 1 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
-| Thí nghiệm 2 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
-| Thí nghiệm 3 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
-| Thí nghiệm 4 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
-<!--/SPRINT-->
-
-Thí nghiệm 1 đến 4 lần lượt có 300, 150, 100 và 75 người.
+<!--DOICHIEU-->
+| Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
+|---|---|---|---|---|---|---|---|
+| Thí nghiệm 1 | 300 | 188 và 179 | 195,8 | 193,3 đến 198,8 | 10 | chậm hơn 4,2%, chậm hơn 9,4% | Đạt |
+| Thí nghiệm 2 | 150 | 107 | 103,2 | 101,5 đến 105,5 | 10 | nhanh hơn 3,6% | Đạt |
+| Thí nghiệm 3 | 100 | 79 | 75,2 | 74,0 đến 77,3 | 10 | nhanh hơn 4,8% | Đạt |
+| Thí nghiệm 4 | 75 | 64 | 64,6 | 60,5 đến 67,3 | 10 | chậm hơn 0,9% | Đạt |
+<!--/DOICHIEU-->
 
 - **Thí nghiệm 1 đạt nhưng sát ngưỡng:** trung bình chậm hơn TU25 9,4%, ngưỡng là 10%. Riêng lượt chậm nhất đã chậm hơn TU25 11,0%.
 - Thí nghiệm 2 và 3 ra nhanh hơn thực tế. Vậy khi khán đài vắng, mô hình có thể cho thời gian ngắn hơn thực tế.
 - Người tham gia thí nghiệm trẻ và đi nhanh hơn, 1,55 m/s ([Burghardt, trang 42](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=55)). Nhập đúng tốc độ đó thì thí nghiệm 2, 3, 4 nhanh hơn thực tế 13,9 đến 17,3%, không đạt (đo bằng lõi cũ, chưa chạy lại). Vậy tổng thời gian khớp được một phần là do các sai lệch bù cho nhau.
 
-- **40 lượt này chạy trên máy đám mây.** Laptop của nhóm chạy lại seed 1 bằng lõi `9843c9dc2b5f` ra hơi khác: thí nghiệm 2 102,5 so với 104,25 giây, thí nghiệm 3 75,5 so với 75,0, thí nghiệm 4 67,25 so với 67,0. Cả hai máy đều trong ngưỡng 10%, nhưng không trộn số của hai máy trong một bảng. Thí nghiệm 1 chưa chạy lại trên laptop.
+**Laptop của nhóm chạy lại đủ 40 lượt ngày 02/01/2027, cùng lõi và cùng seed.** Kết luận không đổi, nhưng thí nghiệm 1 sát ngưỡng hơn. Không trộn số của hai máy trong một bảng; các tài liệu khác trích bảng trên.
+
+<!--SPRINT:nguoi-that-->
+| Kịch bản | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Số lượt | Mô hình so với thực tế | Trong 10% |
+|---|---|---|---|---|---|---|
+| Thí nghiệm 1 | 188 và 179 | 196,6 | 192,5 đến 199,5 | 10 | chậm hơn 4,6%, chậm hơn 9,8% | Đạt |
+| Thí nghiệm 2 | 107 | 103,1 | 100,5 đến 105,3 | 10 | nhanh hơn 3,7% | Đạt |
+| Thí nghiệm 3 | 79 | 74,8 | 73,3 đến 75,8 | 10 | nhanh hơn 5,3% | Đạt |
+| Thí nghiệm 4 | 64 | 64,9 | 60,5 đến 67,3 | 10 | chậm hơn 1,4% | Đạt |
+<!--/SPRINT-->
+
+- Trên laptop, 6 trên 10 lượt của thí nghiệm 1 chậm hơn TU25 quá 10%, lượt chậm nhất chậm hơn 11,5%. So với TU21 thì không lượt nào quá 10%.
+- Bảng trên laptop có file số từng lượt. Bảng của máy đám mây hiện chỉ còn số từng lượt của lần chạy ngày 30/12 bằng lõi trước, ra cùng trung bình.
 
 ![Mô phỏng so với thực tế, thí nghiệm 1 đến 4](hinh/so-voi-thuc-te.png)
 
@@ -96,8 +106,9 @@ Phiên bản lõi mô phỏng: `355aa298137e`, 12 ký tự đầu của mã SHA-
 | Khán đài MU2, mở cả cửa (MU21) | 300 | 113 | 105,0 | 102,5 đến 107,3 | nhanh hơn 7,1% | Đạt | 105,0 |
 | Khán đài MU2, đóng một cánh (MU24) | 300 | 143 | 128,5 | 126,8 đến 129,8 | nhanh hơn 10,1% | **Không đạt**, 3 trên 10 lượt lệch quá 10% | 129,2 |
 
-- **MU24 không còn trong ngưỡng 10%.** Lõi cũ ra 9,7%, có một lượt chậm bất thường 140,2 giây kéo trung bình lên. Lõi này không có lượt nào như vậy.
-- **MU16 seed 5 còn 2 người kẹt, là lỗi mô hình.** Hai người đi lẻ, ngược chiều trong cùng một hàng ghế, đứng đẩy qua lại tới khi chương trình dừng ở giây 153,75. Đây là lỗi hai người đẩy nhau ở mục 8, chưa sửa. Lượt này không tính vào trung bình.
+- **MU24 không đạt ngưỡng 10%.** Trên máy đám mây ca này nhanh hơn thực tế 10,1%.
+- **Laptop chạy lại đủ 40 lượt ngày 02/01, cùng lõi và cùng seed,** ra 87,7; 126,4; 105,0 và 129,2 giây cho MU11, MU16, MU21, MU24, không ai kẹt. MU24 lệch 9,7%, nhưng có 6 trên 10 lượt lệch quá 10%, và trung bình được một lượt chậm bất thường 140,3 giây kéo lên. Bỏ lượt đó thì lệch 10,5%. Hai máy ra hai phía của ngưỡng nên nhóm giữ kết luận không đạt. Số của laptop trùng với lõi cũ ở cột cuối, vậy chênh lệch trong bảng là do máy, không phải do lõi mới.
+- **MU16 seed 5 trên máy đám mây còn 2 người kẹt, là lỗi mô hình.** Hai người đi lẻ, ngược chiều trong cùng một hàng ghế, đứng đẩy qua lại tới khi chương trình dừng ở giây 153,75. Đây là lỗi hai người đẩy nhau ở mục 8, chưa sửa. Lượt này không tính vào trung bình.
 - **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** khán đài MU1 tăng 44% (thực tế 47%), MU2 tăng 22% (thực tế 27%).
 - **Cả bốn ca mở và đóng cánh cửa đều ra nhanh hơn thực tế.** Tin vào số này thì dễ tưởng là đủ thời gian, nên khi dùng phải cộng thêm phần dự phòng.
 - Nhóm không chỉnh thông số nào cho vừa các ca này. Nhưng bề rộng cửa (2,4 m, đóng một cánh còn 1,2 m) và số ghế mỗi hàng là giả định, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
@@ -264,7 +275,7 @@ Hai lượt còn người kẹt (KB-01 seed 6 và KB-05 seed 8) không tính và
 | KB-05 | 484,6 (443,2 đến 506,4) | 423,1 (400,4 đến 536,8) | 398,2 (357,2 đến 515,6) | 479,4 (455,8 đến 516,1) |
 <!--/SPRINT-->
 
-**Khu nào đi cửa nào, số người trung bình mỗi lượt.** Cộng ngang bằng số khán giả của khu. Cột cuối là người chưa ra khi lượt chạy dừng, gồm cả người kẹt và người còn lại vì sự cố:
+**Khu nào đi cửa nào, số người trung bình mỗi lượt.** Cộng ngang bằng số khán giả của khu. Cột cuối là người chưa ra khi lượt chạy dừng, gồm cả người kẹt và người còn lại vì sự cố. Bảng đọc lại từ file chiếu của từng lượt, mỗi lượt lệch nhiều nhất 2 người so với số lõi đếm ở cửa:
 
 <!--SPRINT:cua-->
 | Kịch bản | Khu ngồi | Khán giả | Cửa A-1 | Cửa A-2 | Cửa A-3 | Cửa A-xe-lan-1 | Cửa A-xe-lan-2 | Cửa B-1 | Cửa B-2 | Cửa VIP-1 | Cửa VIP-2 | Chưa ra |
@@ -288,9 +299,10 @@ Hai lượt còn người kẹt (KB-01 seed 6 và KB-05 seed 8) không tính và
 
 - **Chưa kịch bản nào đạt cho cả khán đài**, vì khu VIP ước tính quá mốc 360 giây ở cả 50 lượt. Ước tính này lấy tốc độ riêng của từng người, chưa tính chỗ đông trên đoạn từ chân cầu thang tới hành lang ngoài.
 - **KB-01:** khu A và khu B kịp mốc 480 giây ở cả 10 lượt.
-- **KB-02:** kín ghế mà mất lối 3 của khu A thì cả 10 lượt đều quá mốc.
-- **KB-04 và KB-05 còn người không ra được** vì chỗ bị chặn cắt đường của họ. Đây là kết quả của sự cố, đếm riêng với người kẹt.
-- **KB-01 seed 6, 83 người kẹt ở khu VIP, là lỗi mô hình.** Một cặp đi cùng dừng hẳn từ giây 83 ở góc lỗ cầu thang. Sau đó phía trước đã trống mà cặp này vẫn không đi, nên chặn những người phía sau. Lõi trước không kẹt ở seed này. Nhiều khả năng do cách cho hai người đi thành một khối, chưa kiểm chứng và chưa sửa.
+- **KB-02:** kín ghế mà mất lối 3 của khu A thì khu A quá mốc ở cả 10 lượt. Khu B vẫn kịp.
+- **KB-04 còn 15 đến 20 người chưa ra ở mỗi lượt, KB-05 còn 21 đến 29 người.** Ở giây 60 họ đang đứng đúng chỗ vật rơi hoặc chỗ cháy. Mô phỏng đưa họ ra khỏi lượt chạy và đếm là chưa ra, không mô phỏng việc cứu họ. Không ai khác bị cắt hết đường ở cả 20 lượt. Nhóm này đếm riêng với người kẹt. Riêng KB-05 seed 8 còn thêm 2 người kẹt do lỗi mô hình.
+- Trong bảng cửa, 0,1 đến 0,3 người "chưa ra" của khu B và khu VIP ở KB-04 và KB-05 là sai số khi đọc file chiếu. Kết quả gốc của các lượt này ghi mọi người chưa ra đều ngồi ở khu A.
+- **KB-01 seed 6, 83 người kẹt ở khu VIP, là lỗi mô hình.** Một cặp đi cùng dừng hẳn từ giây 83 ở góc lỗ cầu thang. Sau đó phía trước đã trống mà cặp này vẫn không đi, nên chặn những người phía sau. Lõi trước không kẹt ở seed này. Nhóm đã dựng lại được cảnh này trên một khán đài giả định: khối hai người to hơn một người nên bị tường giữ lại ở góc. Bản sửa chạy tốt trên khán đài giả định, chưa chạy trên khán đài này nên chưa dùng.
 - **Lỗi hai người đẩy nhau trong hàng ghế vẫn còn từ lõi trước.** Hai người ngược chiều ép sát nhau và trôi dọc hàng ghế vài xăng-ti-mét mỗi giây. Quy tắc nhường đường ở [`passing.py`](../backend/evac/movement/passing.py) không nhận ra cảnh này. Lõi này có cảnh giống vậy ở KB-05 seed 8 (2 người chưa ra khi chương trình dừng) và KB-03 seed 3 (hai người ra trễ, kéo cả lượt lên 505,8 giây trong khi những người khác của khu A đã ra ở giây 341). Chưa rà các lượt còn lại. Lượt KB-03 seed 3 vẫn được tính vào bảng, không bỏ lượt nào cho đẹp số.
 - Các kịch bản này không có số đo thực tế để so, nên chưa biết lệch bao nhiêu phần trăm.
 <!--/SPRINT-LOI-->

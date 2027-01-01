@@ -118,7 +118,7 @@ Kịch bản có hai cách đi là khán giả tự đi và đi theo phiếu. Ch
 Phạm vi của Sprint 2 và 3 là năm kịch bản dưới đây. Trong bảng giao việc, KB-10 (người cần đi kèm) và KB-14 (khu nào ra trước) ngoài phạm vi. Hai mã này là số của bảng giao việc, khác với [mã cũ của các kịch bản](kiem-chung.md#tên-kịch-bản).
 
 <!--SPRINT-LOI-->
-**Năm kịch bản đang dùng**, lõi `355aa298137e`, 3.717 ghế, khán giả tự đi, 10 lượt mỗi kịch bản. Hai lượt còn người kẹt là do lỗi mô hình và không tính vào các cột thời gian. Ở KB-04 và KB-05, giờ người cuối ra không gồm những người còn lại ở chỗ sự cố. Số từng khu ở [kiểm chứng, mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài).
+**Năm kịch bản đang dùng**, lõi `355aa298137e`, 3.717 ghế, khán giả tự đi, 10 lượt mỗi kịch bản. Hai lượt còn người kẹt là do lỗi mô hình và không tính vào các cột thời gian. KB-04 còn 15 đến 20 người mỗi lượt, KB-05 còn 21 đến 29 người, vì họ đứng đúng chỗ vật rơi hoặc chỗ cháy lúc sự cố xảy ra. Họ không nằm trong cột "Người kẹt" và giờ người cuối ra, nhưng vẫn là người chưa ra, nên riêng điều này cũng đủ để hai kịch bản không đạt. Số từng khu ở [kiểm chứng, mục 8](kiem-chung.md#8-năm-kịch-bản-trên-cả-khán-đài).
 
 <!--SPRINT:ket-luan-->
 | Kịch bản | Tình huống | Người | Người cuối ra | Lượt quá mốc 480 giây | Lượt quá mốc 360 giây, ước tính | Người kẹt | Kết luận |

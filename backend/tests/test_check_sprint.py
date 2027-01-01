@@ -172,7 +172,10 @@ def test_real_people_at_the_doors():
     assert ok(sheet(note=", 9 lượt; 1 lượt còn 2 người kẹt")) is False
     assert ok(sheet(core=OLD)) is None  # bảng của lõi khác thì không lấy
     rows = [{"core": CORE, "case": "MU24", "seed": s, "time": 128.5, "left": 0} for s in range(10)]
-    assert ok(sheet(), rows) is False  # số từng lượt được tin hơn bảng trong tài liệu
+    assert ok(sheet(), rows) is False
+    near = [r | {"time": 129.2} for r in rows]
+    assert ok(sheet(), near) is True
+    assert ok(sheet(MU24=128.5), near) is False  # hai máy ra hai kết luận thì không lấy bộ đẹp hơn
 
 
 def log(last="đúng", answer="Mất 413,6 giây.", count=20, end=True):

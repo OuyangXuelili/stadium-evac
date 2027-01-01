@@ -84,7 +84,7 @@ def nobody_left(code, mine, limits) -> Item:
     if excused:
         found.append(f"{min(excused)} đến {max(excused)} người mỗi lượt không ra được vì cháy, được trừ")
     if waiting:
-        found.append(f"{min(waiting)} đến {max(waiting)} người mỗi lượt bị vật rơi chặn, tạm trừ và chờ xác nhận; theo yêu cầu gốc chỉ trừ cháy thì mục này không đạt")
+        found.append(f"{min(waiting)} đến {max(waiting)} người mỗi lượt ở đúng chỗ vật rơi, tạm trừ và chờ xác nhận; theo yêu cầu gốc chỉ trừ cháy thì mục này không đạt")
     if blocked:
         found.append(f"{min(blocked)} đến {max(blocked)} người mỗi lượt còn ở chỗ sự cố không phải cháy, không được trừ")
     if wrong:
@@ -175,25 +175,24 @@ def real_people(rows: list[dict], limits: dict) -> Item:
 
 
 def doors_people(rows: list[dict], text: str, core: str, limits: dict) -> Item:
-    """Bốn ca người thật mở và đóng cánh cửa. Có số từng lượt thì tính từ đó, chưa có thì đọc bảng đã công bố của đúng lõi này trong tài liệu."""
+    """Bốn ca người thật mở và đóng cánh cửa. Xét cả số từng lượt và bảng đã công bố của đúng lõi này trong tài liệu:
+    hai bộ chạy trên hai máy, ra hơi khác nhau, nên có bộ nào không đạt là không đạt, không chọn bộ đẹp hơn."""
     top, need = limits["lech_nguoi_that"], limits["luot_toi_thieu"]
-    name, found, ok, source = f"So với người thật, ca mở và đóng cánh cửa, lệch tối đa {top:.0%}", [], True, set()
+    name, found, ok = f"So với người thật, ca mở và đóng cánh cửa, lệch tối đa {top:.0%}", [], True
     head = re.search(rf"đóng một cánh cửa, lõi `{core}`.*?(?=\n\n[^|])", text, re.S)
     for case, measured in limits["nguoi_that_dong_cua_giay"].items():
-        mine = {r["seed"]: r for r in rows if r["case"] == case}
-        if len(mine) >= need:
-            time, left = fmean(r["time"] for r in mine.values() if not r["left"]), sum(r["left"] for r in mine.values())
-            source.add("số từng lượt")
-        elif head and (row := re.search(rf"^\|[^|\n]*\({case}\)[^|\n]*\|[^|\n]*\|[^|\n]*\| *([\d.,]+) *\|.*$", head[0], re.M)):
-            time = float(row[1].replace(".", "").replace(",", "."))
-            left = int(m[1]) if (m := re.search(r"còn (\d+) người kẹt", row[0])) else 0
-            source.add("bảng đã công bố, chưa có file số từng lượt")
-        else:
+        seen, mine = [], {r["seed"]: r for r in rows if r["case"] == case}
+        clear = [r["time"] for r in mine.values() if not r["left"]]
+        if len(mine) >= need and clear:
+            seen.append(("từng lượt", fmean(clear), sum(r["left"] for r in mine.values())))
+        if head and (row := re.search(rf"^\|[^|\n]*\({case}\)[^|\n]*\|[^|\n]*\|[^|\n]*\| *([\d.,]+) *\|.*$", head[0], re.M)):
+            left = re.search(r"còn (\d+) người kẹt", row[0])
+            seen.append(("bảng đã công bố", float(row[1].replace(".", "").replace(",", ".")), int(left[1]) if left else 0))
+        if not seen:
             return Item(name, None, f"chưa có số ca {case} bằng lõi này", "Code")
-        off = time / measured - 1
-        ok &= abs(off) <= top and not left
-        found.append(f"{case} {'+' if off > 0 else ''}{vi(100 * off)}%" + (f", còn {left} người kẹt" if left else ""))
-    return Item(name, ok, "; ".join(found) + f" ({', '.join(sorted(source))})", "Code")
+        ok &= all(abs(time / measured - 1) <= top and not left for _, time, left in seen)
+        found.append(f"{case} " + ", ".join(f"{vi(100 * (time / measured - 1))}% ({where}{f', còn {left} người kẹt' if left else ''})" for where, time, left in seen))
+    return Item(name, ok, "; ".join(found), "Code")
 
 
 def read_log(text: str, count: int) -> dict:
