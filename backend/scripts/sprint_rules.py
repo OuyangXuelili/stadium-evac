@@ -21,6 +21,7 @@ class Item(NamedTuple):
     ok: bool | None
     found: str
     who: str
+    waiting: bool = False  # đạt nhờ cách tính chưa được xác nhận, theo yêu cầu gốc thì không đạt
 
 
 def vi(x: float, digits: int = 1) -> str:
@@ -68,7 +69,7 @@ def nobody_left(code, mine, limits) -> Item:
     name = f"{code}: không ai kẹt, trừ người không ra được vì cháy"
     if not mine:
         return Item(name, None, "chưa có lượt", "Code")
-    wrong, left, excused, blocked = [], [], [], []
+    wrong, left, excused, waiting, blocked = [], [], [], [], []
     for r in mine:
         s, seen = r["summary"], r["summary"].get("incident") or {}
         by_area = sum(a["remaining"] for a in s["areas"].values())
@@ -77,16 +78,20 @@ def nobody_left(code, mine, limits) -> Item:
         if stuck(r):
             left.append((r["seed"], stuck(r)))
         if held(r):
-            (excused if seen.get("kind") in limits["su_co_duoc_tru"] else blocked).append(held(r))
+            kind = seen.get("kind")
+            (excused if kind in limits["su_co_duoc_tru"] else waiting if kind in limits["su_co_tru_cho_xac_nhan"] else blocked).append(held(r))
     found = [f"seed {seed} kẹt {n} người" for seed, n in left] or ["không ai kẹt do mô hình"]
     if excused:
         found.append(f"{min(excused)} đến {max(excused)} người mỗi lượt không ra được vì cháy, được trừ")
+    if waiting:
+        found.append(f"{min(waiting)} đến {max(waiting)} người mỗi lượt bị vật rơi chặn, tạm trừ và chờ xác nhận; theo yêu cầu gốc chỉ trừ cháy thì mục này không đạt")
     if blocked:
         found.append(f"{min(blocked)} đến {max(blocked)} người mỗi lượt còn ở chỗ sự cố không phải cháy, không được trừ")
     if wrong:
         found.append(f"số người ra và còn lại không khớp nhau ở seed {wrong}")
     most = max((n for _, n in left), default=0)
-    return Item(name, most <= limits["nguoi_ket_toi_da"] and not blocked and not wrong, "; ".join(found), "Code")
+    ok = most <= limits["nguoi_ket_toi_da"] and not blocked and not wrong
+    return Item(name, ok, "; ".join(found), "Code", ok and bool(waiting))
 
 
 def pairs(code, mine, limits) -> Item:

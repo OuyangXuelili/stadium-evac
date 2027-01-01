@@ -182,11 +182,12 @@ def hashes_of(logs: list[Path], pattern: str | None) -> dict[str, str]:
 
 def report(items: list[Item], core: str, source: str) -> str:
     mark = {True: "ĐẠT", False: "KHÔNG ĐẠT", None: "CHƯA CÓ SỐ"}
-    bad = [i for i in items if i.ok is not True]
+    bad, waiting = [i for i in items if i.ok is not True], [i for i in items if i.waiting]
+    good = len(items) - len(bad)
     lines = ["# Kết quả bộ kiểm Sprint 2 và 3", "", f"Chạy lúc {datetime.now():%H:%M ngày %d/%m/%Y}. Lõi `{core}`, {source}. Code `{git('rev-parse', '--short', 'HEAD')}`.",
              f"Ngưỡng chốt ngày {LIMITS['chot_ngay']}, ở `backend/scripts/sprint_limits.json`. {', '.join(LIMITS['ngoai_pham_vi'])} trong bảng giao việc: ngoài phạm vi.", "",
-             f"**{len(items) - len(bad)} trên {len(items)} mục đạt.**", "", "| Mục | Kết quả | Số đo | Phiên cần sửa |", "|---|---|---|---|"]
-    lines += [f"| {i.name} | {mark[i.ok]} | {i.found} | {'' if i.ok else i.who} |" for i in items]
+             f"**{good} trên {len(items)} mục đạt.**" + (f" Trong đó {len(waiting)} mục đạt nhờ cách tính chờ xác nhận; theo yêu cầu gốc là {good - len(waiting)} trên {len(items)}." if waiting else ""), "", "| Mục | Kết quả | Số đo | Phiên cần sửa |", "|---|---|---|---|"]
+    lines += [f"| {i.name} | {mark[i.ok]}{', chờ xác nhận' if i.waiting else ''} | {i.found} | {'' if i.ok else i.who} |" for i in items]
     return "\n".join(lines) + "\n"
 
 
@@ -236,7 +237,7 @@ def main() -> int:
     for name, block in made.items():
         (args.ra / f"bang-{name}.md").write_text(block + "\n", encoding="utf-8")
     print(text)
-    return 0 if all(i.ok is True for i in items) else 1
+    return 0 if all(i.ok is True and not i.waiting for i in items) else 1
 
 
 if __name__ == "__main__":

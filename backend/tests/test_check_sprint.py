@@ -76,15 +76,24 @@ def test_one_person_left_is_caught():
 
 
 def test_only_fire_excuses_people_left():
-    only_fails(good("KB-04", left=5), "stuck", code="KB-04")
+    """Theo yêu cầu gốc thì còn người vì vật rơi là không đạt. Cách tính tạm cho đạt nhưng phải đánh dấu chờ xác nhận và ghi số người."""
+    runs = good("KB-04", left=5)
+    strict = rules.nobody_left("KB-04", runs, LIMITS | {"su_co_tru_cho_xac_nhan": []})
+    assert strict.ok is False and "5 đến 5 người" in strict.found
+    now = rules.nobody_left("KB-04", runs, LIMITS)
+    assert now.ok is True and now.waiting and "5 đến 5 người" in now.found and "theo yêu cầu gốc" in now.found
+    fire = rules.nobody_left("KB-05", good("KB-05", left=5, kind="fire"), LIMITS)
+    assert fire.ok is True and not fire.waiting
+    other = rules.nobody_left("KB-05", good("KB-05", left=5, kind="lạ"), LIMITS)
+    assert other.ok is False and not other.waiting  # sự cố loại khác không được trừ
 
 
-@pytest.mark.parametrize("allowed", [["fire"], ["fire", None]])
+@pytest.mark.parametrize("allowed", [[], [None]])
 def test_stuck_elsewhere_is_not_hidden_by_the_fallen_object(allowed):
     """KB-04 còn 6 người, 5 người do vật rơi chặn, 1 người kẹt chỗ khác: dù có trừ vật rơi hay không cũng phải báo."""
     runs = good("KB-04", left=6)
     runs[3]["summary"]["incident"]["hit"] = 5
-    found = rules.nobody_left("KB-04", runs, LIMITS | {"su_co_duoc_tru": allowed})
+    found = rules.nobody_left("KB-04", runs, LIMITS | {"su_co_tru_cho_xac_nhan": allowed})
     assert found.ok is False and "seed 4 kẹt 1 người" in found.found
 
 
@@ -269,6 +278,7 @@ def test_limits_are_the_agreed_ones():
     """Đổi ngưỡng là phải sửa cả ở đây, để không ai hạ ngưỡng mà không thấy."""
     found = json.loads((Path(__file__).parents[1] / "scripts" / "sprint_limits.json").read_text(encoding="utf-8"))
     assert found["luot_toi_thieu"] == 10 and found["nguoi_ket_toi_da"] == 0 and found["cap_tach_toi_da"] == 0.01 and found["su_co_duoc_tru"] == ["fire"]
+    assert found["su_co_tru_cho_xac_nhan"] in ([None], [])  # vật rơi, tạm trừ; mục đạt nhờ nó luôn mang chữ chờ xác nhận
     assert found["moc_giay"] == {"A": 480, "B": 480, "VIP": 360} and found["lech_nguoi_that"] == 0.10 and found["lech_dem_cua"] == 0.01
     assert found["nguoi_that_dong_cua_giay"] == {"MU11": 94, "MU16": 138, "MU21": 113, "MU24": 143}
     assert found["cau_hoi_agent"] == 20 and found["lan_dung_lien_tiep"] == 2 and len(found["kich_ban"]) == 5
