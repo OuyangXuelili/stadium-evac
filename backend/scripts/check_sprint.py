@@ -222,6 +222,7 @@ def main() -> int:
     for code in LIMITS["kich_ban"]:
         items += rules.scenario(code, runs.get(code, []), core, exits, LIMITS)
     items.append(rules.real_people(people, LIMITS))
+    items.append(rules.doors_people(people, docs[0].read_text(encoding="utf-8"), core, LIMITS))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         items.append(sprint_drill.item(Path(tmp)))
     logs = in_order(args.agent)

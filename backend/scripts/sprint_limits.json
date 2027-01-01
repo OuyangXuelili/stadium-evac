@@ -1,6 +1,6 @@
 {
   "chot_ngay": "2027-01-01",
-  "ghi_chu": "Chốt trước khi có kết quả của lõi 51019463a47c. Muốn đổi thì đổi ở đây và ghi lý do trong commit, không đổi sau khi xem số để cho đạt.",
+  "ghi_chu": "Chốt trước khi có kết quả của lõi 51019463a47c. Muốn đổi thì đổi ở đây và ghi lý do trong commit, không đổi sau khi xem số để cho đạt. Ngày 01/01 thêm bốn ca đóng cánh cửa sau khi thấy MU24 lệch 10,1%: thêm mục làm bộ kiểm chặt hơn, ngưỡng giữ nguyên 10%.",
   "kich_ban": ["KB-01", "KB-02", "KB-03", "KB-04", "KB-05"],
   "ngoai_pham_vi": ["KB-10", "KB-14"],
   "luot_toi_thieu": 10,
@@ -11,6 +11,7 @@
   "lech_dem_cua": 0.01,
   "lech_nguoi_that": 0.10,
   "nguoi_that_giay": {"1": [188, 179], "2": [107], "3": [79], "4": [64]},
+  "nguoi_that_dong_cua_giay": {"MU11": 94, "MU16": 138, "MU21": 113, "MU24": 143},
   "cau_hoi_agent": 20,
   "lan_dung_lien_tiep": 2
 }

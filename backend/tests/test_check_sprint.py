@@ -149,6 +149,23 @@ def test_real_people():
     assert rules.real_people(people()[:-1], LIMITS).ok is None
 
 
+def test_real_people_at_the_doors():
+    real = LIMITS["nguoi_that_dong_cua_giay"]
+
+    def sheet(core=CORE, note="", **change):
+        lines = [f"| Khán đài ({c}) | 300 | {t} | {rules.vi(change.get(c, t * 0.93))} | 1 đến 2 | x | Đạt{note if c == 'MU16' else ''} | 9 |" for c, t in real.items()]
+        return f"**Chia nhóm tuổi và đóng một cánh cửa, lõi `{core}`, mỗi ca 10 lượt.** Ca:\n\n| Kịch bản | a |\n|---|---|\n" + "\n".join(lines) + "\n\n- Hết."
+
+    def ok(text, rows=()):
+        return rules.doors_people(list(rows), text, CORE, LIMITS).ok
+    assert ok(sheet()) is True
+    assert ok(sheet(MU24=128.5)) is False  # lệch 10,1%
+    assert ok(sheet(note=", 9 lượt; 1 lượt còn 2 người kẹt")) is False
+    assert ok(sheet(core=OLD)) is None  # bảng của lõi khác thì không lấy
+    rows = [{"core": CORE, "case": "MU24", "seed": s, "time": 128.5, "left": 0} for s in range(10)]
+    assert ok(sheet(), rows) is False  # số từng lượt được tin hơn bảng trong tài liệu
+
+
 def log(last="đúng", answer="Mất 413,6 giây.", count=20, end=True):
     asked = [f"{n}. [đúng] Câu {n}?\n   {answer}\n   đáp án: 413.6\n" for n in range(1, count)] + [f"{count}. [{last}] Câu?\n   {answer}\n   đáp án: 413.6\n"]
     return "\n".join(asked) + (f"\nĐúng {count} trên 20 câu, 0 câu phải dùng câu ghép sẵn.\n" if end else "")
@@ -253,6 +270,7 @@ def test_limits_are_the_agreed_ones():
     found = json.loads((Path(__file__).parents[1] / "scripts" / "sprint_limits.json").read_text(encoding="utf-8"))
     assert found["luot_toi_thieu"] == 10 and found["nguoi_ket_toi_da"] == 0 and found["cap_tach_toi_da"] == 0.01 and found["su_co_duoc_tru"] == ["fire"]
     assert found["moc_giay"] == {"A": 480, "B": 480, "VIP": 360} and found["lech_nguoi_that"] == 0.10 and found["lech_dem_cua"] == 0.01
+    assert found["nguoi_that_dong_cua_giay"] == {"MU11": 94, "MU16": 138, "MU21": 113, "MU24": 143}
     assert found["cau_hoi_agent"] == 20 and found["lan_dung_lien_tiep"] == 2 and len(found["kich_ban"]) == 5
 
 

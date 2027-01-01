@@ -169,6 +169,28 @@ def real_people(rows: list[dict], limits: dict) -> Item:
     return Item(name, ok, "; ".join(found), "Code")
 
 
+def doors_people(rows: list[dict], text: str, core: str, limits: dict) -> Item:
+    """Bốn ca người thật mở và đóng cánh cửa. Có số từng lượt thì tính từ đó, chưa có thì đọc bảng đã công bố của đúng lõi này trong tài liệu."""
+    top, need = limits["lech_nguoi_that"], limits["luot_toi_thieu"]
+    name, found, ok, source = f"So với người thật, ca mở và đóng cánh cửa, lệch tối đa {top:.0%}", [], True, set()
+    head = re.search(rf"đóng một cánh cửa, lõi `{core}`.*?(?=\n\n[^|])", text, re.S)
+    for case, measured in limits["nguoi_that_dong_cua_giay"].items():
+        mine = {r["seed"]: r for r in rows if r["case"] == case}
+        if len(mine) >= need:
+            time, left = fmean(r["time"] for r in mine.values() if not r["left"]), sum(r["left"] for r in mine.values())
+            source.add("số từng lượt")
+        elif head and (row := re.search(rf"^\|[^|\n]*\({case}\)[^|\n]*\|[^|\n]*\|[^|\n]*\| *([\d.,]+) *\|.*$", head[0], re.M)):
+            time = float(row[1].replace(".", "").replace(",", "."))
+            left = int(m[1]) if (m := re.search(r"còn (\d+) người kẹt", row[0])) else 0
+            source.add("bảng đã công bố, chưa có file số từng lượt")
+        else:
+            return Item(name, None, f"chưa có số ca {case} bằng lõi này", "Code")
+        off = time / measured - 1
+        ok &= abs(off) <= top and not left
+        found.append(f"{case} {'+' if off > 0 else ''}{vi(100 * off)}%" + (f", còn {left} người kẹt" if left else ""))
+    return Item(name, ok, "; ".join(found) + f" ({', '.join(sorted(source))})", "Code")
+
+
 def read_log(text: str, count: int) -> dict:
     """Đọc lại từng câu, không tin dòng tổng kết: câu ghi đúng mà câu trả lời không chứa đáp án số thì tính là sai.
     Câu ghép sẵn là khi mô hình lỗi, phần mềm tự trả lời từ database; người hỏi vẫn nhận số đúng nên tính là đúng, và ghi rõ có mấy câu."""
