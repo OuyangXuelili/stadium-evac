@@ -79,6 +79,15 @@ def test_only_fire_excuses_people_left():
     only_fails(good("KB-04", left=5), "stuck", code="KB-04")
 
 
+@pytest.mark.parametrize("allowed", [["fire"], ["fire", None]])
+def test_stuck_elsewhere_is_not_hidden_by_the_fallen_object(allowed):
+    """KB-04 còn 6 người, 5 người do vật rơi chặn, 1 người kẹt chỗ khác: dù có trừ vật rơi hay không cũng phải báo."""
+    runs = good("KB-04", left=6)
+    runs[3]["summary"]["incident"]["hit"] = 5
+    found = rules.nobody_left("KB-04", runs, LIMITS | {"su_co_duoc_tru": allowed})
+    assert found.ok is False and "seed 4 kẹt 1 người" in found.found
+
+
 def test_hidden_people_are_caught():
     runs = good()
     runs[0]["summary"]["exits"]["A-1"] -= 1
