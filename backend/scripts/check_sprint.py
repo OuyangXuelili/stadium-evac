@@ -51,6 +51,18 @@ def load_runs(core: str, codes: list[str]) -> dict[str, list[dict]]:
     return {c: best[c] for c in codes if c in best}
 
 
+def fill_pairs(runs: list[dict], pattern: str | None) -> None:
+    """Lượt chạy bằng code cũ không ghi cặp tách vào database. Lấy từ file kết quả của chính lượt đó, khớp phương án, seed, lõi, thời gian và số người còn lại mới nhận."""
+    found = {}
+    for file in glob.glob(pattern or ""):
+        k = json.loads(Path(file).read_text(encoding="utf-8"))
+        found[k["option"], int(k["seed"]), k["core"].split("/")[-1][:12], k["summary"]["total_time"], k["summary"]["remaining"]] = k["pairs"]
+    for r in runs:
+        got = found.get((r["option"], r["seed"], r["core"], r["summary"].get("total_time"), r["remaining"]))
+        if got and not r["summary"].get("pairs"):
+            r["summary"] = r["summary"] | {"pairs": {"count": got["count"], "apart": got["apart"], "max_gap": got["most"]}}
+
+
 def exits_of(runs: list[dict], cache: Path) -> dict[str, dict]:
     """{mã lượt: {khối ghế: {cửa: số người}}}. Lượt cũ không ghi mục zones thì đọc lại từ file chiếu, vài giây một lượt, nên giữ lại kết quả."""
     saved = json.loads(cache.read_text(encoding="utf-8")) if cache.exists() else {}
@@ -173,6 +185,7 @@ def main() -> int:
     ask.add_argument("--ra", type=Path, required=True, help="thư mục ghi kết quả")
     ask.add_argument("--loi", help="12 ký tự đầu của lõi khác lõi trong code này, chỉ để xem lại số cũ")
     ask.add_argument("--nguoi-that", type=Path, help="csv: loi, ca, seed, giay, con_lai")
+    ask.add_argument("--cap", help="file kết quả từng lượt cũ có mục pairs, ví dụ KB-*.kq.json")
     ask.add_argument("--agent", help="các file log hỏi 20 câu, ví dụ agent-*.txt")
     ask.add_argument("--agent-ma", help="các file mã sha256 của code lúc hỏi, tên có lan-15-16 để biết của lần nào")
     ask.add_argument("--chay-bai-thu", action="store_true")
@@ -187,6 +200,7 @@ def main() -> int:
     from db import engine
     runs = load_runs(core, LIMITS["kich_ban"])
     mine = {c: [r for r in rows if r["core"] == core] for c, rows in runs.items()}
+    fill_pairs([r for rows in mine.values() for r in rows], args.cap)
     exits = exits_of([r for rows in mine.values() for r in rows], args.ra / f"cua-ra-{core}.json")
     people = [r for r in read_people(args.nguoi_that) if r["core"] == core]
     made = tables.build(LIMITS, core, mine, exits, people)

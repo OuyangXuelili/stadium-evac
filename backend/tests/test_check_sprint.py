@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts import sprint_drill, sprint_rules as rules, sprint_tables as tables
-from scripts.check_sprint import LIMITS, hashes_of, in_order
+from scripts.check_sprint import LIMITS, fill_pairs, hashes_of, in_order
 
 CORE, OLD = "a" * 12, "b" * 12
 SIZE = {"A": 500, "B": 300, "VIP": 200}
@@ -245,3 +245,18 @@ def test_limits_are_the_agreed_ones():
     assert found["luot_toi_thieu"] == 10 and found["nguoi_ket_toi_da"] == 0 and found["cap_tach_toi_da"] == 0.01 and found["su_co_duoc_tru"] == ["fire"]
     assert found["moc_giay"] == {"A": 480, "B": 480, "VIP": 360} and found["lech_nguoi_that"] == 0.10 and found["lech_dem_cua"] == 0.01
     assert found["cau_hoi_agent"] == 20 and found["lan_dung_lien_tiep"] == 2 and len(found["kich_ban"]) == 5
+
+
+def test_pairs_only_come_from_the_same_run(tmp_path):
+    summary = {"total_time": 400.0, "remaining": 0}
+    (tmp_path / "a.json").write_text(json.dumps({"option": "o", "seed": "3", "core": "1.4.3/" + "a" * 64, "summary": summary,
+                                                 "pairs": {"count": 259, "apart": 1, "most": 5.2}}), encoding="utf-8")
+
+    def filled(**change):
+        run = {"option": "o", "seed": 3, "core": "a" * 12, "remaining": 0, "summary": dict(summary)} | change
+        fill_pairs([run], str(tmp_path / "*.json"))
+        return run["summary"].get("pairs")
+    assert filled()["apart"] == 1
+    for wrong in ({"seed": 4}, {"core": "b" * 12}, {"option": "p"}, {"remaining": 2}, {"summary": {"total_time": 401.0}}):
+        assert filled(**wrong) is None
+    assert filled(summary=summary | {"pairs": {"apart": 7}})["apart"] == 7  # số trong database được ưu tiên
