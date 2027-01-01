@@ -72,10 +72,20 @@ def exits_of(runs: list[dict], cache: Path) -> dict[str, dict]:
             found[r["id"]] = rules.by_block(zones)
         elif r["id"] in saved:
             found[r["id"]] = saved[r["id"]]
-        elif (got := _from_film(r["id"])) is not None:
+        elif (got := _from_sheet(r)) is not None or (got := _from_film(r["id"])) is not None:
             found[r["id"]] = saved[r["id"]] = got
             cache.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
     return found
+
+
+def _from_sheet(run: dict) -> dict | None:
+    """Bảng đã đọc sẵn từ file chiếu, để cạnh file đó: {mã lượt}.cua.json. Khớp seed và kịch bản mới nhận."""
+    from db import DATA
+    file = DATA / f"{run['id']}.cua.json"
+    if not file.exists():
+        return None
+    got = json.loads(file.read_text(encoding="utf-8"))
+    return rules.by_block(got["zones"]) if (got["seed"], got["kb"]) == (run["seed"], run["code"]) else None
 
 
 def _from_film(run_id: str) -> dict | None:

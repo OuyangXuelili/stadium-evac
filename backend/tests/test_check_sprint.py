@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import sprint_drill, sprint_rules as rules, sprint_tables as tables
+from scripts import check_sprint, sprint_drill, sprint_rules as rules, sprint_tables as tables
 from scripts.check_sprint import LIMITS, fill_pairs, hashes_of, in_order
 
 CORE, OLD = "a" * 12, "b" * 12
@@ -274,3 +274,14 @@ def test_pairs_only_come_from_the_same_run(tmp_path):
 @pytest.mark.parametrize("x, digits, text", [(193.25, 1, "193,3"), (67.25, 1, "67,3"), (3717, 0, "3.717"), (0.5, 0, "1"), (1234.56, 1, "1.234,6"), (-3.75, 1, "-3,8")])
 def test_numbers_round_half_up(x, digits, text):
     assert rules.vi(x, digits) == text
+
+
+def test_saved_sheet_is_read_only_for_its_own_run(tmp_path, monkeypatch):
+    import db
+    monkeypatch.setattr(db, "DATA", tmp_path)
+    (tmp_path / "m1.cua.json").write_text(json.dumps({"kb": "KB-03", "seed": 4, "zones": {"A-1-trai-tren": {"A-1": 3}, "A-1-phai-duoi": {"A-1": 2, "chưa ra": 1}}}), encoding="utf-8")
+    mine = {"id": "m1", "code": "KB-03", "seed": 4}
+    assert check_sprint._from_sheet(mine) == {"A-1": {"A-1": 5, "chưa ra": 1}}
+    assert check_sprint._from_sheet(mine | {"seed": 5}) is None
+    assert check_sprint._from_sheet(mine | {"code": "KB-02"}) is None
+    assert check_sprint._from_sheet(mine | {"id": "m2"}) is None
