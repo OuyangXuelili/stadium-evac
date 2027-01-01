@@ -260,3 +260,8 @@ def test_pairs_only_come_from_the_same_run(tmp_path):
     for wrong in ({"seed": 4}, {"core": "b" * 12}, {"option": "p"}, {"remaining": 2}, {"summary": {"total_time": 401.0}}):
         assert filled(**wrong) is None
     assert filled(summary=summary | {"pairs": {"apart": 7}})["apart"] == 7  # số trong database được ưu tiên
+
+
+@pytest.mark.parametrize("x, digits, text", [(193.25, 1, "193,3"), (67.25, 1, "67,3"), (3717, 0, "3.717"), (0.5, 0, "1"), (1234.56, 1, "1.234,6"), (-3.55, 1, "-3,6")])
+def test_numbers_round_half_up(x, digits, text):
+    assert rules.vi(x, digits) == text

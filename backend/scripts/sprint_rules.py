@@ -5,6 +5,7 @@ ok là None khi chưa có số để xét; bộ kiểm coi như chưa đạt."""
 import hashlib
 import re
 from collections import Counter, defaultdict
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from statistics import fmean
 from typing import NamedTuple
@@ -23,7 +24,9 @@ class Item(NamedTuple):
 
 
 def vi(x: float, digits: int = 1) -> str:
-    return f"{x:,.{digits}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+    """Số viết kiểu Việt Nam, 1.234,5. Nửa thì làm tròn lên: 193,25 thành 193,3."""
+    x = Decimal(str(round(x, 6))).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
+    return f"{x:,f}".translate(str.maketrans(",.", ".,"))
 
 
 def by_block(zones: dict[str, dict]) -> dict[str, dict]:
