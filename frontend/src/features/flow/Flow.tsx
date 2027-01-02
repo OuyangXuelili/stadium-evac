@@ -245,14 +245,20 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
   const paper = step !== RESULT ? undefined : wide ? whole.shown?.can_sheet && whole.shown.runs.some((r) => r.status === 'done') ? widePaper(whole.shown) : undefined : sheet && paperOf(sheet)
   const sheetState = paper?.approval.status
   const renew = wide ? whole.reload : reloadOptions
+  // đã gửi mà trạng thái mới chưa về thì vẫn coi là đang gửi, kẻo nút sáng lại và bấm thêm lần nữa
+  const turn = paper && paper.id + sheetState + paper.approval.reason
+  const [sent, setSent] = useState<string>()
+  const sending = !!sent && sent === turn
   async function submitSheet() {
-    setBusy(true)
+    setSent(turn)
     setError('')
     try {
       await call(`/options/${paper!.id}/submit`, {})
       renew()
-    } catch (e) { setError((e as Error).message) }
-    setBusy(false)
+    } catch (e) {
+      setError((e as Error).message)
+      setSent(undefined)
+    }
   }
   /** Sát mốc nên số lượt đang có chưa đủ để kết luận: chạy thêm đúng số lượt máy chủ tính. */
   async function extend() {
@@ -280,10 +286,11 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
   const [mine] = whole.found
   const fit = !!paper && isSendable(paper) && isMine(paper, me.id)
   // xem kết quả xong thì nút chính là việc kế tiếp của chính kết quả này
-  const after: Next = sheetState === 'approved' ? { text: 'Mở phiếu để in', after: 'Trưởng ban an toàn đã duyệt, in ra phát cho nhân viên được.', off: false, act: () => visit(paper!.href.slice(1)) }
+  const after: Next = sending ? { text: 'Đang gửi…', after: 'Đang gửi phiếu cho trưởng ban an toàn, chờ vài giây.', off: true, act: () => {} }
+    : sheetState === 'approved' ? { text: 'Mở phiếu để in', after: 'Trưởng ban an toàn đã duyệt, in ra phát cho nhân viên được.', off: false, act: () => visit(paper!.href.slice(1)) }
     : short && !wide && head ? { text: busy ? 'Đang gửi…' : `Chạy đủ ${NEEDED} lượt để kết luận`, after: 'Xem nhanh mới có một lượt mỗi cách, chưa đủ để nói đạt hay không.', off: busy, act: more }
     : missing > 0 ? { text: busy ? 'Đang gửi…' : `Chạy thêm ${missing} lượt để kết luận`, after: short ? 'Mới xem nhanh, chưa đủ lượt để nói đạt hay không.' : 'Thời gian ra hết nằm sát mốc nên cần thêm lượt mới nói chắc được.', off: busy, act: extend }
-    : paper && fit && paper.verdict.state !== 'over' ? { text: busy ? 'Đang gửi…' : 'Gửi duyệt', after: sheetState === 'returned' ? 'Phiếu bị trả lại. Sửa xong thì gửi lại.' : 'Phiếu cho nhân viên đã soạn xong. Trưởng ban an toàn duyệt rồi mới phát được.', off: busy, act: submitSheet }
+    : paper && fit && paper.verdict.state !== 'over' ? { text: 'Gửi duyệt', after: sheetState === 'returned' ? 'Phiếu bị trả lại. Sửa xong thì gửi lại.' : 'Phiếu cho nhân viên đã soạn xong. Trưởng ban an toàn duyệt rồi mới phát được.', off: false, act: submitSheet }
     : { text: 'Thử tình huống khác', after: `Giữ nguyên ${wide ? 'khán đài' : 'khu'} và số người, kết quả này vẫn được lưu.`, off: false, act: again }
   const next: Next = (wide ? [
     { text: 'Tiếp: chọn tình huống', off: false, act: () => go(SITUATION) },
@@ -307,7 +314,7 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
   ])[step]
   const other = step === RESULT && next.act !== again
   // còn thiếu lượt để kết luận, hoặc không đạt, mà vẫn muốn trưởng ban xem
-  const early = fit && !busy && (missing > 0 || paper?.verdict.state === 'over') ? submitSheet : undefined
+  const early = fit && !busy && !sending && (missing > 0 || paper?.verdict.state === 'over') ? submitSheet : undefined
   const gone = wide && step === RESULT && whole.options && !whole.option ? 'Không tìm thấy kết quả này, có thể mặt bằng đã đổi. Bấm Thử tình huống khác để chọn lại' : ''
   const problem = error || failed || (wide ? whole.error || gone : '') || (wide ? '' : noHeads) || (step === RESULT ? noPage || noOptions || noFrames : '')
 

@@ -619,7 +619,9 @@ label.pick { display: grid; gap: 4px; margin-bottom: 12px; }
   .sheets, .sheets * { visibility: visible; }
   .sheets { position: absolute; top: 0; left: 0; width: 100%; }
   .sheet { break-after: page; border-color: #000; max-width: none; }
-  .noprint { display: none; }
+  .noprint { display: none !important; } /* khung duyệt có kiểu hiện riêng khai báo sau, không ép thì vẫn in ra */
+  .sheet table { font-size: 14px; }
+  .sheet td { padding-top: 6px; padding-bottom: 6px; }
 }
 
 .fallen { fill: var(--bad); }
