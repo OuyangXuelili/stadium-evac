@@ -152,7 +152,10 @@ def from_github(key: str) -> dict | None:
                 continue
             if same and r["status"] == "completed":
                 jobs = httpx.get(f"{api}/runs/{r['id']}/jobs", timeout=15).raise_for_status().json()["jobs"]
-                return {"where": f"GitHub, commit {r['head_sha'][:7]}", "jobs": {j["name"]: j["conclusion"] for j in jobs}}
+                notes = [n for j in jobs if j["name"].startswith("backend")
+                         for n in httpx.get(f"https://api.github.com/repos/{repo}/check-runs/{j['id']}/annotations", timeout=15).raise_for_status().json()]
+                return {"where": f"GitHub, commit {r['head_sha'][:7]}", "jobs": {j["name"]: j["conclusion"] for j in jobs},
+                        "drill": [n["message"] for n in notes if n.get("title") == sprint_drill.NAME]}
     except (httpx.HTTPError, TypeError, KeyError):
         return None
     return None
@@ -180,14 +183,21 @@ def hashes_of(logs: list[Path], pattern: str | None) -> dict[str, str]:
     return found
 
 
+PARTS = (("Yêu cầu trong bảng giao việc", "Theo tiêu chí hoàn thành của bảng. Số lượt tối thiểu, 10, là nhóm đặt.", True),
+         ("Nhóm tự kiểm thêm", "Bảng giao việc không có tiêu chí \"không ai kẹt\". Bảng có giao chạy ca đóng một cánh cửa nhưng không đặt mức lệch cho ca này; mức 10% là nhóm tự áp.", False))
+
+
 def report(items: list[Item], core: str, source: str) -> str:
     mark = {True: "ĐẠT", False: "KHÔNG ĐẠT", None: "CHƯA CÓ SỐ"}
-    bad, waiting = [i for i in items if i.ok is not True], [i for i in items if i.waiting]
-    good = len(items) - len(bad)
+    good, waiting = sum(i.ok is True for i in items), sum(i.waiting for i in items)
     lines = ["# Kết quả bộ kiểm Sprint 2 và 3", "", f"Chạy lúc {datetime.now():%H:%M ngày %d/%m/%Y}. Lõi `{core}`, {source}. Code `{git('rev-parse', '--short', 'HEAD')}`.",
              f"Ngưỡng chốt ngày {LIMITS['chot_ngay']}, ở `backend/scripts/sprint_limits.json`. {', '.join(LIMITS['ngoai_pham_vi'])} trong bảng giao việc: ngoài phạm vi.", "",
-             f"**{good} trên {len(items)} mục đạt.**" + (f" Trong đó {len(waiting)} mục đạt nhờ cách tính chờ xác nhận; theo yêu cầu gốc là {good - len(waiting)} trên {len(items)}." if waiting else ""), "", "| Mục | Kết quả | Số đo | Phiên cần sửa |", "|---|---|---|---|"]
-    lines += [f"| {i.name} | {mark[i.ok]}{', chờ xác nhận' if i.waiting else ''} | {i.found} | {'' if i.ok else i.who} |" for i in items]
+             f"**{good} trên {len(items)} mục đạt.**" + (f" Trong đó {waiting} mục đạt nhờ cách tính chờ xác nhận; theo yêu cầu gốc là {good - waiting} trên {len(items)}." if waiting else ""), "",
+             "Bảng tách hai phần để biết mục nào là yêu cầu được giao, mục nào nhóm tự đặt thêm. Tách không đổi ngưỡng, không đổi số, không bỏ mục nào."]
+    for title, why, given in PARTS:
+        part = [i for i in items if bool(rules.GIVEN.match(i.name)) == given]
+        lines += ["", f"## {title}: {sum(i.ok is True for i in part)} trên {len(part)} mục đạt", "", why, "", "| Mục | Kết quả | Số đo | Phiên cần sửa |", "|---|---|---|---|"]
+        lines += [f"| {i.name} | {mark[i.ok]}{', chờ xác nhận' if i.waiting else ''} | {i.found} | {'' if i.ok else i.who} |" for i in part]
     return "\n".join(lines) + "\n"
 
 
@@ -199,7 +209,8 @@ def main() -> int:
     ask.add_argument("--cap", help="file kết quả từng lượt cũ có mục pairs, ví dụ KB-*.kq.json")
     ask.add_argument("--agent", help="các file log hỏi 20 câu, ví dụ agent-*.txt")
     ask.add_argument("--agent-ma", help="các file mã sha256 của code lúc hỏi, tên có lan-15-16 để biết của lần nào")
-    ask.add_argument("--chay-bai-thu", action="store_true")
+    ask.add_argument("--chay-bai-thu", action="store_true", help="chạy bài thử, lint, build tại máy này khi GitHub chưa có kết quả")
+    ask.add_argument("--dien-tap", action="store_true", help="diễn tập tắt API tại máy này, có chạy 4 lượt mô phỏng nhỏ. Không ghi thì đọc kết quả trên GitHub")
     ask.add_argument("--ghi-tai-lieu", action="store_true")
     args = ask.parse_args()
     args.ra.mkdir(parents=True, exist_ok=True)
@@ -224,11 +235,15 @@ def main() -> int:
         items += rules.scenario(code, runs.get(code, []), core, exits, LIMITS)
     items.append(rules.real_people(people, LIMITS))
     items.append(rules.doors_people(people, docs[0].read_text(encoding="utf-8"), core, LIMITS))
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        items.append(sprint_drill.item(Path(tmp)))
+    tested = code_tests(args.ra, args.chay_bai_thu)
+    if args.dien_tap:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            items.append(sprint_drill.item(Path(tmp)))
+    else:
+        items.append(sprint_drill.from_ci(tested))
     logs = in_order(args.agent)
     items.append(rules.agent([(p.name, p.read_text(encoding="utf-8", errors="replace")) for p in logs], hashes_of(logs, args.agent_ma), HOME, LIMITS))
-    items += rules.code(code_tests(args.ra, args.chay_bai_thu))
+    items += rules.code(tested)
     items += tables.check({d.name: d.read_text(encoding="utf-8") for d in docs}, made, core, LIMITS)
 
     text = report(items, core, "PostgreSQL" if engine.dialect.name == "postgresql" else f"bản chép SQLite {os.environ.get('EVAC_DATA', '')}")

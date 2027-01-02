@@ -302,6 +302,10 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`validate.py`](../backend/scripts/validate.py) | Đối chiếu ca 300 người trên mặt bằng dựng gần đúng |
 | [`validate_doors.py`](../backend/scripts/validate_doors.py) | Hai ca chia nhóm tuổi và đóng một cánh cửa, mặt bằng ca đóng cánh dựng theo hình trong tài liệu HERMES |
 | [`validate_esprit.py`](../backend/scripts/validate_esprit.py) | So thời gian thí nghiệm 1 đến 4 với từng lần đo thực tế và kiểm số người còn lại |
+| [`check_sprint.py`](../backend/scripts/check_sprint.py) | Một lệnh chấm từng mục của Sprint 2, 3, in đạt hay không đạt kèm số, không chạy lượt mô phỏng nào trên khán đài |
+| [`sprint_rules.py`](../backend/scripts/sprint_rules.py) | Luật đạt hay không đạt của từng mục, ngưỡng đọc từ [`sprint_limits.json`](../backend/scripts/sprint_limits.json) |
+| [`sprint_drill.py`](../backend/scripts/sprint_drill.py) | Diễn tập tắt API khi đang có lượt chạy và lượt chờ |
+| [`sprint_tables.py`](../backend/scripts/sprint_tables.py) | Dựng bảng số trong tài liệu từ database và so với bảng đang có |
 | [`demo.py`](../backend/scripts/demo.py) | Soạn sẵn một trận giả lập cho buổi demo cả khán đài: gửi vé, quét cổng, camera qua API rồi chạy bốn tình huống tới khi có kết luận |
 
 ## Bài thử trong `backend/tests`
@@ -315,6 +319,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_ask.py`](../backend/tests/test_ask.py) | Số trả lời có khớp dữ liệu đã lưu, thiếu dữ liệu có báo rõ không |
 | [`test_ask_20.py`](../backend/tests/test_ask_20.py) | Đối chiếu 20 câu trả lời với CSV và dữ liệu đã nạp |
 | [`test_ask_web.py`](../backend/tests/test_ask_web.py) | Trang hỏi đáp trên web: chưa có khóa, có trả lời, có lỗi |
+| [`test_check_sprint.py`](../backend/tests/test_check_sprint.py) | Bộ kiểm Sprint có bắt được dữ liệu cố ý làm sai không |
 | [`test_companions.py`](../backend/tests/test_companions.py) | Hai người đi cùng chờ nhau, nhập khối, đủ hai người trong quỹ đạo và ra cùng lúc |
 | [`test_crossing.py`](../backend/tests/test_crossing.py) | Đổi lối giữa các khu, hành lang nối, cặp đi cùng và xe lăn |
 | [`test_dataset.py`](../backend/tests/test_dataset.py) | Từ file đầu vào qua các bảng tới gói dữ liệu đưa cho lõi |
@@ -353,6 +358,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_tier_sheet.py`](../backend/tests/test_tier_sheet.py) | Kết luận, phiếu, gửi duyệt và chạy thêm lượt của cả khán đài |
 | [`test_arrived.py`](../backend/tests/test_arrived.py) | Kỹ sư xem dữ liệu đã tới của đợt nhận, vai khác thì không |
 | [`test_demo.py`](../backend/tests/test_demo.py) | Trận giả lập của demo gửi qua API được và chốt được số người |
+| [`test_sprint_drill.py`](../backend/tests/test_sprint_drill.py) | Tắt API giữa chừng thì các lượt đã xếp vẫn xong, chỉ chạy trên GitHub |
 | [`test_wheelchair.py`](../backend/tests/test_wheelchair.py) | Số chỗ, số xe có mặt, thứ tự xếp khoang và lối phẳng bị đóng |
 | [`test_zones.py`](../backend/tests/test_zones.py) | Chia khu, chia tải giữa các cửa và loại lối đã đóng |
 

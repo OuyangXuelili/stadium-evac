@@ -304,6 +304,7 @@ Hai lượt còn người kẹt (KB-01 seed 6 và KB-05 seed 8) không tính và
 - Trong bảng cửa, 0,1 đến 0,3 người "chưa ra" của khu B và khu VIP ở KB-04 và KB-05 là sai số khi đọc file chiếu. Kết quả gốc của các lượt này ghi mọi người chưa ra đều ngồi ở khu A.
 - **KB-01 seed 6, 83 người kẹt ở khu VIP, là lỗi mô hình.** Một cặp đi cùng dừng hẳn từ giây 83 ở góc lỗ cầu thang. Sau đó phía trước đã trống mà cặp này vẫn không đi, nên chặn những người phía sau. Lõi trước không kẹt ở seed này. Nhóm đã dựng lại được cảnh này trên một khán đài giả định: khối hai người to hơn một người nên bị tường giữ lại ở góc. Bản sửa chạy tốt trên khán đài giả định, chưa chạy trên khán đài này nên chưa dùng.
 - **Lỗi hai người đẩy nhau trong hàng ghế vẫn còn từ lõi trước.** Hai người ngược chiều ép sát nhau và trôi dọc hàng ghế vài xăng-ti-mét mỗi giây. Quy tắc nhường đường ở [`passing.py`](../backend/evac/movement/passing.py) không nhận ra cảnh này. Lõi này có cảnh giống vậy ở KB-05 seed 8 (2 người chưa ra khi chương trình dừng) và KB-03 seed 3 (hai người ra trễ, kéo cả lượt lên 505,8 giây trong khi những người khác của khu A đã ra ở giây 341). Chưa rà các lượt còn lại. Lượt KB-03 seed 3 vẫn được tính vào bảng, không bỏ lượt nào cho đẹp số.
+- **KB-01 seed 6 và KB-05 seed 8 đang chờ chạy lại trên máy khác bằng bản sửa.** Chưa có kết quả nên mục "không ai kẹt" của hai kịch bản này vẫn là không đạt.
 - Các kịch bản này không có số đo thực tế để so, nên chưa biết lệch bao nhiêu phần trăm.
 <!--/SPRINT-LOI-->
 

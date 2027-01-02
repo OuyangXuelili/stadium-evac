@@ -39,6 +39,15 @@ def item(tmp: Path) -> Item:
     return Item(NAME, not problems, "; ".join(problems) or found, "Code")
 
 
+def from_ci(tested: dict | None) -> Item:
+    """Kết quả của tests/test_sprint_drill.py trên GitHub, cho đúng code đang kiểm. Không chạy gì trên máy này."""
+    jobs = {k: v for k, v in (tested or {}).get("jobs", {}).items() if k.startswith("backend")}
+    said = list(dict.fromkeys((tested or {}).get("drill", [])))
+    if not jobs or (not said and set(jobs.values()) == {"success"}):
+        return Item(NAME, None, "chưa diễn tập cho đúng code này", "Code")
+    return Item(NAME, set(jobs.values()) == {"success"}, f"{tested['where']}: " + ("; ".join(said) or "bài thử backend không đạt, chưa rõ diễn tập"), "Code")
+
+
 def drill(tmp: Path) -> tuple[list[str], str]:
     env = {k: v for k, v in os.environ.items() if k not in ("DATABASE_URL", "GEMINI_API_KEY")} | {"EVAC_DATA": str(tmp), "EVAC_WORKERS": "0"}
     with socket.socket() as s:

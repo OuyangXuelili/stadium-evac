@@ -277,6 +277,26 @@ def test_queue_drill_rules():
     assert "chạy trước" in problems(seen=[seen[0], {"1": "queued", "2": "running"}, seen[3]])[0]
 
 
+def test_queue_drill_is_read_from_github():
+    """Chỉ đạt khi bài diễn tập có để lại số và mọi lượt thử backend đều xanh."""
+    def read(said, **jobs):
+        return sprint_drill.from_ci({"where": "GitHub, commit abc", "jobs": jobs, "drill": said})
+    assert read(["cả 4 lượt vẫn xong"] * 2, backend1="success", backend2="success").ok is True
+    assert read(["cả 4 lượt vẫn xong"], backend1="success", backend2="failure").ok is False
+    assert read([], backend="success").ok is None and sprint_drill.from_ci(None).ok is None
+    assert read(["cả 4 lượt vẫn xong"], frontend="success").ok is None
+
+
+def test_report_splits_but_keeps_every_item():
+    """Tách hai phần thì mục nhóm tự đặt thêm vẫn còn, vẫn ghi không đạt và vẫn tính vào tổng."""
+    items = rules.scenario("KB-01", good(), CORE, exits(good()), LIMITS) + [
+        rules.Item("So với người thật, lệch tối đa 10%", True, "x", ""), rules.Item("So với người thật, ca mở và đóng cánh cửa, lệch tối đa 10%", False, "MU24 -10,1%", "Code")]
+    text = check_sprint.report(items, CORE, "thử")
+    given, extra = text.split("## Nhóm tự kiểm thêm: 2 trên 3 mục đạt")
+    assert "**6 trên 7 mục đạt.**" in given and "bảng giao việc: 4 trên 4 mục đạt" in given
+    assert "| KHÔNG ĐẠT | MU24 -10,1% |" in extra and "không ai kẹt, " in extra and all(f"| {i.name} |" in text for i in items)
+
+
 def test_limits_are_the_agreed_ones():
     """Đổi ngưỡng là phải sửa cả ở đây, để không ai hạ ngưỡng mà không thấy."""
     found = json.loads((Path(__file__).parents[1] / "scripts" / "sprint_limits.json").read_text(encoding="utf-8"))

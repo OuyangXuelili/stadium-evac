@@ -15,6 +15,9 @@ from results.tier_sheet import judge, times_of
 
 STAY = "chưa ra"
 
+# Các mục lấy từ tiêu chí hoàn thành trong bảng giao việc. Mục không có ở đây là nhóm tự đặt thêm, vẫn chấm và vẫn tính vào tổng
+GIVEN = re.compile(r"KB-\d+: (đủ \d+ lượt|có kết luận|bảng khu nào đi cửa nào)|So với người thật, lệch|Tắt API|Agent đúng")
+
 
 class Item(NamedTuple):
     name: str
