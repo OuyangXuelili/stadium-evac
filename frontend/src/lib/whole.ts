@@ -1,6 +1,6 @@
 /** Chạy chung cả khán đài: các khu nằm liền nhau, người khu này sang được lối của khu bên.
  * Nhận: các khu, bản nháp, các phương án đã chạy. Trả: tên lối có mã khu, câu tình huống, phương án trùng, kết luận từng khu. */
-import { blockedText, call, clock, doorText, hazardOf, isFire, mean1, mixOf, placesOf } from './api'
+import { blockedText, call, clock, doorText, hazardOf, isFire, mean1, mixOf, placesOf, vi } from './api'
 import type { Hazard, Headcount, Intake, Place, TierArea, TierOption } from './api'
 import { incidentOf, isPlacing, placesText, sameHazard } from '../features/flow/draft'
 import type { Draft } from '../features/flow/draft'
@@ -101,9 +101,12 @@ export function wideVerdict(o: TierOption, areas: TierArea[]): { tone: '' | 'goo
   const who = areas.filter((a) => v.areas[codeOf(a)] === v.state).map(titleOf).join(', ')
   if (!done) return { tone: '', word: isBusy(o) ? 'Đang chạy' : 'Chưa có kết quả', why: o.runs.find((r) => r.error)?.error ?? '' }
   const left = Object.values(o.areas).reduce((n, r) => n + r.remaining, 0)
-  const last = left > 0 ? `Trung bình mỗi lượt còn ${mean1(left)} người không tự ra được, những người khác ra hết sau ${clock(slowest(o))}` : `Khán giả ra hết sau ${clock(slowest(o))}`
+  // vài lượt mới có người kẹt thì nói đúng mấy lượt: 1 lượt kẹt 83 người không phải là lượt nào cũng kẹt 8 người
+  const kept = o.runs.filter((r) => r.status === 'done').map((r) => r.remaining).filter((n) => n > 0)
+  const some = kept.length > 0 && kept.length < done ? kept.length > 1 ? `${kept.length} trong ${done} lượt còn người không tự ra được, nhiều nhất ${vi(Math.max(...kept))} người` : `1 trong ${done} lượt còn ${vi(kept[0])} người không tự ra được` : ''
+  const last = left > 0 ? `${some || `Trung bình mỗi lượt còn ${mean1(left)} người không tự ra được`}, những người khác ra hết sau ${clock(slowest(o))}` : `Khán giả ra hết sau ${clock(slowest(o))}`
   switch (v.state) {
-    case 'stuck': return { tone: 'bad', word: 'Không đạt', why: `${done > 1 ? 'Trung bình mỗi lượt còn' : 'Còn'} ${mean1(left)} người không tự ra được, cần người tới cứu.` }
+    case 'stuck': return { tone: 'bad', word: 'Không đạt', why: `${some || `${done > 1 ? 'Trung bình mỗi lượt còn' : 'Còn'} ${mean1(left)} người không tự ra được`}, cần người tới cứu.` }
     case 'over': return { tone: 'bad', word: 'Không đạt', why: `${who} có lượt vượt mốc.` }
     case 'failed': return { tone: 'bad', word: 'Chưa đủ kết quả', why: 'Có lượt lỗi hoặc đã hủy nên chưa kết luận được.' }
     case 'running': return { tone: '', word: 'Đang chạy', why: `${last}, tính theo các lượt đã xong.` }

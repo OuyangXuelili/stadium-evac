@@ -76,6 +76,12 @@ def codes(w: Workflow, text: str) -> tuple[list[str], list[str]]:
     return [f"KB-{n:02}" for n in asked if n not in have], [f"KB-{n:02}" for n in asked if n in have]
 
 
+def only_whole(w: Workflow, scenario: str) -> bool:
+    """Số hiệu này chỉ có ở cả khán đài, khu đang xem không có. Để hàm của một khu không báo nhầm là không có kịch bản."""
+    asked = CODE.match(scenario.strip())
+    return bool(asked) and int(asked[1]) not in {number(s) for s in w.scenarios()} and int(asked[1]) in {number(s) for s in whole_options(w)}
+
+
 def unknown_codes(w: Workflow, text: str) -> list[str]:
     return codes(w, text)[0]
 

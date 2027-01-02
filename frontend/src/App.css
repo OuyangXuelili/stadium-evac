@@ -203,7 +203,7 @@ main > .player, .compare .player { position: sticky; top: 8px; z-index: 2; paddi
 .recap dd { font-size: 14.5px; font-weight: 600; letter-spacing: 0; line-height: 1.45; }
 .onto { position: relative; display: grid; gap: 10px; padding: 16px 28px 20px; border-top: 1px solid var(--line); background: var(--card); }
 .flow .onto::before { content: ''; position: absolute; left: 0; right: 12px; bottom: calc(100% + 1px); height: 20px; background: linear-gradient(rgb(255 255 255 / 0), var(--card)); pointer-events: none; } /* nội dung cột còn cuộn được thì mờ dần, không bị cắt ngang */
-.onto > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.onto > div { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
 .onto .button, .onto .primary, .onto > div > button { min-height: 50px; border-radius: 13px; font-size: 15px; }
 .onto .primary { flex: 1 0 auto; }
 .onto .primary .icon { transition: transform .2s var(--out); }
@@ -347,7 +347,7 @@ main > .player, .compare .player { position: sticky; top: 8px; z-index: 2; paddi
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin: 24px 0 28px; }
 .head h1 { flex: 1 1 420px; margin: 0; }
 .head h1 small { max-width: 70ch; }
-.pick.stand { display: flex; align-items: center; gap: 8px; margin: 0; }
+.pick.stand { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; max-width: 100%; } /* tên khu dài thì ô chọn co lại, không đẩy trang tràn ngang */
 .pick.stand span { white-space: nowrap; color: var(--ink2); }
 
 /* Các phần của một kịch bản, luôn thấy khi cuộn */
@@ -510,7 +510,7 @@ dd.list { font-size: 15px; font-weight: 400; letter-spacing: 0; line-height: 1.6
 table { border-collapse: collapse; width: 100%; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
 th, td { text-align: left; vertical-align: top; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--grid); }
 tbody th { font-weight: 400; }
-.num { text-align: right; } .num + :not(.num) { padding-left: 24px; }
+.num { text-align: right; } th.num { white-space: nowrap; } .num + :not(.num) { padding-left: 24px; }
 .whole { white-space: nowrap; }
 td .timebar { min-width: 110px; margin-top: 6px; }
 .scroll { overflow-x: auto; }

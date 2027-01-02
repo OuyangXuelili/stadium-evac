@@ -15,7 +15,7 @@ export type Paper = {
 
 export const paperOf = (o: Option): Paper => ({
   id: o.id, title: o.context, created: o.created, people: o.people, blocked: o.request.blocked, approval: o.approval!, stale: o.stale, oldCore: o.old_core,
-  verdict: o.verdict, runs: o.runs.length, stats: o.stats, href: `#/kich-ban/${o.scenario_id}/phieu`, film: `#/kich-ban/${o.scenario_id}/xem`, why: `#/kich-ban/${o.scenario_id}/ket-luan`,
+  verdict: o.verdict, runs: o.runs.length, stats: o.stats, href: `#/kich-ban/${o.scenario_id}/phieu/${o.id}`, film: `#/kich-ban/${o.scenario_id}/xem`, why: `#/kich-ban/${o.scenario_id}/ket-luan`,
 })
 
 /** Phương án chạy trước khi máy chủ biết soạn phiếu cho cả khán đài thì chưa có dòng nào, coi như nháp chưa ai gửi. */

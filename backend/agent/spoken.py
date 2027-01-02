@@ -26,6 +26,8 @@ NO = re.compile(r"\b(?:không|chưa|chẳng)\b", re.I)
 WAYS = {"khán giả tự đi": ("tự đi",), "theo phiếu": ("theo phiếu",), "LED đổi hướng": ("led",), "khu cháy ra trước, khu khác chờ thêm": ("ra trước",)}
 # "LED không nhanh hơn", "không giúp ra sớm hơn". Không bắt "không kết luận được là nhanh hơn"
 NOT_FASTER = re.compile(r"\b(?:không|chẳng)(?:\s+(?:hề|hẳn|có|phải|là|giúp|làm|cho|mọi|người|khán|giả|ra|đi|thoát|sơ|tán|được))*\s+(?:nhanh|chậm|lâu|sớm|muộn) hơn")
+# thứ người dùng hỏi mà không có thì được nhắc lại tên, miễn là đã tra danh sách của đúng loại đó: {loại: các trường chứa danh sách}
+LISTS = {"kịch bản": {"scenarios"}, "lối": {"exits", "areas"}, "khu": {"areas"}, "hàng": {"rows"}}
 HIDDEN = {"evidence"}  # mã và seed, không phải số liệu để nói
 
 
@@ -92,13 +94,27 @@ class Facts:
         return bool((readings(token) or {token}) & pool)
 
 
+def _not_there(answer: str, question: str, token: str, results: list[dict]) -> bool:
+    """Câu trả lời chỉ nhắc token để nói là không có nó, token do người dùng hỏi, và danh sách loại đó đã được tra.
+    Ví dụ hỏi KB-2b thì được nói không có kịch bản KB-2b, dù KB-2b không nằm trong kết quả nào."""
+    plain = lambda t: t.lower().lstrip("0")  # noqa: E731  hỏi kịch bản số 7 thì hay được trả lời là KB-07
+    if plain(token) not in {plain(t) for t, _ in TOKEN.findall(question)}:
+        return False
+    looked = {k for r in results for k in r}
+    kinds = "|".join(k for k, keys in LISTS.items() if keys & looked)
+    said = len(re.findall(rf"(?<!\w){re.escape(token)}(?!\w)", answer, re.I))
+    denied = rf"\b(?:không|chưa) (?:hề )?(?:có|tìm thấy) (?:{kinds})(?: nào| ra| tên| là| số| mang| hiệu| chặn| lối| cả)* [“\"']?(?:KB[-\s]?)?{re.escape(token)}(?!\w)"
+    unknown = rf"\b(?:không|chưa) có (?:thông tin|số liệu|dữ liệu) (?:về|cho|của) (?:{'|'.join(LISTS)}|lượt|seed)?(?: số)? ?{re.escape(token)}(?!\w)"
+    return said > 0 and len(re.findall(denied, answer, re.I) if kinds else []) + len(re.findall(unknown, answer, re.I)) == said
+
+
 def _denied(answer: str, code: str) -> bool:
     """Có câu nào nói rõ là không có kịch bản mang số hiệu này không."""
     named = re.compile(rf"\bKB[-\s]?0*{int(code[3:])}\b", re.I)
     return any(named.search(s) and re.search(r"\b(?:không|chưa) (?:hề )?(?:có|tồn tại|tìm thấy)\b", s, re.I) for s in SENTENCE.split(answer))
 
 
-def mistakes(answer: str, results: list[dict], absent: list[str] = (), present: list[str] = ()) -> list[str]:
+def mistakes(answer: str, results: list[dict], absent: list[str] = (), present: list[str] = (), question: str = "") -> list[str]:
     """Các chỗ phải sửa, viết thành câu để gửi lại cho mô hình.
     absent: các số hiệu người dùng hỏi mà không có kịch bản nào. present: các số hiệu người dùng hỏi và đang có."""
     facts, wrong = Facts(results), []
@@ -115,16 +131,27 @@ def mistakes(answer: str, results: list[dict], absent: list[str] = (), present: 
             wrong.append(f"Kịch bản {code} đang có, đừng nói là không có. Nếu nó chưa chạy cách đi được hỏi thì nói đúng như vậy")
     for name in sorted(facts.quoted, key=len, reverse=True):
         text = re.sub(rf"[“\"']{re.escape(name)}[”\"']", " ", text)
+        if re.search(r"\D", name) and name[:1].isdigit():  # “25:99” người dùng gõ được nhắc lại cả khi không để trong ngoặc
+            text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", text)
     for name in sorted(filter(None, facts.names), key=len, reverse=True):
         text = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", text, flags=re.I)
+    asked = {n.replace(".", "") for n in re.findall(r"\d[\d.]*\d|\d", question)}  # hỏi nếu có 5000 người: được nói là chưa chạy với 5000 người
+    text = re.sub(r"(\bchưa (?:hề )?(?:chạy|mô phỏng|có lượt)[^\d.,;:\n]{0,40})(\d[\d.]*\d|\d)(?![\d,]*\d)",
+                  lambda m: m[1] if m[2].replace(".", "") in asked else m[0], text, flags=re.I)
     for token, after in TOKEN.findall(text):
-        if not facts.has(token, after):
+        if not facts.has(token, after) and not _not_there(answer, question, token, facts.found):
             wrong.append(f"“{token} {after}".rstrip() + "” không có trong kết quả tra")
     wrong += [f"“{m}”: hãy viết số bằng chữ số, đúng như kết quả tra" for m in WORDS.findall(text)]
     if facts.lacking and not facts.found and not NO.search(answer):
         wrong.append("Mọi hàm đều trả “chưa có”, phải nói là chưa có và nêu lý do")
     if m := re.search(r"\b(?:verdict|conclusion|mean|min|max)\b", answer, re.I):
         wrong.append(f"“{m[0]}” là tên trường, hãy nói bằng tiếng Việt")
+    if m := re.search(r"\b(?:here (?:is|are)|based? on)\b", text, re.I):
+        wrong.append(f"“{m[0]}” là tiếng Anh. Viết cả câu trả lời bằng tiếng Việt, không có lời mở đầu")
+    seated = {str(r["in_seat"]) for r in facts.found if "in_seat" in r} | {str(n) for r in facts.found for n in r.get("in_seat_groups", {}).values()}
+    for n in re.findall(r"(\d[\d.]*) (?:người|khán giả)(?: đang| còn| đã)* (?:ở|ngồi)(?: ở| trên| tại)* ghế", answer, re.I):
+        if n.replace(".", "") not in seated:  # số đã chốt hay đã vào cổng không phải số đang ngồi
+            wrong.append(f"“{n} người ở ghế” không đúng: số người ở ghế chỉ lấy từ audience_at. Không có giờ hợp lệ thì nói là chưa có và hỏi lại giờ")
     for sentence in SENTENCE.split(answer):
         wrong += [w for rule in (_verdict, _faster, _safe, _done) if (w := rule(sentence, facts))]
     return list(dict.fromkeys(wrong))

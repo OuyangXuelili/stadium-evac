@@ -255,6 +255,23 @@ def test_scenario_on_the_other_layout_is_found(monkeypatch):
     assert ask.codes(here, "KB-03 với KB-09") == (["KB-09"], ["KB-03"])
 
 
+def test_follow_up_does_not_lose_the_scenario(flow):  # noqa: F811
+    """Hỏi nối tiếp mà mô hình gọi nhầm hàm của một khu: được chỉ sang hàm của cả khán đài, và không được nói là không có KB-01."""
+    assert "whole_crowding" in talk.look_up(flow, Call("1", "crowding", {"scenario": "KB-01"}))["error"]
+    assert talk.look_up(flow, Call("1", "crowding", {"scenario": "KB-09"}))["about"] == "chưa có"
+
+    class Wrong:
+        asked = 0
+
+        def reply(self, rules, turns, tools):
+            self.asked += 1
+            return Turn("model", "Không có kịch bản tên “KB-01”.")
+
+    model = Wrong()
+    r = talk.answer(flow, model, "Chỗ đó mỗi người phải chờ bao lâu?", [("KB-01 ùn nhất ở đâu?", "Ở hành lang khu A.")])
+    assert model.asked > 1 and "Không có kịch bản" not in r["answer"]
+
+
 def test_result_tells_the_slowest_area_and_how_late(flow):  # noqa: F811
     r = ask.call(flow, "whole_result", {"scenario": "KB-02"})
     assert r["slowest_area"] == "Khu A" and [a["over_limit_seconds"] for a in r["areas"]] == [round(mean(OVER) - 480, 1), round(mean(OVER) - B_EARLIER - 480, 1)]

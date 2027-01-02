@@ -56,6 +56,11 @@ def assess(times: list[float], limit: float | None) -> dict | None:
             "factor": None if n >= MAX_RUNS else MARGIN * factor(n), "runs_needed": need, "precise": enough(n)}
 
 
+def whole(seconds: float) -> int:
+    """Làm tròn như web: 478,5 thành 479. round của Python cho 478, cùng một lượt mà hai trang ghi lệch nhau 1 giây."""
+    return math.floor(seconds + 0.5)
+
+
 def conclude(times: list[float], total: int, stuck: int, limit: float | None, active: bool = False,
              hotspots: list[dict] = (), pairs: dict | None = None, chairs: dict | None = None) -> dict:
     """Một kết luận cho mỗi phương án, kèm từng tiêu chí đã xét."""
@@ -69,9 +74,9 @@ def conclude(times: list[float], total: int, stuck: int, limit: float | None, ac
     if limit:
         checks += [
             {"name": f"Mọi lượt trong {limit:g} giây", "ok": not over if times else None,
-             "found": f"lâu nhất {max(times):.0f} giây" if times else "chưa có"},
+             "found": f"lâu nhất {whole(max(times))} giây" if times else "chưa có"},
             {"name": f"Thời gian nghiệm thu trong {limit:g} giây", "ok": fit["bound"] <= limit if fit else None,
-             "found": f"{fit['bound']:.0f} giây" if fit else "chưa đủ lượt"}]
+             "found": f"{whole(fit['bound'])} giây" if fit else "chưa đủ lượt"}]
     checks.append({"name": f"Đủ lượt: ít nhất {MIN_RUNS}, sai số trung bình không quá 5%",
                    "ok": len(times) >= MIN_RUNS and fit["precise"] if fit else None if active else False,
                    "found": f"{len(times)} lượt" + (f", sai số {fit['error'] / fit['mean'] * 100:.1f}%".replace(".", ",") if fit else "")})

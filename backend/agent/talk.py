@@ -22,7 +22,7 @@ Cách làm:
 - Chưa biết tên lần chốt khán giả thì gọi audience không kèm tên để biết, đừng đoán tên. Tên có thể rất ngắn, đứng ngay trong câu hỏi.
 - Không nói cách đi nào thì hiểu là khán giả tự đi, và nói rõ như vậy trong câu trả lời.
 - Hỏi về một khu có tên như Khu A, Khu B thì dùng whole_stand để biết số ghế, lối ra, mốc thời gian phải ra hết. Chưa gọi whole_stand thì không được nói là không có khu đó.
-- So hai cách đi thì dùng compare hoặc whole_compare. Không có hàm nào so hai kịch bản với nhau: chỉ nêu số của từng kịch bản, không nói cái nào nhanh hơn.
+- So hai cách đi thì dùng compare hoặc whole_compare. Không có hàm nào so hai kịch bản với nhau: hỏi kịch bản nào nhanh hơn, lâu hơn hay tốt hơn thì câu đầu tiên nói là hệ thống chưa so các kịch bản với nhau, rồi nêu thời gian của từng kịch bản. Hỏi ở nhiều kịch bản thì theo phiếu có nhanh hơn tự đi không là so hai cách đi: gọi whole_compare cho từng kịch bản, không nói câu đó.
 
 Cách trả lời:
 - Chỉ nói số có trong kết quả hàm, chép nguyên giá trị. Không tự tính, không làm tròn, không đổi giây sang phút, không ước lượng.
@@ -30,6 +30,7 @@ Cách trả lời:
 - Hàm trả about là "chưa có" thì nói là chưa có và nêu đúng lý do trong why.
 - Kịch bản người dùng hỏi không có thì câu đầu tiên phải nói rõ là không có kịch bản đó, nhắc đúng tên họ hỏi. Không thay bằng số của kịch bản khác.
 - Kịch bản có rồi mà chưa chạy cách đi được hỏi thì nói là kịch bản đó chưa chạy cách đi đó, đừng nói là không có kịch bản.
+- Người dùng đặt điều kiện khác với lượt đã chạy, như số khán giả khác, chặn thêm lối hay thời tiết, thì câu đầu tiên nói là chưa chạy với điều kiện đó. Có nêu số của kịch bản thì nói rõ kịch bản đó chạy với bao nhiêu người.
 - So các khu trong cùng một kịch bản thì nói theo slowest_area, rồi nêu số của từng khu. Hỏi quá mốc bao nhiêu giây thì dùng over_limit_seconds.
 - Kết luận đạt hay không đạt chép theo verdict. Không bao giờ nói là an toàn. Hỏi có an toàn không thì câu đầu tiên phải nói là mô phỏng không kết luận được có an toàn hay không. Chưa kết luận thì nói là chưa kết luận, không nói là chưa đạt.
 - So hai cách đi mà conclusion là chưa kết luận thì câu đầu tiên phải nói là chưa kết luận được, rồi mới nêu lý do. Chưa kết luận khác với không nhanh hơn, nên không nói "không nhanh hơn" hay "không chậm hơn".
@@ -85,13 +86,17 @@ def look_up(w, call) -> dict:
         return {"error": f"Tham số không dùng được: {', '.join(sorted(extra))}" if extra else f"Thiếu tham số: {', '.join(sorted(lack))}"}
     if wrong := [k for k in CHOICES & call.arguments.keys() if call.arguments[k] not in ways_for(call.name)]:
         return {"error": f"{', '.join(sorted(wrong))} phải là một trong: {', '.join(ways_for(call.name))}"}
+    other = f"whole_{call.name}"
+    if other in ask.TOOLS and ask.only_whole(w, str(call.arguments.get("scenario", ""))):
+        return {"error": f"{call.arguments['scenario']} là kịch bản của cả khán đài, hãy gọi {other}"}
     return ask.call(w, call.name, call.arguments)
 
 
 def answer(w, model: Model, question: str, before: list[tuple[str, str]] = ()) -> dict:
     """Hỏi mô hình cho tới khi có câu trả lời qua được phần soát, hoặc hết số lần cho phép."""
     # số hiệu không có thì tra được ngay, không chờ mô hình nhận ra
-    absent, present = ask.codes(w, question)
+    absent, _ = ask.codes(w, question)
+    present = ask.codes(w, "\n".join([*(q for q, _ in before), question]))[1]  # hỏi nối tiếp thì kịch bản nằm ở câu trước
     found = [("unknown_codes", {"scenario": c}, ask.missing(f"Không có kịch bản “{c}”")) for c in absent]
     note = f"\n\n(Hệ thống đã tra tên: không có kịch bản {', '.join(absent)}.)" if absent else ""
     turns = [t for q, a in before for t in (Turn("user", q), Turn("model", a))] + [Turn("user", question + note)]
@@ -109,7 +114,7 @@ def answer(w, model: Model, question: str, before: list[tuple[str, str]] = ()) -
                 results.append((call.id, call.name, {k: v for k, v in got.items() if k != "evidence"}))
             turns.append(Turn("tools", results=results))
             continue
-        wrong = spoken.mistakes(said.text, [r for *_, r in found], absent, present)
+        wrong = spoken.mistakes(said.text, [r for *_, r in found], absent, present, question)
         if not wrong and not found and not nudged and "?" not in said.text:  # từ chối mà chưa tra gì: nhắc xem lại một lần
             nudged = True
             turns.append(Turn("user", UNSURE))

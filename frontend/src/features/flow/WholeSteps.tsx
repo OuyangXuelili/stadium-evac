@@ -17,6 +17,7 @@ import { Choose, Groups } from '../audience/Audience'
 import { HazardList } from '../incidents/Hazards'
 import { Arrived } from '../audience/Arrived'
 import { Icon } from '../../components/Icon'
+import { QueueState } from '../../components/QueueState'
 import { Stop } from '../../components/Stop'
 import { Choice, Kinds, Past, Remarks, Repeats, Rolling, SheetState, Title } from './Steps'
 
@@ -167,6 +168,7 @@ export function WideResult({ whole, paper, onCancel, onSend }: { whole: Whole; p
     <Title text={<>{wayName(shown)}. {v.why}{limits.length === 1 && ` Mốc là ${clock(limits[0]!)}.`}</>}>
       <span className={`verdict ${v.tone}`}><i><Icon name={v.tone === 'good' ? 'check' : v.tone === 'bad' ? 'cross' : 'clock'} /></i>{v.word}</span></Title>
     {ways.filter(isBusy).map((o) => <Progress key={o.id} option={o} onCancel={() => onCancel(o)} />)}
+    {ways.some(isBusy) && <QueueState />}
     {shown.old_core && <p className="bad">Kết quả này từ phiên bản mô phỏng cũ, chỉ để tham khảo.</p>}
     {shown.stale && <p className="bad">Mặt bằng đã đổi từ lúc chạy, kết quả này chỉ để đối chiếu.</p>}
     {ways.length > 1 && <div className="ways" role="group" aria-label="Chiếu cách nào">{ways.map((o) => <button key={o.id} type="button" aria-pressed={o === shown} onClick={() => whole.setWay(wayOf(o))}><strong>{wayShort[wayOf(o)]}</strong><small>{doneOf(o) ? clock(slowest(o)) : 'đang chạy'}</small></button>)}</div>}
@@ -178,7 +180,7 @@ export function WideResult({ whole, paper, onCancel, onSend }: { whole: Whole; p
       <i className="gauge" aria-hidden="true"><b className={r.remaining > 0 || (r.limit && r.last_max > r.limit) ? 'bad' : ''} style={{ width: place(r.last_out) }} />
         {r.last_max > r.last_min && <u style={{ left: place(r.last_min), width: `calc(${place(r.last_max)} - ${place(r.last_min)})` }} />}
         {r.limit && <s style={{ left: place(r.limit) }} />}</i>
-      {(r.to_other > 0 || r.remaining > 0 || r.door) && <small>{[r.door && `tới chân cầu thang lúc ${clock(r.door)}, phần đi tiếp tới hành lang ngoài là ước tính`, r.remaining > 0 && `${mean1(r.remaining)} người không ra được`, r.to_other > 0 && `${vi(r.to_other)} người ra bằng lối khu khác`].filter(Boolean).join(', ')}</small>}
+      {(r.to_other > 0 || r.remaining > 0 || r.door) && <small>{[r.door && `tới chân cầu thang lúc ${clock(r.door)}, phần đi tiếp tới hành lang ngoài là ước tính`, r.remaining > 0 && `trung bình mỗi lượt ${mean1(r.remaining)} người không ra được`, r.to_other > 0 && `${vi(r.to_other)} người ra bằng lối khu khác`].filter(Boolean).join(', ')}</small>}
     </li>)}</ul>}
     {rows.length > 0 && <p className="note">Giờ là lúc người cuối cùng ra được{doneOf(shown) > 1 && ', trung bình các lượt'}.{limits.length > 0 && ' Vạch đứng là mốc.'}</p>}
     {waiting > 0 && <p>{waiting} xe lăn ở lại khoang chờ nhân viên vì lối không bậc bị đóng.</p>}

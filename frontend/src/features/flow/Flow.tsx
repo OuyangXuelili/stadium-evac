@@ -293,7 +293,7 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
       after: fetching || !whole.crowd ? 'Đang lấy số người, xong thì đi tiếp được.' : whole.torn.length ? 'Vé và camera đang lệch. Chọn tin số nào rồi bấm Chốt số người.' : whole.empty.length ? 'Số người còn thiếu khu.' : 'Chưa chạy gì cả, bước sau cho xem lại trước.' },
     !whole.options ? { text: 'Đang tải…', after: 'Đang xem tình huống này đã chạy lần nào chưa.', off: true, act: () => {} }
       : mine ? { text: doneOf(mine) ? 'Mở kết quả' : 'Theo dõi lượt đang chạy', after: 'Có kết quả thì hình khán giả thoát ra tự chiếu.', off: false, act: () => open(mine.id) }
-        : { text: busy ? 'Đang gửi…' : 'Chạy cả khán đài', after: 'Lượt đầu tiên xong thì hình khán giả thoát ra tự chiếu ở đây.', off: busy || !whole.crowd, act: start },
+        : { text: busy ? 'Đang gửi…' : 'Chạy cả khán đài', after: busy ? 'Đang dựng khán đài và tìm đường đi để kiểm tra trước. Có lối bị chặn thì mất khoảng nửa phút, đừng đóng trang.' : 'Lượt đầu tiên xong thì hình khán giả thoát ra tự chiếu ở đây.', off: busy || !whole.crowd, act: start },
     after,
   ] : [
     { text: wanted !== product.stand.id ? 'Đang mở khu…' : 'Tiếp: chọn tình huống', off: wanted !== product.stand.id, act: () => go(SITUATION) },
@@ -343,7 +343,7 @@ function Steps({ product, reloadProduct, failed, me, asked }: { product: Product
 
   return <div className={['flow', filmed && 'playing', wide && 'wide'].filter(Boolean).join(' ')}>
     <ol className="steps" style={{ '--done': step / (STEPS.length - 1) } as React.CSSProperties}>{STEPS.map(([key, name], i) => {
-      const inside = <><i>{i < step ? <Icon name="check" /> : i + 1}</i><span><b>{name}</b>{i < step && picked[i] && <small>{picked[i]}</small>}</span></>
+      const inside = <><i>{i < step ? <Icon name="check" /> : i + 1}</i><span><b>{name}</b>{i < step && picked[i] && <small title={picked[i]}>{picked[i]}</small>}</span></>
       return <li key={key}>{i <= allowed
         ? <a href={`#/buoc/${key}`} aria-current={i === step ? 'step' : undefined} className={i < step ? 'past' : ''}>{inside}</a>
         : <span>{inside}</span>}</li>

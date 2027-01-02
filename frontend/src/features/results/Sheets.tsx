@@ -29,9 +29,11 @@ function Decision({ paper: option, ready, me, reload }: { paper: Paper; /** Phi�
     try {
       await call(`/options/${option.id}/${action}`, action === 'reject' ? { reason } : {})
       setRefusing(false)
-      reload()
-    } catch (e) { setError((e as Error).message) }
-    finally { setBusy(false) }
+      reload() // nút vẫn khóa tới khi trạng thái mới về, tải lại phiếu cả khán đài mất vài giây
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
   }
   const limit = option.verdict.limit
   return <aside className="decision noprint">
@@ -48,6 +50,7 @@ function Decision({ paper: option, ready, me, reload }: { paper: Paper; /** Phi�
       ? <><button className="primary" disabled={busy} onClick={() => send('submit')}>Gửi trưởng ban an toàn duyệt</button><p className="note">Gửi rồi thì phiếu khóa lại, chờ duyệt xong mới in được.</p></>
       : <p className="note">Gửi duyệt được khi có ít nhất {option.verdict.needed} lượt và lượt nào cũng ra hết.</p>)}
     {!option.stale && own && sheet.status === 'pending' && <p className="note">Trưởng ban an toàn đọc phiếu ở mục Phiếu cho nhân viên bằng tài khoản của họ. Người soạn không tự duyệt được.</p>}
+    {judging && option.verdict.state === 'over' && <p className="refused">Có lượt ra hết sau mốc. Nên trả lại để đổi phương án trước khi cho nhân viên làm theo.</p>}
     {judging && option.verdict.state === 'unsure' && <p className="refused">Mô phỏng ra sát mốc nên chưa kết luận được. Nên trả lại để chạy thêm lượt trước khi cho nhân viên làm theo.</p>}
     {judging && (!refusing ? <div className="acts">
       <button className="primary" disabled={busy || !ready} onClick={() => send('approve')}><Icon name="check" />Duyệt phiếu</button>
@@ -62,6 +65,7 @@ function Decision({ paper: option, ready, me, reload }: { paper: Paper; /** Phi�
     {!option.stale && sheet.status === 'approved' && <button className="primary" onClick={() => window.print()}>In hai phiếu</button>}
     <p className="note">{option.film === option.why ? <a href={option.why}>Xem vì sao có kết luận này và hình khán giả thoát ra</a> : <><a href={option.film}>Xem khán giả thoát ra</a> hoặc <a href={option.why}>vì sao có kết luận này</a></>}.</p>
     {me.role === 'reviewer' && !judging && <a className="button" href="#/phieu">Về danh sách phiếu</a>}
+    {busy && <p className="note" role="status">Đang lưu, chờ vài giây…</p>}
     {error && <p role="alert" className="error">{error}</p>}
   </aside>
 }
@@ -98,7 +102,7 @@ function Papers({ paper, me, lines, needs, staff, outside, assumed, error, reloa
           <td>{r.exit ? `Lối ${r.exit}` : 'Chưa có'}</td></tr>)}</tbody></table>}
     </article>}
     </div>
-    <Decision paper={paper} ready={!!lines && !!needs} me={me} reload={reload} />
+    <Decision key={paper.id + paper.approval.status} paper={paper} ready={!!lines && !!needs} me={me} reload={reload} />
   </section>
 }
 
@@ -202,7 +206,8 @@ function SheetRow({ row: { paper: p, stand, area } }: { row: Row }) {
 
 /** Danh sách phiếu: việc đang chờ mình ở trên cùng, phần còn lại gập xuống dưới. */
 export function SheetList({ product, me }: { product: Product; me: Me }) {
-  const { rows, error, retry } = useSheets(product)
+  const { rows: all, error, retry } = useSheets(product)
+  const rows = all && (me.role === 'viewer' ? all.filter(({ paper: p }) => p.approval.status === 'approved') : all)
   if (error) return <Trouble text={error} retry={retry} page />
   if (!rows) return <p className="wait" role="status">Đang tải phiếu…</p>
   const live = rows.filter(({ paper: p }) => !p.stale)
@@ -215,6 +220,6 @@ export function SheetList({ product, me }: { product: Product; me: Me }) {
     {mine.length > 0 && <>{!boss && <h2>Bị trả lại, cần bạn sửa</h2>}<ul className="sheet-list">{mine.map((r) => <SheetRow key={r.paper.id} row={r} />)}</ul></>}
     {fit.length > 0 && <><h2>Gửi duyệt được</h2><ul className="sheet-list">{fit.map((r) => <SheetRow key={r.paper.id} row={r} />)}</ul></>}
     {rest.length > 0 && <><h2>{mine.length || fit.length || boss ? 'Các phiếu khác' : 'Mọi phiếu'}</h2><ul className="sheet-list">{rest.map((r) => <SheetRow key={r.paper.id} row={r} />)}</ul></>}
-    {!rows.length && <Next text={boss ? 'Người điều phối chưa gửi phiếu nào. Có phiếu mới thì phiếu hiện ở đây.' : 'Chưa có phiếu nào. Chạy tình huống mở hoặc chặn lối thì phiếu tự có.'} href={boss ? undefined : '#/'} button="Bắt đầu mô phỏng" />}
+    {!rows.length && <Next text={boss ? 'Người điều phối chưa gửi phiếu nào. Có phiếu mới thì phiếu hiện ở đây.' : me.role === 'engineer' ? 'Chưa có phiếu nào. Chạy tình huống mở hoặc chặn lối thì phiếu tự có.' : 'Chưa có phiếu nào.'} href={me.role === 'engineer' ? '#/' : undefined} button="Bắt đầu mô phỏng" />}
   </>
 }

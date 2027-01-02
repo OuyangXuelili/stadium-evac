@@ -86,3 +86,8 @@ def test_simulated_cameras_count_everyone(stand, tmp_path):  # noqa: F811
     assert result.remaining == 0 and {d: v[-1] for d, v in seen["real"].items()} == {"1": 45, "2": 0, "3": 45}
     assert seen["counted"] <= seen["total"] == 90 and seen["gap"] == pytest.approx((seen["counted"] - 90) / 90)
     assert detail["hotspots"] and {"place", "lasting", "queue"} <= set(detail["hotspots"][0])
+
+
+def test_half_second_rounds_up_like_the_web():
+    found = [c["found"] for c in conclude([400.0] * 9 + [478.5], 10, 0, 480)["checks"]]
+    assert "lâu nhất 479 giây" in found

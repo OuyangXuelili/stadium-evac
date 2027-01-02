@@ -68,14 +68,14 @@ function Page({ path: asked, me }: { path: string; me: Me }) {
   if (path === '/khan-gia') return <Load<Product> path="/product">{(product) => <Load<Headcount[]> path="/headcounts">{(items, reload) =>
     <Audience items={items} product={product} me={me} reload={reload} />}</Load>}</Load>
   const [making, from] = path.match(/^\/kich-ban\/tao(?:\/(\w+))?$/) ?? []
-  const [, id, tab] = (!making && path.match(/^\/kich-ban\/(\w+)(?:\/([\w-]+))?$/)) || []
+  const [, id, tab, sheet] = (!making && path.match(/^\/kich-ban\/(\w+)(?:\/([\w-]+)(?:\/(\w+))?)?$/)) || []
   if (path !== '/khan-dai' && path !== '/kich-ban' && !making && !id) return <div className="trouble page"><h1>Không có trang này</h1><p>Địa chỉ có thể đã cũ hoặc gõ sai.</p><a className="button primary" href="#/">Về trang đầu</a></div>
   // sửa từ một kịch bản đã có: nạp kịch bản đó trước để điền sẵn
   if (from) return <Load<Product> path="/product">{(product) => <Load<Headcount[]> path="/headcounts">{(heads) => <Load<ScenarioPage> path={`/scenarios/${from}`}>{(data) =>
     <Scenarios key={from} items={[]} heads={heads} product={product} me={me} making from={data} />}</Load>}</Load>}</Load>
   return <Load<Product> path="/product">{(product) => id
     ? <Load<ScenarioPage> path={`/scenarios/${id}`}>{(data) => <Load<Option[]> path={`/scenarios/${id}/comparison`} every={busy}>{(options, again) =>
-      <Scenario data={data} options={options} product={product} me={me} tab={tab} reload={again} />}</Load>}</Load>
+      <Scenario data={data} options={options} product={product} me={me} tab={tab} sheetId={sheet} reload={again} />}</Load>}</Load>
     : path === '/khan-dai' ? <StandPage data={product} me={me} />
     : <Load<Headcount[]> path="/headcounts">{(heads) => <Load<ScenarioRow[]> path="/scenarios">{(items) =>
       <Scenarios items={items} heads={heads} product={product} me={me} making={!!making} />}</Load>}</Load>}</Load>

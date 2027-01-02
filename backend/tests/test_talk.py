@@ -75,6 +75,41 @@ def test_absent_scenario_may_be_named_only_to_deny_it():
         assert mistakes(text, [lack, GOOD], ["KB-06"])
 
 
+def test_things_asked_for_that_do_not_exist_may_be_named():
+    """Hỏi một thứ không có thì phải nói được là không có nó, không rơi về câu ghép sẵn. Chưa tra danh sách thì không được nói là không có."""
+    names = [{"about": "1 kịch bản của cả khán đài", "scenarios": [{"name": "KB-02, chặn lối A1"}]}]
+    places = [{"about": "cả khán đài", "seats": 90, "areas": [{"name": "Khu A", "seats": 90, "exits": ["A1", "A2"]}]}]
+    for answer, results, question in [("Không có kịch bản KB-2b.", names, "KB-2b có đạt không?"), ("Không có kịch bản KB-07.", names, "Kịch bản số 7 có đạt không?"),
+                                      ("Không có kịch bản nào chặn lối A9.", names, "Chặn lối A9 thì sao?"), ("Khán đài không có lối ra A9, chỉ có A1 và A2.", places, "Lối A9 ở đâu?"),
+                                      ("Không có khu C12.", places, "Khu C12 có mấy lối?"), ("Chưa có số liệu về hàng 99.", places, "Hàng 99 có mấy ghế?")]:
+        assert mistakes(answer, results, question=question) == [], answer
+    assert mistakes("Không có lối A9.", names, question="Lối A9 ở đâu?")  # chưa tra các lối ra
+    assert mistakes("Không có lối A9.", places, question="Khán đài có mấy lối?")  # người dùng không hỏi lối này
+    assert mistakes("Không có lối A9, lối A9 mất 90 ghế.", places, question="Lối A9 ở đâu?")
+
+
+def test_condition_never_run_may_be_repeated_only_to_say_so():
+    run = [{"about": "KB-01", "people": 180, "total_time": {"mean": "413,6 giây"}}]
+    asked = "Nếu có 5000 khán giả thì KB-01 mất bao lâu?"
+    assert mistakes("Hệ thống chưa chạy với điều kiện 5000 khán giả. KB-01 chạy với 180 người, mất trung bình 413,6 giây.", run, question=asked) == []
+    assert mistakes("Chưa chạy với 5.000 khán giả.", run, question=asked) == []
+    assert mistakes("Với 5000 khán giả thì mất 413,6 giây.", run, question=asked)
+    assert mistakes("Chưa chạy với 5000 khán giả, ước chừng 900 giây.", run, question=asked)
+    assert mistakes("Chưa chạy với 6000 khán giả.", run, question=asked)
+
+
+def test_people_in_seats_come_only_from_the_event_file():
+    head = {"about": "Trận", "people": 83, "sold": 87}
+    bad_time = {"about": "chưa có", "why": "“25:99” không phải giờ:phút"}
+    assert mistakes("Trận có 83 người ở ghế.", [head])
+    assert mistakes("25:99 không phải giờ hợp lệ, bạn cho lại giờ nhé.", [head, bad_time]) == []
+    assert mistakes("Lúc 20:20 có 75 người đang ở ghế.", [{"about": "Trận lúc 20:20", "in_seat": 75}]) == []
+
+
+def test_answer_has_no_english_opening():
+    assert mistakes("Based on the data, KB-01 đạt.", [{"about": "KB-01", "verdict": "đạt"}])
+
+
 def test_existing_scenario_is_not_denied():
     lack = ask.missing("Kịch bản này chưa chạy cách khu cháy ra trước")
     for text in ("Không có kịch bản KB-05. Kịch bản này chưa chạy.", "Kịch bản KB-05 không tồn tại.", "Không tìm thấy kịch bản “KB-5”."):

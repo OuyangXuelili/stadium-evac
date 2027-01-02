@@ -2,9 +2,9 @@
  * Nhận: dữ liệu kịch bản và các phương án. Trả: phương án mới, phần xem kết quả. */
 import { useEffect, useMemo, useState } from 'react'
 import { blockedText, call, chooseStand, clock, fallenText, isActive, mixOf, MODES, modesOf, narrowText, orderText, placesOf, tone, verdictText, vi, WORDS, zoneName } from '../../lib/api'
+import { QueueState } from '../../components/QueueState'
 import { Stop } from '../../components/Stop'
-import type { Me, Mode, Option, Plan, Priority, Product, Queue, ScenarioPage } from '../../lib/api'
-import { Load } from '../../lib/Load'
+import type { Me, Mode, Option, Plan, Priority, Product, ScenarioPage } from '../../lib/api'
 import { Acceptance } from './Acceptance'
 import { Compare } from './Compare'
 import { RoleNote } from '../../components/Guide'
@@ -85,9 +85,7 @@ export function Running({ options, first }: { options: Option[]; first: boolean 
   return <div className="running" role="status">
     <p><strong>Đang chạy: xong {done} trong {runs.length} lượt.</strong> {first ? 'Có lượt đầu tiên xong thì kết quả hiện ở đây.' : 'Số bên dưới là tạm tính, tự cập nhật.'}</p>
     <progress aria-label="Số người đã ra, gộp mọi lượt" max={people} value={out} />
-    <Load<Queue> path="/queue" every={() => 5000}>{(q) => q.workers === 0
-      ? <p className="bad">Chương trình chạy mô phỏng chưa mở. {vi(q.queued)} lượt đang chờ và sẽ tự chạy khi mở lại bằng run.cmd.</p>
-      : <p className="note">Cả hàng đợi: {vi(q.running)} lượt đang chạy, {vi(q.queued)} lượt chờ.{!q.same_core && ' Chương trình chạy mô phỏng đang dùng lõi cũ, hãy tắt rồi mở lại.'}</p>}</Load>
+    <QueueState />
   </div>
 }
 
@@ -117,9 +115,10 @@ function History({ options, engineer, reload }: { options: Option[]; engineer: b
 const PARTS = { xem: 'Xem lại', 'ket-luan': 'Kết luận', 'so-lieu': 'Số liệu', phieu: 'Phiếu', chay: 'Chạy mô phỏng' }
 type Part = keyof typeof PARTS
 
-/** tab: phần đang xem, lấy từ địa chỉ trang. Bỏ trống thì mở phần chạy khi chưa có kết quả, phần xem lại khi đã có. */
-export function Scenario({ data, options, product, me, tab, reload }: {
-  data: ScenarioPage; options: Option[]; product: Product; me: Me; tab?: string; reload: () => void
+/** sheetId: phiếu cần mở khi kịch bản có nhiều phiếu, bỏ trống thì mở phiếu mới nhất.
+ * tab: phần đang xem, lấy từ địa chỉ trang. Bỏ trống thì mở phần chạy khi chưa có kết quả, phần xem lại khi đã có. */
+export function Scenario({ data, options, product, me, tab, sheetId, reload }: {
+  data: ScenarioPage; options: Option[]; product: Product; me: Me; tab?: string; sheetId?: string; reload: () => void
 }) {
   const { rows } = product
   const { scenario, headcount, facts, layout, stale } = data
@@ -135,7 +134,7 @@ export function Scenario({ data, options, product, me, tab, reload }: {
     call<Option | null>(`/scenarios/${scenario.id}/before-fire`, undefined, abort.signal).then(setBefore).catch(() => {})
     return () => abort.abort()
   }, [fire, scenario.id])
-  const sheet = options.find((o) => o.request.mode === 'plan' && !o.request.priority && o.approval && (o.approval.status !== 'draft' || o.stats))
+  const sheet = options.find((o) => (!sheetId || o.id === sheetId) && o.request.mode === 'plan' && !o.request.priority && o.approval && (o.approval.status !== 'draft' || o.stats))
   const outside = headcount?.total != null ? headcount.total - headcount.simulated! : 0
   const parts = (Object.keys(PARTS) as Part[]).filter((p) => (p === 'chay' ? engineer || options.length > 0 : p === 'phieu' ? sheet : p === 'ket-luan' ? options.some((o) => o.stats) : latest.length))
   const part = parts.find((p) => p === tab) ?? parts[0]
@@ -177,6 +176,6 @@ export function Scenario({ data, options, product, me, tab, reload }: {
     {latest.length > 0 && engineer && !stale && !scenario.incident && <WhatIf data={data} options={latest} />}
     </>}
     {!options.length && !engineer && <><p>Kịch bản này chưa được chạy.</p><RoleNote me={me} /></>}
-    {part === 'phieu' && sheet && <Sheets option={sheet} layout={layout} rows={rows} me={me} reload={reload} />}
+    {part === 'phieu' && sheet && <Sheets key={sheet.id} option={sheet} layout={layout} rows={rows} me={me} reload={reload} />}
   </>
 }
