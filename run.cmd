@@ -5,11 +5,11 @@ set "HOST=127.0.0.1"
 if /i "%~1"=="wifi" set "HOST=0.0.0.0"
 cd /d "%~dp0backend"
 call uv sync -q
-rem Co file backend\.env thi dung PostgreSQL trong Docker, khong co thi dung SQLite.
+rem File backend\.env co dong DATABASE_URL thi dung PostgreSQL trong Docker, khong co thi dung SQLite. Khoa Gemini cung de trong file nay.
 set "ENVFILE="
 if exist .env (
   set "ENVFILE=--env-file .env"
-  docker compose -f "%~dp0docker-compose.yml" up -d --wait db || (echo Chua mo duoc PostgreSQL. Hay mo Docker Desktop roi chay lai. & pause & exit /b 1)
+  findstr /b "DATABASE_URL=" .env >nul && (docker compose -f "%~dp0docker-compose.yml" up -d --wait db || (echo Chua mo duoc PostgreSQL. Hay mo Docker Desktop roi chay lai. & pause & exit /b 1))
 )
 rem Mo phong chay o cua so rieng: tat API thi luot dang chay van xong. EVAC_WORKERS la so luot cung luc.
 start "Mo phong - dong cua so nay de dung" cmd /k "uv run --no-sync %ENVFILE% python worker.py"

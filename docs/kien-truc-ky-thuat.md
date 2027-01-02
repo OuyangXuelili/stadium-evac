@@ -29,7 +29,8 @@ API và worker không gọi nhau, chỉ trao đổi qua database. Kho file đang
 | Phân tích, đánh giá | Tìm chỗ ùn, tính thời gian từng nhóm, gộp các lượt, so phương án | PedPy | PedPy là thư viện phân tích đi cùng JuPedSim |
 | Cơ sở dữ liệu | Khán giả, kết quả, phiếu | PostgreSQL | Nhiều người dùng và nhiều lượt cùng ghi được. SQLite chỉ cho ghi từng lượt một |
 | Kho file | Vị trí từng người theo thời gian | Thư mục `backend/data` | Đủ cho một máy. Nhiều máy thì chuyển sang kho kiểu S3 |
-| Hàm hỏi đáp | Trả số liệu đã có cho agent, chỉ đọc | Python, `agent/ask.py` | Agent không tự bịa số. Chưa chọn mô hình ngôn ngữ |
+| Hàm hỏi đáp | Trả số liệu đã có cho agent, chỉ đọc | Python, `agent/ask.py` | Agent không tự bịa số |
+| Trả lời bằng lời | Mô hình ngôn ngữ chọn hàm và đặt câu, chương trình soát lại từng số | Python, `agent/talk.py`, `spoken.py`, `language_model.py`; mặc định Gemini | Đổi nhà cung cấp không phải sửa code. Ngày 01/01/2027 hỏi Gemini 20 câu trên số liệu đặt sẵn, đúng cả 20 ở hai lần liền. Số tra từ 50 lượt chạy thật của năm kịch bản khớp file kết quả, nhưng chưa hỏi Gemini trên số liệu thật |
 
 Vé và cổng quét nối vào qua file `.csv` trước, sau đó qua API của sân. Hai cách dùng chung một định dạng nên phần còn lại không phải sửa.
 

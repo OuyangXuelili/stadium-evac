@@ -27,7 +27,7 @@ Chọn **Chạy chung các khu** để ghép ít nhất hai khu đã có vị tr
 
 **Đã nối:** [lakehouse](data-flow.md#nối-với-lakehouse), gửi vé, sự kiện và số đếm camera qua API vào PostgreSQL. Cả ba đều là số giả lập.
 
-**Chưa nối với bên ngoài:** hệ thống vé và camera thật của sân, và agent trả lời câu hỏi.
+**Chưa nối với bên ngoài:** hệ thống vé và camera thật của sân. Trang **Hỏi số liệu** đã có, cần khóa Gemini mới trả lời được.
 
 ## Phạm vi
 

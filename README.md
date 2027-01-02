@@ -59,7 +59,7 @@ Mở Docker Desktop. Trong `backend`, chép `.env.example` thành `.env`, rồi 
     docker compose -f ../docker-compose.yml up -d --wait db
     uv run --env-file .env python -m scripts.move_to_postgres
 
-Database mở ở cổng 5434 của máy, vì 5432 hay bị dự án khác dùng. Từ đó `run.cmd` tự dùng PostgreSQL. Xóa `.env` là quay lại SQLite. Các bảng và gói dữ liệu cho engine ghi ở [`docs/data-flow.md`](docs/data-flow-ky-thuat.md#các-bảng-trong-database).
+Database mở ở cổng 5434 của máy, vì 5432 hay bị dự án khác dùng. Từ đó `run.cmd` tự dùng PostgreSQL. Bỏ dòng `DATABASE_URL` trong `.env` là quay lại SQLite. Các bảng và gói dữ liệu cho engine ghi ở [`docs/data-flow.md`](docs/data-flow-ky-thuat.md#các-bảng-trong-database).
 
 ## Đưa lên máy chủ
 
@@ -96,6 +96,32 @@ Lối 3 ra chậm còn 60% nên trang sẽ báo lệch. Mỗi lần gửi đư�
        uv run python -m scripts.match dong --dot <mã đợt>
 
 `--ngay` là ngày diễn ra trận: sự kiện ngoài ngày đó và ngày hôm sau bị trả lại.
+
+## Hỏi đáp bằng lời
+
+Mở **Mục khác**, chọn **Hỏi số liệu**, rồi hỏi bằng tiếng Việt, ví dụ "KB-02 có đạt không?". Mô hình ngôn ngữ chọn hàm tra số và đặt câu. Số nào không có trong kết quả tra thì câu đó không tới người dùng. Phần này chỉ đọc, không tạo hay chạy gì.
+
+Thêm một dòng vào `backend/.env` rồi mở lại `run.cmd`. Chưa có dòng này thì trang báo chưa bật, mọi phần khác vẫn chạy.
+
+    GEMINI_API_KEY=<khóa lấy ở Google AI Studio>
+
+Chỉ có dòng này mà không có `DATABASE_URL` thì hệ thống vẫn dùng SQLite. Đừng đưa khóa lên Git. Ở mức miễn phí, Google dùng nội dung gửi lên để cải thiện sản phẩm. Nội dung gửi lên gồm câu hỏi, tên kịch bản và số liệu đã gộp, không có mã vé hay danh sách khách.
+
+| Biến môi trường | Ý nghĩa |
+|---|---|
+| `GEMINI_API_KEY` | Khóa Gemini. Đủ để bật, và chỉ gửi tới Google |
+| `EVAC_LLM_MODEL` | Tên mô hình khác. Bỏ trống thì dùng `gemini-3.5-flash-lite` |
+| `EVAC_LLM_KIND` | `chat` (mặc định) cho Gemini, OpenAI, Ollama, LM Studio; `claude` cho Anthropic |
+| `EVAC_LLM_URL`, `EVAC_LLM_KEY` | Địa chỉ gốc và khóa của nơi khác. Ví dụ `http://localhost:11434/v1` cho Ollama, không cần khóa |
+| `EVAC_LLM_WAIT` | Số giây chờ mỗi lần gọi, mặc định 60 |
+
+Thử 20 câu có đáp án với mô hình thật, mất khoảng 5 phút trở lên. Lệnh này dùng dữ liệu đặt sẵn, không đụng database:
+
+    uv run --env-file .env python -m scripts.twenty
+
+Hỏi trong cửa sổ lệnh thay cho web: `uv run python -m scripts.question "KB-02 có đạt không?"`.
+
+Mỗi câu hỏi gọi mô hình tối đa 8 lần. Phần soát bắt được số không có trong kết quả, nhưng không bắt được hai số cùng đơn vị bị nói nhầm chỗ cho nhau.
 
 ## Năm kịch bản chọn lọc
 
@@ -166,7 +192,7 @@ Cả hai file `validate` so với thực nghiệm 300 người, đang dùng mố
 | `backend/evac` | Lõi mô phỏng, không biết gì về web và database. `simulate.py` chạy một khu, `tier.py` chạy cả tầng. Bên trong chia bốn nhóm: `layout` dựng mặt bằng, đọc DXF, chia khu; `movement` cho người đi, gọi JuPedSim; `incidents` cháy, vật rơi, đèn LED; `analysis` chỗ ùn, camera, chiếu lại |
 | `backend/db` | Bảng dữ liệu và migration, tự nâng cấp khi API khởi động |
 | `backend/accounts`, `stands`, `audience`, `scenarios`, `runs`, `results` | Nghiệp vụ, mỗi thư mục một việc: tài khoản, mặt bằng, số người, kịch bản, chạy mô phỏng, kết quả. Địa chỉ web nằm ở `routes.py` của từng thư mục |
-| `backend/agent` | Các hàm để agent tra số liệu |
+| `backend/agent` | Hỏi đáp bằng lời: tra số liệu, nối mô hình ngôn ngữ, soát số trong câu trả lời |
 | `backend/api` | Ghép các địa chỉ thành một web, và lệnh tạo quản trị viên |
 | `backend/scripts` | Lệnh chạy tay: kiểm chứng, hiệu chỉnh, tạo bản vẽ mẫu |
 | `backend/tests` | Kiểm thử tự động |

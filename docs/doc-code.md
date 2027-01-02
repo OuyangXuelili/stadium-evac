@@ -146,6 +146,10 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | File | Chức năng | Đầu vào | Đầu ra |
 |---|---|---|---|
 | [`agent/ask.py`](../backend/agent/ask.py) | Các hàm để agent tra số liệu và soạn kịch bản nháp | câu hỏi đã tách thành tham số | số liệu có nguồn, hoặc lý do chưa có |
+| [`agent/language_model.py`](../backend/agent/language_model.py) | Nối tới mô hình ngôn ngữ, đổi nhà cung cấp bằng biến môi trường | lời dặn, các tin đã có, danh sách hàm | câu trả lời hoặc hàm mô hình muốn gọi |
+| [`agent/routes.py`](../backend/agent/routes.py) | Địa chỉ để hỏi đáp bằng lời | câu hỏi kèm phiên đăng nhập | câu trả lời có nguồn, hoặc lý do chưa trả lời được |
+| [`agent/spoken.py`](../backend/agent/spoken.py) | Soát câu trả lời của mô hình: số nào không có trong kết quả tra thì không cho qua | câu trả lời, kết quả tra | các chỗ sai |
+| [`agent/talk.py`](../backend/agent/talk.py) | Trả lời câu hỏi bằng lời, số liệu chỉ lấy từ `ask.py` | câu hỏi và các câu hỏi đáp trước | câu trả lời, nguồn, cảnh báo, bản nháp nếu có |
 
 ## API: `backend/api`
 
@@ -164,6 +168,8 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`App.tsx`](../frontend/src/App.tsx) | Đăng nhập, chọn khu và chuyển trang | địa chỉ trang đang mở | trang tương ứng |
 | [`index.css`](../frontend/src/index.css) | Đặt màu, kiểu chữ và cách hiện các ô điều khiển | phần tử trên trang | kiểu dùng chung cho toàn web |
 | [`main.tsx`](../frontend/src/main.tsx) | Gắn ứng dụng vào trang HTML | thẻ root | giao diện |
+| [`features/ask/Ask.tsx`](../frontend/src/features/ask/Ask.tsx) | Trang hỏi đáp bằng lời, chưa có khóa thì chỉ cách bật | người đang dùng | ô hỏi, các câu trả lời kèm nguồn |
+| [`features/ask/talk.ts`](../frontend/src/features/ask/talk.ts) | Gửi câu hỏi kèm các câu hỏi đáp trước | câu hỏi, các câu đã hỏi | câu trả lời hoặc câu báo lỗi |
 | [`features/audience/Audience.tsx`](../frontend/src/features/audience/Audience.tsx) | Trang chốt số người từ vé, cổng, camera, sự kiện ở ghế | các lần chốt đã có | lần chốt mới, danh sách dòng sai |
 | [`features/flow/draft.ts`](../frontend/src/features/flow/draft.ts) | Phương án đang lập dở ở luồng chính, giữ lại khi chuyển trang | lựa chọn từng bước | bản nháp, tên kịch bản |
 | [`features/flow/Flow.tsx`](../frontend/src/features/flow/Flow.tsx) | Luồng chính: chọn khu, tình huống, số người, chạy, xem kết quả | người dùng, bước đang mở | kịch bản đã chạy, hình người thoát ra |
@@ -236,6 +242,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`index.html`](../frontend/index.html) | Tạo chỗ gắn ứng dụng và nạp main.tsx |
 | [`vite.config.ts`](../frontend/vite.config.ts) | Nạp React và chuyển yêu cầu API tới backend khi phát triển |
 | [`scripts/positions-3d.mjs`](../frontend/scripts/positions-3d.mjs) | Dựng bản 3D rồi trả tọa độ ghế, người và lối ra cho measure_offset.py |
+| [`scripts/ask.mjs`](../frontend/scripts/ask.mjs) | Dựng trang hỏi đáp với máy chủ giả cho test_ask_web.py |
 | [`scripts/places.mjs`](../frontend/scripts/places.mjs) | Chạy thử việc đặt chỗ cháy, vật rơi cho test_places.py |
 
 ## Chạy nền và lưu dữ liệu
@@ -286,10 +293,12 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`measure_offset.py`](../backend/scripts/measure_offset.py) | Đo độ lệch giữa mặt bằng ghép, vị trí ban đầu trong mô phỏng và bản 3D |
 | [`measure_stairs.py`](../backend/scripts/measure_stairs.py) | Tính tốc độ xuống cầu thang, chung và theo mật độ, từ quỹ đạo thực nghiệm HERMES |
 | [`move_to_postgres.py`](../backend/scripts/move_to_postgres.py) | Chuyển dữ liệu từ SQLite sang PostgreSQL và so lại từng dòng |
+| [`question.py`](../backend/scripts/question.py) | Hỏi đáp bằng lời trong cửa sổ lệnh, qua API đang mở |
 | [`run_demo.py`](../backend/scripts/run_demo.py) | Chạy ba phương án trên khán đài mẫu và tạo trang xem lại |
 | [`send_cameras.py`](../backend/scripts/send_cameras.py) | Giả lập camera gửi số người đã ra từng lối từ một lượt chạy |
 | [`send_match.py`](../backend/scripts/send_match.py) | Gửi vé, quét cổng, camera và sự kiện ở ghế của trận giả lập theo giờ |
 | [`send_tables.py`](../backend/scripts/send_tables.py) | Đọc bảng dữ liệu khách, đối chiếu ghế và gửi dữ liệu vào đợt nhận |
+| [`twenty.py`](../backend/scripts/twenty.py) | Hỏi mô hình thật 20 câu có đáp án, in đúng bao nhiêu câu |
 | [`validate.py`](../backend/scripts/validate.py) | Đối chiếu ca 300 người trên mặt bằng dựng gần đúng |
 | [`validate_doors.py`](../backend/scripts/validate_doors.py) | Hai ca chia nhóm tuổi và đóng một cánh cửa, mặt bằng ca đóng cánh dựng theo hình trong tài liệu HERMES |
 | [`validate_esprit.py`](../backend/scripts/validate_esprit.py) | So thời gian thí nghiệm 1 đến 4 với từng lần đo thực tế và kiểm số người còn lại |
@@ -305,6 +314,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_api.py`](../backend/tests/test_api.py) | Từ yêu cầu tới khung hình, quyền thao tác, duyệt phiếu và hủy lượt |
 | [`test_ask.py`](../backend/tests/test_ask.py) | Số trả lời có khớp dữ liệu đã lưu, thiếu dữ liệu có báo rõ không |
 | [`test_ask_20.py`](../backend/tests/test_ask_20.py) | Đối chiếu 20 câu trả lời với CSV và dữ liệu đã nạp |
+| [`test_ask_web.py`](../backend/tests/test_ask_web.py) | Trang hỏi đáp trên web: chưa có khóa, có trả lời, có lỗi |
 | [`test_companions.py`](../backend/tests/test_companions.py) | Hai người đi cùng chờ nhau, nhập khối, đủ hai người trong quỹ đạo và ra cùng lúc |
 | [`test_crossing.py`](../backend/tests/test_crossing.py) | Đổi lối giữa các khu, hành lang nối, cặp đi cùng và xe lăn |
 | [`test_dataset.py`](../backend/tests/test_dataset.py) | Từ file đầu vào qua các bảng tới gói dữ liệu đưa cho lõi |
@@ -334,6 +344,8 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`test_stairwell.py`](../backend/tests/test_stairwell.py) | Đường ra từng ghế qua cầu thang nằm giữa hàng ghế |
 | [`test_stand.py`](../backend/tests/test_stand.py) | Vị trí ghế, đóng lối ra và đối chiếu khi đổi tỷ lệ mặt bằng |
 | [`test_structure.py`](../backend/tests/test_structure.py) | Chú thích đầu file và quy tắc tách lõi khỏi web, database |
+| [`test_talk.py`](../backend/tests/test_talk.py) | Số bịa có bị chặn không, khóa Gemini có đi đúng chỗ không, hai kiểu nối gửi và đọc đúng dạng không |
+| [`test_talk_20.py`](../backend/tests/test_talk_20.py) | 20 câu hỏi về KB-01 đến KB-05 có đáp án, thử được cả mô hình thật |
 | [`test_stuck.py`](../backend/tests/test_stuck.py) | Vài người chèn nhau đứng yên, người bị ép qua mép tường, hàng ghế không nối sang khối bên |
 | [`test_tier.py`](../backend/tests/test_tier.py) | Chọn các khu cùng sân, chiếu lượt riêng, xem camera và chỗ ùn |
 | [`test_tier_run.py`](../backend/tests/test_tier_run.py) | Xếp lượt chung cả tầng, dùng vé từng khu, đặt sự cố, đổi lối và hủy lượt |

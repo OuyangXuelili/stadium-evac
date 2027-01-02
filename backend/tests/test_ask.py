@@ -47,6 +47,14 @@ def test_compare_needs_every_pair(other, says):
     assert ask.compare(flow(option("nearest", NEAREST), option("plan", other)), "Kín ghế")["conclusion"] == says
 
 
+def test_gain_does_not_depend_on_the_order_asked():
+    w = flow(option("nearest", NEAREST), option("plan", [t - 5 - t % 2 for t in NEAREST]))
+    one, other = ask.compare(w, "Kín ghế", "nearest", "plan"), ask.compare(w, "Kín ghế", "plan", "nearest")
+    assert one["faster_by_seconds"] == other["faster_by_seconds"] == one["seconds_saved_by_second"] and one["conclusion"] == other["conclusion"]
+    assert other["seconds_saved_by_second"]["mean"] < 0
+    assert "faster_by_seconds" not in ask.compare(flow(option("nearest", NEAREST[:4]), option("plan", [t - 5 for t in NEAREST[:4]])), "Kín ghế")
+
+
 def test_compare_refuses_two_cores_and_counts_stuck():
     assert "hai bản lõi" in ask.compare(flow(option("nearest", NEAREST), option("plan", NEAREST, "b")), "Kín ghế")["why"]
     r = ask.result(flow(option("nearest", NEAREST, stuck=1)), "Kín ghế")

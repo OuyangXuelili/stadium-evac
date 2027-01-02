@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from accounts import routes as accounts
+from agent import routes as agent
 from audience import dataset, feed_routes, intake_routes, routes as audience
 from db import migrate, session
 from results import routes as results
@@ -52,6 +53,6 @@ async def invalid(request, exc):
 
 
 api = APIRouter(prefix="/api/v1")
-for part in (accounts, stands, audience, scenarios, runs, results, feed_routes, intake_routes):
+for part in (accounts, stands, audience, scenarios, runs, results, feed_routes, intake_routes, agent):
     api.include_router(part.router)
 app.include_router(api)

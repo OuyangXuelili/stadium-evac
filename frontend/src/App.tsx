@@ -6,6 +6,7 @@ import { showsOld, toggleOld } from './lib/old'
 import { pickable, ROLES } from './lib/roles'
 import type { Headcount, Me, Option, Product, Role, ScenarioPage, ScenarioRow, WholeTier as TierData } from './lib/api'
 import { Form, Load } from './lib/Load'
+import { Ask } from './features/ask/Ask'
 import { Audience } from './features/audience/Audience'
 import { Icon } from './components/Icon'
 import { Duty } from './features/incidents/Duty'
@@ -63,6 +64,7 @@ function Page({ path: asked, me }: { path: string; me: Me }) {
   if (whole) return <Load<TierData> path="/product/tier">{(data) => <WholeTier key={whole[1]} data={data} me={me} open={whole[1]} />}</Load>
   if (path === '/phieu') return <Load<Product> path="/product">{(product) => <SheetList product={product} me={me} />}</Load>
   if (path === '/truc') return <Duty me={me} />
+  if (path === '/hoi') return <Ask me={me} />
   if (path === '/khan-gia') return <Load<Product> path="/product">{(product) => <Load<Headcount[]> path="/headcounts">{(items, reload) =>
     <Audience items={items} product={product} me={me} reload={reload} />}</Load>}</Load>
   const [making, from] = path.match(/^\/kich-ban\/tao(?:\/(\w+))?$/) ?? []
@@ -84,7 +86,7 @@ const pageOf = (path: string) => (isFlow(path) ? '/' : path.split('/').slice(0, 
 const isFlow = (path: string) => !path || path === '/' || path.startsWith('/buoc/')
 
 /** Các trang phụ, cho ai muốn mở thẳng một mục. Việc chính đi theo luồng ở trang đầu. */
-const OTHERS = [['/kich-ban', 'Kịch bản đã lưu'], ['/phieu', 'Phiếu cho nhân viên'], ['/khan-gia', 'Số khán giả'], ['/khan-dai', 'Mặt bằng khu'], ['/ca-tang', 'Số liệu cả khán đài']]
+const OTHERS = [['/hoi', 'Hỏi số liệu'], ['/kich-ban', 'Kịch bản đã lưu'], ['/phieu', 'Phiếu cho nhân viên'], ['/khan-gia', 'Số khán giả'], ['/khan-dai', 'Mặt bằng khu'], ['/ca-tang', 'Số liệu cả khán đài']]
 
 /** Dấu của ứng dụng: bậc khán đài và lối đi xuống. */
 const Mark = () => <svg className="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" /><path d="M7 9h5v5h5v5h5v5M22 24l3.5-3.5M22 24l-3.5-3.5" /></svg>
