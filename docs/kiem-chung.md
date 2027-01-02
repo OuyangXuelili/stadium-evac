@@ -96,27 +96,50 @@ Phiên bản lõi mô phỏng: `355aa298137e`, 12 ký tự đầu của mã SHA-
 - Ca 300 người trên mặt bằng cũ (`scripts.validate`), 3 lượt: lệch từ nhanh hơn 1,5% đến chậm hơn 1,8% so với mốc 185 giây.
 - 299 bài thử đạt, 1 bài bỏ qua vì chỉ chạy trên PostgreSQL.
 
-**Chia nhóm tuổi và đóng một cánh cửa, lõi `355aa298137e`, chạy ngày 31/12 trên máy đám mây, mỗi ca 10 lượt.** Hai ca này không nằm trong năm kịch bản của khán đài Đông:
+**Chia nhóm tuổi và đóng một cánh cửa, lõi `355aa298137e`, chạy ngày 31/12 trên máy đám mây, mỗi ca 10 lượt.** Hai ca này không nằm trong năm kịch bản của khán đài Đông. Bốn ca mở và đóng cánh cửa cùng một khán đài, cùng một cửa hầm, chỉ khác chỗ người ngồi:
 
 | Kịch bản | Người | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Mô hình so với thực tế | Trong 10% | Lõi cũ `e7485201e00f` |
 |---|---|---|---|---|---|---|---|
 | Chia nhóm tuổi | 300 | không có | 210,1 | 204,0 đến 214,5 | chậm hơn thí nghiệm 1 7,3% | không so được | 206,9 |
-| Khán đài MU1, mở cả cửa (MU11) | 300 | 94 | 88,0 | 86,3 đến 90,8 | nhanh hơn 6,4% | Đạt | 87,7 |
-| Khán đài MU1, đóng một cánh (MU16) | 300 | 138 | 126,4 | 123,3 đến 127,8 | nhanh hơn 8,4% | Đạt, 9 lượt; 1 lượt còn 2 người kẹt | 126,4 |
-| Khán đài MU2, mở cả cửa (MU21) | 300 | 113 | 105,0 | 102,5 đến 107,3 | nhanh hơn 7,1% | Đạt | 105,0 |
-| Khán đài MU2, đóng một cánh (MU24) | 300 | 143 | 128,5 | 126,8 đến 129,8 | nhanh hơn 10,1% | **Không đạt**, 3 trên 10 lượt lệch quá 10% | 129,2 |
+| Có người ở hàng dưới, mở cả cửa (MU11) | 300 | 94 | 88,0 | 86,3 đến 90,8 | nhanh hơn 6,4% | Đạt | 87,7 |
+| Có người ở hàng dưới, đóng một cánh (MU16) | 300 | 138 | 126,4 | 123,3 đến 127,8 | nhanh hơn 8,4% | Đạt, 9 lượt; 1 lượt còn 2 người kẹt | 126,4 |
+| Không có người ở hàng dưới, mở cả cửa (MU21) | 300 | 113 | 105,0 | 102,5 đến 107,3 | nhanh hơn 7,1% | Đạt | 105,0 |
+| Không có người ở hàng dưới, đóng một cánh (MU24) | 300 | 143 | 128,5 | 126,8 đến 129,8 | nhanh hơn 10,1% | **Không đạt**, 3 trên 10 lượt lệch quá 10% | 129,2 |
 
 - **MU24 không đạt ngưỡng 10%.** Trên máy đám mây ca này nhanh hơn thực tế 10,1%.
 - **Laptop chạy lại đủ 40 lượt ngày 02/01, cùng lõi và cùng seed,** ra 87,7; 126,4; 105,0 và 129,2 giây cho MU11, MU16, MU21, MU24, không ai kẹt. MU24 lệch 9,7%, nhưng có 6 trên 10 lượt lệch quá 10%, và trung bình được một lượt chậm bất thường 140,3 giây kéo lên. Bỏ lượt đó thì lệch 10,5%. Hai máy ra hai phía của ngưỡng nên nhóm giữ kết luận không đạt. Số của laptop trùng với lõi cũ ở cột cuối, vậy chênh lệch trong bảng là do máy, không phải do lõi mới.
 - **MU16 seed 5 trên máy đám mây còn 2 người kẹt, là lỗi mô hình.** Hai người đi lẻ, ngược chiều trong cùng một hàng ghế, đứng đẩy qua lại tới khi chương trình dừng ở giây 153,75. Đây là lỗi hai người đẩy nhau ở mục 8, chưa sửa. Lượt này không tính vào trung bình.
-- **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** khán đài MU1 tăng 44% (thực tế 47%), MU2 tăng 22% (thực tế 27%).
+- **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** có người ở hàng dưới thì tăng 44% (thực tế 47%), không có thì tăng 22% (thực tế 27%).
 - **Cả bốn ca mở và đóng cánh cửa đều ra nhanh hơn thực tế.** Tin vào số này thì dễ tưởng là đủ thời gian, nên khi dùng phải cộng thêm phần dự phòng.
 - Nhóm không chỉnh thông số nào cho vừa các ca này.
 - **Bề rộng cửa có nguồn:** cửa hai cánh rộng 2,4 m, đóng một cánh thì còn 1,2 m ([Thomas, trang 21](https://asim.uni-wuppertal.de/fileadmin/bauing/asim/Thesen/Master_Thesis_Maike_Thomas.pdf#page=27) và [22](https://asim.uni-wuppertal.de/fileadmin/bauing/asim/Thesen/Master_Thesis_Maike_Thomas.pdf#page=28); [Burghardt, trang 59](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=72) và [97](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=110)). Hàng ghế sâu 0,8 m và lối bậc rộng 1,2 m cũng khớp Thomas, trang 21.
-- **Chỗ ngồi vẫn là giả định và có chỗ khác tài liệu.** Bốn ca cùng ở khán đài dưới ([HERMES, trang 6](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=9) và [7](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=10)). Thomas ghi giữa lối bậc và cửa hầm có sáu hàng, mỗi hàng hai ghế. Mặt bằng của nhóm để lối bậc cách cửa hầm 0,3 m và không có các ghế này. Số trong bảng trên vẫn theo mặt bằng của nhóm, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
+- **Chỗ ngồi vẫn là giả định và có chỗ khác tài liệu.** Bốn ca cùng ở khán đài dưới ([HERMES, trang 6](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=9) và [7](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=10)). Thomas ghi giữa lối bậc và cửa hầm có sáu hàng, mỗi hàng hai ghế. Mặt bằng của nhóm để lối bậc cách cửa hầm 0,3 m và không có các ghế này. Số trong bảng trên theo mặt bằng của nhóm, nên đây chưa phải kiểm chứng độc lập trọn vẹn. Kết quả trên mặt bằng đã sửa ở bảng dưới.
 - **Thời gian thực tế có hai số.** HERMES ghi 94, 138, 113 và 143 giây, không nói đo từ lúc nào. Burghardt đo từ người đầu tới người cuối qua cửa hầm, ra 79, 127, 104 và 133 giây cho bốn lần thử có cùng mô tả ([trang 61](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=74)). Ghép từng cặp như vậy là nhóm suy ra. Nhóm vẫn so với số của HERMES, không đổi mốc sau khi đã xem kết quả.
 
-Chạy lại: `python -m scripts.validate_doors 10` trong thư mục `backend`.
+Chạy lại bảng này: `python -m scripts.validate_doors 10` trong thư mục `backend`.
+
+**Chạy lại bốn ca trên mặt bằng sửa theo tài liệu, cùng lõi `355aa298137e`, ngày 02/01 trên máy đám mây, mỗi ca 20 lượt.** So với mặt bằng ở bảng trên có ba chỗ khác: cửa hầm rộng 2,6 m rồi thu về cửa 2,4 m; giữa lối bậc và cửa hầm có sáu hàng, mỗi hàng hai ghế, nên lối bậc cách cửa hầm 1,0 m; các hàng ngay trên cửa hầm có chín ghế giữa hai lối bậc. Hai chỗ đầu theo [Thomas, trang 21](https://asim.uni-wuppertal.de/fileadmin/bauing/asim/Thesen/Master_Thesis_Maike_Thomas.pdf#page=27), số chín ghế là suy ra từ bề rộng.
+
+| Kịch bản | Đo thực tế (giây) | Mô hình, trung bình (giây) | Nhanh nhất đến chậm nhất | Mô hình so với thực tế | Trong 10% |
+|---|---|---|---|---|---|
+| Có người ở hàng dưới, mở cả cửa (MU11) | 94 | 87,80 | 84,50 đến 93,25 | nhanh hơn 6,6% | Đạt, 1 trên 20 lượt lệch quá 10% |
+| Có người ở hàng dưới, đóng một cánh (MU16) | 138 | 125,25 | 122,50 đến 127,25 | nhanh hơn 9,2% | Đạt, 4 trên 20 lượt lệch quá 10% |
+| Không có người ở hàng dưới, mở cả cửa (MU21) | 113 | 108,25 | 103,25 đến 113,75 | nhanh hơn 4,2% | Đạt |
+| Không có người ở hàng dưới, đóng một cánh (MU24) | 143 | 127,48 | 124,50 đến 130,75 | nhanh hơn 10,9% | **Không đạt**, 15 trên 20 lượt lệch quá 10% |
+
+- **MU24 vẫn không đạt, còn lệch nhiều hơn bảng trên.** Dựng lối bậc đúng tài liệu không làm bớt lệch, nên nguyên nhân chính không nằm ở chỗ này. MU16 đạt sát mức. Không lượt nào còn người kẹt.
+- **Đóng một cánh thì thời gian tăng ít hơn thực tế:** tăng 43% khi có người ở hàng dưới (thực tế 47%), 18% khi không có (thực tế 27%). Nhóm nghi mô hình cho người qua cửa hẹp nhanh hơn thực tế, chưa đo riêng ở cửa để chắc. Muốn sửa phải chỉnh lõi, nhóm chưa làm.
+- **Mặt bằng này vẫn chưa khớp hết:** phải rộng 16 đến 17 m mới đủ chỗ cho 300 người, còn Thomas ghi hai khối ghế rộng tổng cộng 10 m.
+- **Mức kiểm tra:** mặt bằng chốt trước khi chạy lần này, nhưng trước đó đã thử vài cách dựng khác. Script dựng mặt bằng chưa có trong repo nên người ngoài chưa chạy lại được. Nhóm mới tính lại trung bình từ số từng lượt dưới đây.
+
+<details><summary>Thời gian từng lượt, seed 1 đến 20 (giây)</summary>
+
+- MU11: 87,25; 87,25; 86,50; 88,00; 91,75; 89,50; 90,50; 85,50; 85,50; 85,75; 87,00; 87,00; 87,00; 93,25; 86,25; 87,50; 84,50; 89,00; 90,25; 86,75
+- MU16: 125,75; 126,00; 127,25; 123,75; 125,00; 124,75; 125,75; 127,00; 122,50; 124,50; 125,00; 125,50; 123,50; 127,00; 124,75; 127,00; 124,50; 123,25; 127,00; 125,25
+- MU21: 113,75; 109,50; 106,75; 105,50; 107,75; 105,25; 108,25; 105,25; 105,50; 112,00; 103,25; 105,75; 111,75; 111,50; 109,50; 108,25; 109,75; 106,75; 109,50; 109,50
+- MU24: 130,00; 129,00; 127,75; 125,75; 126,75; 128,00; 129,00; 126,50; 124,50; 127,25; 127,50; 127,00; 126,00; 130,75; 125,00; 128,25; 126,00; 129,25; 128,00; 127,25
+
+</details>
 
 Cách đọc các số này và giới hạn của chúng: xem [phương pháp luận](phuong-phap-luan.md#kết-quả-bước-2-và-3).
 
@@ -223,7 +246,7 @@ Phép đo này chỉ cho biết bản 3D và phần mô phỏng khớp với m�
 ## 7. Chưa kiểm chứng
 
 - Bộ thông số hiện tại chưa được kiểm chứng độc lập, xem mục 1.
-- Ca đóng một cánh cửa: bề rộng cửa đã có nguồn, còn số ghế mỗi hàng và khoảng cách từ lối bậc tới cửa hầm là giả định, xem mục 1.
+- Ca đóng một cánh cửa: bề rộng cửa đã có nguồn, số ghế mỗi hàng là giả định. Khoảng cách từ lối bậc tới cửa hầm ở bảng thứ hai theo tài liệu, ở bảng đầu thì không. Xem mục 1.
 - Hai người đi cùng: từ lõi `355aa298137e` họ đi thành một khối nên gần như không tách, còn 1 trên 12.680 cặp ở 50 lượt, xem [mục 8](#8-năm-kịch-bản-trên-cả-khán-đài). Đây là giả định, chưa có số đo thực tế về cách các cặp đi với nhau lúc đông. Các ý thụt vào dưới đây là số của những lõi cũ, giữ lại để biết đã sửa gì.
   - Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m.
   - Bản sửa ngày 24/12 (lõi `e8ad712dc46f`) giảm được nhưng chưa hết. Khi khu phía Nam khán đài Đông kín ghế, 71 trên 303 cặp ở 3 lượt vẫn có lúc cách nhau quá 5 m.

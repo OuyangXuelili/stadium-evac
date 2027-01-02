@@ -1,8 +1,8 @@
 """Hai ca chia nhóm tuổi (tuoi) và đóng một cánh cửa (MU11, MU16, MU21, MU24) ở ESPRIT arena: python -m scripts.validate_doors [số lượt] [ca...]
 
 Thông số giữ nguyên như thí nghiệm 1 đến 4, không chỉnh cho vừa ca nào. Ca chia nhóm tuổi không có số đo thật, chỉ để so với thí nghiệm 1.
-Ca đóng cánh cửa dựng theo Hình 2 và Hình 3 tài liệu HERMES (trang 8, 9): hai lối bậc ở hai bên cửa hầm; MU1 có thêm ba hàng ghế
-phía dưới đi lên bằng lối bậc giữa, MU2 thì không mà có thêm ba hàng phía trên.
+Ca đóng cánh cửa dựng theo Hình 2 và Hình 3 tài liệu HERMES (trang 8, 9): hai lối bậc ở hai bên cửa hầm.
+Bốn ca cùng một khán đài: MU11, MU16 có người ở ba hàng dưới đi lên bằng lối bậc giữa; MU21, MU24 thì ba hàng đó chuyển lên trên.
 Có nguồn: cửa hai cánh rộng 2,4 m, đóng một cánh còn 1,2 m; hàng ghế sâu 0,8 m; lối bậc rộng 1,2 m (Thomas 2011, trang 21 và 22;
 Burghardt 2013, trang 59 và 97). Giả định: số ghế mỗi hàng lấy vừa đủ 300 người; lối bậc cách cửa hầm 0,3 m, trong khi Thomas ghi
 ở giữa có sáu hàng, mỗi hàng hai ghế.
@@ -120,7 +120,7 @@ if __name__ == "__main__":
             print(f"{spread}, thực tế {DOORS[case][2]}, lệch {off:+.1%} ->", "đạt" if abs(off) <= .1 else "KHÔNG ĐẠT")
         else:
             print(f"{spread}, không có số đo thật")
-    for name, a, b in (("Khán đài MU1", "MU11", "MU16"), ("Khán đài MU2", "MU21", "MU24")):
+    for name, a, b in (("Có người ở hàng dưới", "MU11", "MU16"), ("Không có người ở hàng dưới", "MU21", "MU24")):
         if a in times and b in times:
             print(f"{name}: đóng một cánh lâu thêm {fmean(times[b]) / fmean(times[a]) - 1:+.0%}, thực tế {DOORS[b][2] / DOORS[a][2] - 1:+.0%}")
     print("Tổng số người kẹt:", left)

@@ -300,7 +300,7 @@ Thông số đi bộ, tỷ lệ nhóm và nguồn của từng số ở [`evac/t
 | [`send_tables.py`](../backend/scripts/send_tables.py) | Đọc bảng dữ liệu khách, đối chiếu ghế và gửi dữ liệu vào đợt nhận |
 | [`twenty.py`](../backend/scripts/twenty.py) | Hỏi mô hình thật 20 câu có đáp án, in đúng bao nhiêu câu |
 | [`validate.py`](../backend/scripts/validate.py) | Đối chiếu ca 300 người trên mặt bằng dựng gần đúng |
-| [`validate_doors.py`](../backend/scripts/validate_doors.py) | Hai ca chia nhóm tuổi và đóng một cánh cửa, mặt bằng ca đóng cánh dựng theo hình trong tài liệu HERMES |
+| [`validate_doors.py`](../backend/scripts/validate_doors.py) | Hai ca chia nhóm tuổi và đóng một cánh cửa, mặt bằng ca đóng cánh dựng theo hình trong tài liệu HERMES, chưa có mặt bằng sửa theo luận văn Thomas |
 | [`validate_esprit.py`](../backend/scripts/validate_esprit.py) | So thời gian thí nghiệm 1 đến 4 với từng lần đo thực tế và kiểm số người còn lại |
 | [`check_sprint.py`](../backend/scripts/check_sprint.py) | Một lệnh chấm từng mục của Sprint 2, 3, in đạt hay không đạt kèm số, không chạy lượt mô phỏng nào trên khán đài |
 | [`sprint_rules.py`](../backend/scripts/sprint_rules.py) | Luật đạt hay không đạt của từng mục, ngưỡng đọc từ [`sprint_limits.json`](../backend/scripts/sprint_limits.json) |
