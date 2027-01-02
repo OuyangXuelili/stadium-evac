@@ -3,8 +3,9 @@
 Thông số giữ nguyên như thí nghiệm 1 đến 4, không chỉnh cho vừa ca nào. Ca chia nhóm tuổi không có số đo thật, chỉ để so với thí nghiệm 1.
 Ca đóng cánh cửa dựng theo Hình 2 và Hình 3 tài liệu HERMES (trang 8, 9): hai lối bậc ở hai bên cửa hầm; MU1 có thêm ba hàng ghế
 phía dưới đi lên bằng lối bậc giữa, MU2 thì không mà có thêm ba hàng phía trên.
-Giả định vì tài liệu không ghi: cửa rộng 2,4 m như thí nghiệm 1 và đóng một cánh thì còn một nửa; số ghế mỗi hàng lấy vừa đủ
-300 người; khoảng cách hàng và ghế như thí nghiệm 1.
+Có nguồn: cửa hai cánh rộng 2,4 m, đóng một cánh còn 1,2 m; hàng ghế sâu 0,8 m; lối bậc rộng 1,2 m (Thomas 2011, trang 21 và 22;
+Burghardt 2013, trang 59 và 97). Giả định: số ghế mỗi hàng lấy vừa đủ 300 người; lối bậc cách cửa hầm 0,3 m, trong khi Thomas ghi
+ở giữa có sáu hàng, mỗi hàng hai ghế.
 """
 import sys
 import tempfile

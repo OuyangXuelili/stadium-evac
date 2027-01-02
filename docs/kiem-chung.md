@@ -111,7 +111,10 @@ Phiên bản lõi mô phỏng: `355aa298137e`, 12 ký tự đầu của mã SHA-
 - **MU16 seed 5 trên máy đám mây còn 2 người kẹt, là lỗi mô hình.** Hai người đi lẻ, ngược chiều trong cùng một hàng ghế, đứng đẩy qua lại tới khi chương trình dừng ở giây 153,75. Đây là lỗi hai người đẩy nhau ở mục 8, chưa sửa. Lượt này không tính vào trung bình.
 - **Khi đóng một cánh cửa, thời gian tăng gần như thực tế, thấp hơn một chút:** khán đài MU1 tăng 44% (thực tế 47%), MU2 tăng 22% (thực tế 27%).
 - **Cả bốn ca mở và đóng cánh cửa đều ra nhanh hơn thực tế.** Tin vào số này thì dễ tưởng là đủ thời gian, nên khi dùng phải cộng thêm phần dự phòng.
-- Nhóm không chỉnh thông số nào cho vừa các ca này. Nhưng bề rộng cửa (2,4 m, đóng một cánh còn 1,2 m) và số ghế mỗi hàng là giả định, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
+- Nhóm không chỉnh thông số nào cho vừa các ca này.
+- **Bề rộng cửa có nguồn:** cửa hai cánh rộng 2,4 m, đóng một cánh thì còn 1,2 m ([Thomas, trang 21](https://asim.uni-wuppertal.de/fileadmin/bauing/asim/Thesen/Master_Thesis_Maike_Thomas.pdf#page=27) và [22](https://asim.uni-wuppertal.de/fileadmin/bauing/asim/Thesen/Master_Thesis_Maike_Thomas.pdf#page=28); [Burghardt, trang 59](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=72) và [97](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=110)). Hàng ghế sâu 0,8 m và lối bậc rộng 1,2 m cũng khớp Thomas, trang 21.
+- **Chỗ ngồi vẫn là giả định và có chỗ khác tài liệu.** Bốn ca cùng ở khán đài dưới ([HERMES, trang 6](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=9) và [7](http://ped.fz-juelich.de/experiments/2009.05.12_Duesseldorf_Messe_Hermes/docu/VersuchsdokumentationHERMES.pdf#page=10)). Thomas ghi giữa lối bậc và cửa hầm có sáu hàng, mỗi hàng hai ghế. Mặt bằng của nhóm để lối bậc cách cửa hầm 0,3 m và không có các ghế này. Số trong bảng trên vẫn theo mặt bằng của nhóm, nên đây chưa phải kiểm chứng độc lập trọn vẹn.
+- **Thời gian thực tế có hai số.** HERMES ghi 94, 138, 113 và 143 giây, không nói đo từ lúc nào. Burghardt đo từ người đầu tới người cuối qua cửa hầm, ra 79, 127, 104 và 133 giây cho bốn lần thử có cùng mô tả ([trang 61](https://elekpub.bib.uni-wuppertal.de/ubwhsmig/download/pdf/3553853#page=74)). Ghép từng cặp như vậy là nhóm suy ra. Nhóm vẫn so với số của HERMES, không đổi mốc sau khi đã xem kết quả.
 
 Chạy lại: `python -m scripts.validate_doors 10` trong thư mục `backend`.
 
@@ -220,7 +223,7 @@ Phép đo này chỉ cho biết bản 3D và phần mô phỏng khớp với m�
 ## 7. Chưa kiểm chứng
 
 - Bộ thông số hiện tại chưa được kiểm chứng độc lập, xem mục 1.
-- Ca đóng một cánh cửa: tài liệu HERMES không ghi bề rộng cửa và số ghế mỗi hàng nên nhóm phải giả định, xem mục 1.
+- Ca đóng một cánh cửa: bề rộng cửa đã có nguồn, còn số ghế mỗi hàng và khoảng cách từ lối bậc tới cửa hầm là giả định, xem mục 1.
 - Hai người đi cùng: từ lõi `355aa298137e` họ đi thành một khối nên gần như không tách, còn 1 trên 12.680 cặp ở 50 lượt, xem [mục 8](#8-năm-kịch-bản-trên-cả-khán-đài). Đây là giả định, chưa có số đo thực tế về cách các cặp đi với nhau lúc đông. Các ý thụt vào dưới đây là số của những lõi cũ, giữ lại để biết đã sửa gì.
   - Thử 550 người ở một lối bậc, 23 trên 39 cặp có lúc cách nhau quá 5 m.
   - Bản sửa ngày 24/12 (lõi `e8ad712dc46f`) giảm được nhưng chưa hết. Khi khu phía Nam khán đài Đông kín ghế, 71 trên 303 cặp ở 3 lượt vẫn có lúc cách nhau quá 5 m.
